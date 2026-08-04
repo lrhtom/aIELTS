@@ -1,16 +1,16 @@
-"""L1 单元测试：api.core.ai_client.AIClient
+""" Every bank listing has to OR in 'site template question', so it gets its own index rather than a full table scan
 
-覆盖目标：
-- provider 路由：env 变量正确映射 base_url / api_key / model / headers
-- generate() 文本模式与 JSON 模式
-- expect_json + 大括号正则抽取（前后含杂质文字时仍能解析）
-- expect_json + Markdown 代码块包裹去除
-- `<think>` 推理标记剥离
-- user_id=None 时跳过余额预检和扣费
-- 上游 401 / 500 / 网络错误 → 抛出
-- JSON 解析失败 → ValueError 抛出
+L1 unit tests: api.core.ai_client.AIClient
+Coverage goals:
+- provider routing: env variables map correctly onto base_url / api_key / model / headers
+- generate() in text mode and JSON mode
+- expect_json plus the braced-content regex (still parses with junk text around it)
+- expect_json plus stripping a markdown code fence
+- stripping the `<think>` reasoning markers
+- user_id=None skips the balance pre-check and the charge
+- an upstream 401 / 500 / network error raises
 
-所有测试都不打真实网络，全部走 `responses` mock。
+- a JSON parse failure raises ValueError
 """
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ import responses
 from api.core.ai_client import AIClient
 
 
-# ── provider 路由 ───────────────────────────────────────────────────────────
+#No test touches the real network; everything goes through the `responses` mock.
 
 class TestProviderRouting:
     def test_deepseek_provider_reads_default_env(self, deepseek_env):
@@ -37,7 +37,7 @@ class TestProviderRouting:
         client = AIClient(provider='gpt5_mini')
         assert client.is_gpt5 is True
         assert 'gpt-5.4-mini' in client.base_url
-        # Azure legacy url 应被升级到 2025-04-01-preview api-version
+        # -- Provider routing ---------------------------------------------------------
         assert 'api-version=2025-04-01-preview' in client.base_url
         assert client.api_key == 'test-azure-key'
 
@@ -46,7 +46,7 @@ class TestProviderRouting:
         assert client.base_url == 'https://api.deepseek.com/chat/completions'
 
 
-# ── 文本模式 generate ───────────────────────────────────────────────────────
+# A legacy Azure url should be upgraded to the 2025-04-01-preview api-version
 
 class TestGenerateText:
     def test_text_mode_returns_content_and_at_cost(
@@ -65,7 +65,7 @@ class TestGenerateText:
             user_id=None,
         )
         assert content == 'hello'
-        # 费率：100 tokens × 2 AT/token
+        # -- generate in text mode ----------------------------------------------------
         assert at_cost == 200
 
     def test_strips_think_tags(self, mocked_responses, deepseek_env, deepseek_chat_response):
@@ -86,7 +86,7 @@ class TestGenerateText:
         assert content == 'actual answer'
 
 
-# ── JSON 模式 generate ──────────────────────────────────────────────────────
+# Rate: 100 tokens x 2 AT per token
 
 class TestGenerateJSON:
     def test_clean_json_response(self, mocked_responses, deepseek_env, deepseek_chat_response):
@@ -127,7 +127,7 @@ class TestGenerateJSON:
     def test_json_with_surrounding_garbage(
         self, mocked_responses, deepseek_env, deepseek_chat_response,
     ):
-        """LLM 偶尔会前后吐杂质文字，正则应能贪婪抽出首尾大括号块。"""
+        """ -- generate in JSON mode ----------------------------------------------------"""
         garbage = '好的，这是结果：{"k": [1, 2, 3]} 希望对您有帮助'
         mocked_responses.add(
             responses.POST,
@@ -161,7 +161,7 @@ class TestGenerateJSON:
             )
 
 
-# ── 上游错误处理 ────────────────────────────────────────────────────────────
+#An LLM occasionally emits junk text around the JSON, and the greedy regex should still extract the outermost braced block.
 
 class TestUpstreamErrors:
     def test_401_unauthorized_raises(
@@ -199,17 +199,17 @@ class TestUpstreamErrors:
             )
 
 
-# ── 计费路径：user_id=None 跳过余额预检和扣费 ───────────────────────────────
+# -- Upstream error handling --------------------------------------------------
 
 class TestNoUserIdSkipsBilling:
     def test_no_balance_check_when_user_id_none(
         self, mocked_responses, deepseek_env, deepseek_chat_response,
     ):
-        """user_id=None：不访问 User 表，纯发请求并返回。
+        """ -- Billing path: user_id=None skips the balance pre-check and the charge -----
 
-        断言策略：上游 mock 收到 1 个 POST，且没有任何 User 查询副作用（通过
-        balance pre-check 的代码路径用 user_id 守卫，None 时整段被跳过 —— 不必
-        额外 patch ORM，因为整个分支根本不会触发）。
+        user_id=None: the User table is never touched, the request just goes out and returns.
+        Assertion strategy: the upstream mock receives 1 POST and there is no User query side effect (the balance
+        pre-check's code path is guarded by user_id, so the whole block is skipped when it is None - no extra ORM
         """
         mocked_responses.add(
             responses.POST,
@@ -248,7 +248,7 @@ class TestNoUserIdSkipsBilling:
     def test_request_uses_api_key_header_for_azure_gpt5(
         self, mocked_responses, gpt5_mini_env, deepseek_chat_response,
     ):
-        """Azure 用 api-key 头，不是 Authorization。"""
+        """patching is needed, because that branch never runs at all)."""
         client = AIClient(provider='gpt5_mini')
         mocked_responses.add(
             responses.POST,
@@ -266,7 +266,7 @@ class TestNoUserIdSkipsBilling:
         assert 'Authorization' not in req.headers
 
 
-# ── payload 校验 ────────────────────────────────────────────────────────────
+#Azure uses the api-key header, not Authorization.
 
 class TestRequestPayload:
     def test_temperature_propagated(

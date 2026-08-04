@@ -66,7 +66,7 @@ def bank_generate_part1(request):
     if not part1_qs.exists():
         return JsonResponse({'error': 'No Part 1 topics in bank'}, status=500)
 
-    # ── Part A: mandatory topic (二选一) ──
+    # -- Part A: mandatory topic (one of two) --
     # Group 1: WorkorStudies
     # Group 2: Home/Accommodation or Hometown (pick one randomly)
     group_a = list(part1_qs.filter(topic_en='WorkorStudies'))

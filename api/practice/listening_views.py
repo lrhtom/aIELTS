@@ -1,9 +1,9 @@
-"""IELTS Listening — AI 出题端点.
+"""IELTS Listening - AI question generation endpoints.
 
-覆盖 9 种官方题型 (single-type) + 4 Section 综合套题 + 元数据端点.
-Prompt 模板见 backend/api/skills/listening/generation.py.
+Covers the 9 official question types (single-type) plus the 4-section combined paper and a metadata endpoint.
+The prompt templates live in backend/api/skills/listening/generation.py.
 
-保留原有 generate_listening_audio (edge-tts 单声道), full-test 使用同一音频端点分段调用.
+The original generate_listening_audio (edge-tts, mono) is kept; the full test calls the same audio endpoint section by section.
 """
 import hashlib
 import html
@@ -26,13 +26,13 @@ from api.core.utils import call_ai_api
 from api.models import AIQuestion
 from api.practice.ai_question_views import create_ai_question, spawn_ai_generation
 from api.skills.listening.generation import (
-    # 现有 4 种模板
+    # the 4 existing templates
     SKILL_LISTENING_ARTICLE_TEMPLATE as ARTICLE_LISTENING_PROMPT_TEMPLATE,
     SKILL_LISTENING_MULTIPLE_CHOICE_TEMPLATE as ARTICLE_LISTENING_MULTIPLE_CHOICE_PROMPT_TEMPLATE,
     SKILL_LISTENING_SENTENCE_TEMPLATE as SENTENCE_LISTENING_PROMPT_TEMPLATE,
     SKILL_LISTENING_MAP_TEMPLATE as MAP_LABELLING_PROMPT_TEMPLATE,
     SKILL_LISTENING_MAP_SUBTYPES as MAP_SUBTYPES,
-    # v2 新增
+    # added in v2
     LISTENING_QUESTION_TYPES_V2,
     LISTENING_SCENARIO_POOL,
     LISTENING_SECTION_TEMPLATES,
@@ -47,17 +47,17 @@ LISTENING_AUDIO_SUBDIR = 'listening_audio'
 _LEGACY_TYPES = {'article', 'sentence', 'multiple_choice', 'map'}
 _NEW_TYPES = {'form', 'table', 'flowchart', 'matching', 'short_answer'}
 
-# 前端在 fetchAudioForPassage 里给 passage 前加的引导语；后端预热音频时必须
-# 用完全一致的拼接方式，才能让缓存 hash 命中，用户首次打开题目零等待。
+# The intro the frontend prepends to the passage in fetchAudioForPassage; the backend must use exactly the same
+# concatenation when pre-warming the audio, or the cache hash misses and the first open is not instant.
 LISTENING_AUDIO_INTRO = 'The IELTS listening test is about to begin. Please listen carefully.'
 LISTENING_AUDIO_DEFAULT_VOICE = 'en-GB-SoniaNeural'
 
 
 def _markdown_to_tts_text(value: str) -> str:
-    """把 markdown 富文本清成纯 TTS 文本（供 hash 和 edge-tts 用）。
+    """Strip markdown rich text down to plain TTS text (used for the hash and for edge-tts).
 
-    与 generate_listening_audio 里的内嵌函数保持完全一致 —— 后者会调这个模块
-    级实现，避免双份逻辑漂移导致 hash 不一致。
+    Kept exactly in step with the nested function in generate_listening_audio - which calls this module-level
+    implementation, so two copies cannot drift apart and produce different hashes.
     """
     raw = html.unescape(str(value or ''))
     if not raw:
@@ -101,10 +101,10 @@ def _listening_audio_cache_path(voice: str, speak_text: str) -> str:
 
 
 def ensure_listening_audio_cached(passage: str, voice: str = LISTENING_AUDIO_DEFAULT_VOICE) -> str | None:
-    """确保给定 passage 对应的 mp3 已经落盘；返回绝对路径 (miss 时新生成)。
+    """Ensure the mp3 for a given passage is on disk; returns the absolute path (synthesising it on a miss).
 
-    daemon 在 AI 出题后立即调用一次，把首次访问的 TTS 等待时间从 ~15s 降到 0。
-    与前端 fetchAudioForPassage 走的拼接方式一致：intro + '\\n\\n\\n\\n' + stripMarkers(passage)。
+    The daemon calls this once right after the AI generates the questions, cutting the first-visit TTS wait from ~15s to 0.
+    The same concatenation the frontend's fetchAudioForPassage uses: intro + '\n\n\n\n' + stripMarkers(passage).
     """
     if not passage:
         return None
@@ -139,7 +139,7 @@ def ensure_listening_audio_cached(passage: str, voice: str = LISTENING_AUDIO_DEF
                 pass
 
 
-# ── 参数归一化 ─────────────────────────────────────────
+# -- Parameter normalisation --------------------------
 def _norm_type(value: Any) -> str:
     v = str(value or 'article').strip().lower()
     if v in LISTENING_QUESTION_TYPES_V2:
@@ -208,7 +208,7 @@ def _build_new_type_prompt(
     return tmpl.format(**ctx), resolved_key
 
 
-# ── 归一化 v2 题型返回 ────────────────────────────────
+# -- Normalise the v2 question-type response ----------
 def _norm_answers(raw: Any) -> list[str]:
     if isinstance(raw, list):
         return [str(x).strip() for x in raw if str(x).strip()]
@@ -246,7 +246,7 @@ def _canonical_subtype(raw: Any) -> str:
 
 
 def _pick_subsection(subs: list, want_type: str) -> dict:
-    """按 canonical subtype 找 subsection，找不到就返回空 dict。"""
+    """Find the subsection by canonical subtype, returning an empty dict when there is none."""
     for s in subs:
         if isinstance(s, dict) and _canonical_subtype(s.get('type')) == want_type:
             return s
@@ -254,7 +254,7 @@ def _pick_subsection(subs: list, want_type: str) -> dict:
 
 
 def _extract_questions(container: dict) -> list:
-    """优先从 container['questions'] 取；空的话回退到 container['payload']['questions']。"""
+    """Prefer container['questions']; when that is empty, fall back to container['payload']['questions']."""
     qs = container.get('questions')
     if isinstance(qs, list) and qs:
         return qs
@@ -298,7 +298,7 @@ def _normalize_new_type(question_type: str, result: dict) -> dict:
             })
         result['questions'] = normalized
 
-    # AI 真正给出的题目条数 — 验证器用它识别“占位符硬凑”的退化数据
+    # How many questions the AI actually returned - the validator uses it to spot placeholder-padded degenerate data
     result['_providedCount'] = sum(1 for it in questions if isinstance(it, dict))
     return result
 
@@ -307,10 +307,10 @@ _BLANK_MARKER_RE = re.compile(r'\(\d+\)\s*_+')
 
 
 def _listening_v2_defects(practice_type: str, result: dict) -> list[str]:
-    """检测 v2 单题型返回是否退化（缺题/缺空格标记/空 bank/无答案）。
+    """Detect whether a v2 single-type response is degenerate (missing questions / missing gap markers / empty bank / no answers).
 
-    非空 = 不该落库，调用方应重试或标记失败。legacy 4 类型在
-    _post_process_listening_single 里已有自检（空 questions 直接 raise），跳过。
+    Non-empty = it must not be persisted, and the caller should retry or mark it failed. The 4 legacy types already
+    self-check in _post_process_listening_single (empty questions raises outright), so they are skipped.
     """
     defects: list[str] = []
     questions = result.get('questions') or []
@@ -338,7 +338,7 @@ def _listening_v2_defects(practice_type: str, result: dict) -> list[str]:
 
 
 def _listening_section_defects(section_num: int, out: dict) -> list[str]:
-    """检测 full 模式单个 section 的退化（占位符/缺空格/空 bank/无答案）。"""
+    """Detect degeneracy in a single section of a full paper (placeholders / missing gaps / empty bank / no answers)."""
     defects: list[str] = []
     fab = out.pop('_fabricated', 0)
     if fab:
@@ -362,11 +362,11 @@ def _listening_section_defects(section_num: int, out: dict) -> list[str]:
     return defects
 
 
-# ── 主入口: 单题型 ────────────────────────────────────
+# -- Main entry point: single question type ------------
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def generate_listening(request):
-    """POST /api/listening/generate — 单题型练习 (9 种题型)."""
+    """POST /api/listening/generate - single-type practice (9 question types)."""
     try:
         limit = check_rate_limit(request.user.id, 'listening_generate', max_calls=5, window=60)
         if limit:
@@ -477,8 +477,8 @@ def generate_listening(request):
         placeholder_title = f'🎧 听力生成中... ({practice_type})'
 
         def _generator(_row):
-            # 生成 → 后处理 → 验证 → 有缺陷重试一次 → 仍缺陷则标记失败。
-            # 绝不把占位符硬凑的退化卷 ("Item N" / 空 bank / 无空格标记) 存进题库。
+            # Generate -> post-process -> validate -> retry once on defects -> mark failed if defects remain.
+            # A degenerate paper padded with placeholders ('Item N' / an empty bank / no gap markers) is never stored in the bank.
             last_err = ''
             for attempt in range(2):
                 try:
@@ -486,11 +486,11 @@ def generate_listening(request):
                         prompt_snapshot,
                         provider=provider_snapshot,
                         user_id=user_id,
-                        # scope 带 attempt 序号，避免重试命中 singleflight 里同一份坏结果
+                        # The scope carries the attempt number, so a retry does not hit the same bad result inside singleflight
                         singleflight_scope=f'listening_generate:{practice_type_snapshot}:a{attempt}',
                     )
                 except ValueError as ve:
-                    # JSON 解析失败 / 输出被截断 (finish_reason=length) 也走重试
+                    # A JSON parse failure or truncated output (finish_reason=length) also triggers the retry
                     last_err = str(ve)
                     print(f'[Listening] ⚠️ attempt {attempt + 1} AI 调用失败: {ve}', flush=True)
                     continue
@@ -511,7 +511,7 @@ def generate_listening(request):
                     print(f'[Listening] ⚠️ attempt {attempt + 1} 生成退化: {defects}', flush=True)
                     continue
                 title = str(result.get('title') or '').strip() or '听力练习'
-                # 预热音频：题目一生成完就把 mp3 落盘，用户首次点开题目直接从缓存返回。
+                # Pre-warm the audio: the mp3 lands on disk as soon as the questions are generated, so the user's first open comes from cache.
                 passage = str(result.get('passage') or '').strip()
                 if passage:
                     ensure_listening_audio_cached(passage)
@@ -540,8 +540,8 @@ def generate_listening(request):
 
 
 def _renumber_instructions(raw, start_id: int, end_id: int, default: str) -> str:
-    """AI 返回的 instructions 常带小节内相对编号（"Questions 6-10..."），
-    全卷视角必须换算成全局题号（S3 的 6-10 → 26-30）。强制重写前缀。"""
+    """The instructions the AI returns often carry section-relative numbering ('Questions 6-10...'), but from the
+    whole-paper perspective they must be global (S3's 6-10 becomes 26-30). The prefix is rewritten unconditionally."""
     text = str(raw or '').strip() or default
     fixed = re.sub(r'^\s*Questions?\s+\d+\s*[-–]\s*\d+\s*[:.]?', f'Questions {start_id}-{end_id}:', text, count=1)
     if fixed == text and not re.match(r'^\s*Questions?\b', text):
@@ -550,9 +550,9 @@ def _renumber_instructions(raw, start_id: int, end_id: int, default: str) -> str
 
 
 def _shuffle_mcq_options(options_list: list) -> tuple[dict, str]:
-    """听力 MCQ 统一 3 选 1（剑桥真题惯例 "Choose the correct letter, A, B or C"）.
-    约定 options_list[0] 为正确答案；与正确项重复的干扰项去掉、多余的裁掉，
-    随机打乱后映射 A/B/C. Returns (options_dict, correct_letter)."""
+    """Listening MCQs are always 1-of-3 (the Cambridge convention 'Choose the correct letter, A, B or C').
+    By convention options_list[0] is the correct answer; distractors duplicating it are dropped and extras trimmed,
+    then it is shuffled and mapped onto A/B/C. Returns (options_dict, correct_letter)."""
     correct_text = options_list[0]
     trimmed = [correct_text] + [o for o in options_list[1:] if o != correct_text][:2]
     random.shuffle(trimmed)
@@ -668,7 +668,7 @@ def _post_process_listening_single(
             result.update(normalized)
 
 
-# ── 4-Section 综合套题 ────────────────────────────────
+# -- 4-section combined paper --------------------------
 def _build_section_prompt(
     section_num: int,
     *,
@@ -886,7 +886,7 @@ def _normalize_section(
         'passage': passage,
         'scenario': str(result.get('scenario') or '').strip(),
     }
-    # 占位符硬凑计数 — _listening_section_defects 弹出检查，非 0 则该 section 退化需重试
+    # Placeholder-padding count - popped and checked by _listening_section_defects; non-zero means the section is degenerate and needs a retry
     fabricated = 0
 
     if section_num == 1:
@@ -1081,15 +1081,15 @@ def _normalize_section(
 
 
 def spawn_full_listening(*, user, provider: str, params: dict, parent: AIQuestion | None = None) -> AIQuestion:
-    """全套听力生成的可复用服务：解析参数 → 构 prompt → spawn 异步生成，返回占位行。
+    """Reusable service for full listening generation: parse parameters -> build the prompt -> spawn the async generation -> return the placeholder row.
 
-    generate_listening_full 视图与全套模拟编排器共用。params 与 request.data
-    同构（mock 编排传纯 dict）；限流由调用方负责。
+    Shared by the generate_listening_full view and the full-mock orchestrator. params has the same shape as
+    request.data (the mock orchestrator passes a plain dict); rate limiting is the caller's responsibility.
     """
     data = params
     difficulty = str(data.get('difficulty', '7.0'))
     absurd_mode = str(data.get('absurdMode', 'false')).lower() == 'true'
-    # 允许分别指定每段的场景; 未指定则随机
+    # Each section's scenario may be specified separately; unspecified ones are random
     scenario_map = {
         1: str(data.get('scenarioS1') or 'random').strip().lower(),
         2: str(data.get('scenarioS2') or 'random').strip().lower(),
@@ -1099,7 +1099,7 @@ def spawn_full_listening(*, user, provider: str, params: dict, parent: AIQuestio
     custom_title = (data.get('customName') or data.get('customTitle') or '').strip()
     custom_description = (data.get('customDescription') or data.get('description') or '').strip()
 
-    # ── 单段 override ──
+    # -- Single-section override --
     raw_sn = data.get('sectionNum')
     try:
         target_section = int(raw_sn) if raw_sn is not None else None
@@ -1144,7 +1144,7 @@ def spawn_full_listening(*, user, provider: str, params: dict, parent: AIQuestio
         sections_out: list[dict] = []
 
         def _run(num: int, prompt: str):
-            # 生成 → 归一化 → 验证 → 有缺陷重试一次 → 仍缺陷则整卷失败。
+            # Generate -> normalise -> validate -> retry once on defects -> fail the whole paper if defects remain.
             last_defects: list[str] = []
             id_offset = (num - 1) * LISTENING_FULL_QUESTIONS_PER_SECTION
             for attempt in range(2):
@@ -1153,11 +1153,11 @@ def spawn_full_listening(*, user, provider: str, params: dict, parent: AIQuestio
                         prompt,
                         provider=provider_snapshot,
                         user_id=user_id,
-                        # scope 带 attempt 序号，避免重试命中 singleflight 里同一份坏结果
+                        # The scope carries the attempt number, so a retry does not hit the same bad result inside singleflight
                         singleflight_scope=f'listening_full:{num}:a{attempt}',
                     )
                 except ValueError as ve:
-                    # JSON 解析失败 / 输出被截断 (finish_reason=length) 也走重试
+                    # A JSON parse failure or truncated output (finish_reason=length) also triggers the retry
                     last_defects = [str(ve)]
                     print(f'[Listening Full] ⚠️ section {num} attempt {attempt + 1} AI 调用失败: {ve}', flush=True)
                     continue
@@ -1200,9 +1200,9 @@ def spawn_full_listening(*, user, provider: str, params: dict, parent: AIQuestio
                 break
         if custom_description:
             payload['description'] = custom_description
-        # 预热每个 section 的音频；用户切 Section 时也秒开。
-        # 并行合成 —— edge-tts 是子进程各自跑不共享全局锁，4 个 section
-        # 并行大概能把 ~60s 串行压缩到 ~15s (取决于最慢那段)。
+        # Pre-warm every section's audio, so switching sections is instant too.
+        # Synthesised in parallel - edge-tts runs as separate subprocesses with no shared global lock, so 4 sections
+        # in parallel compress roughly 60s of serial work into about 15s (bounded by the slowest section).
         passages_to_warm = [
             str(sec.get('passage') or '').strip()
             for sec in sections_out
@@ -1229,11 +1229,11 @@ def spawn_full_listening(*, user, provider: str, params: dict, parent: AIQuestio
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def generate_listening_full(request):
-    """POST /api/listening/full — 生成综合套题.
+    """POST /api/listening/full - generate a combined paper.
 
-    默认 4 Section 全部生成; 可通过下列参数生成单段:
-      - sectionNum: 1|2|3|4  仅生成指定 Section
-    响应总是走 `sections` 数组 (单段时长度=1), 前端一致处理.
+    All 4 sections by default; the parameters below produce a single section:
+      - sectionNum: 1|2|3|4  generate only that section
+    The response always uses the `sections` array (length 1 for a single section) so the frontend handles both the same way.
     """
     try:
         limit = check_rate_limit(request.user.id, 'listening_full', max_calls=3, window=180)
@@ -1255,11 +1255,11 @@ def generate_listening_full(request):
         return JsonResponse({'error': str(e)}, status=500)
 
 
-# ── 元数据端点 ────────────────────────────────────────
+# -- Metadata endpoint --------------------------------
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def listening_meta(request):
-    """GET /api/listening/meta — 返回题型清单和场景池."""
+    """GET /api/listening/meta - return the question-type list and the scenario pool."""
     types_out = []
     for qt, (_tmpl, n_speakers, length_desc, needs_wl) in LISTENING_QUESTION_TYPES_V2.items():
         types_out.append({
@@ -1284,15 +1284,15 @@ def listening_meta(request):
 
 
 # ══════════════════════════════════════════════════════════════════════
-# ── 音频生成 (保留原实现) ────────────────────────────
+# -- Audio generation (original implementation kept) --
 # ══════════════════════════════════════════════════════════════════════
 
 @api_view(['POST'])
 def generate_listening_audio(request):
-    """POST /api/listening/audio - 从磁盘/缓存返回 mp3；miss 时现合成。
+    """POST /api/listening/audio - return the mp3 from disk or cache, synthesising on a miss.
 
-    daemon 端在题目生成后已经预热了同一文本的音频，正常调用是 100% HIT。
-    仍保留 miss 分支作为回退（旧题、缓存被清等场景）。
+    The daemon has already pre-warmed the audio for the same text after generating the questions, so a normal call is a 100% hit.
+    The miss branch is kept as a fallback (old questions, a cleared cache, and so on).
     """
     try:
         text = request.data.get('text', '')
@@ -1305,8 +1305,8 @@ def generate_listening_audio(request):
 
         was_hit = os.path.exists(abs_path) and os.path.getsize(abs_path) > 0
         if not was_hit:
-            # 与 daemon 预热走完全相同的合成路径（用 raw text 让 helper 自己做 intro 拼接兼容），
-            # 但这里 text 已经是完整前端拼接过的了，所以直接落到 abs_path。
+            # Exactly the same synthesis path as the daemon's pre-warm (passing raw text lets the helper handle the intro concatenation),
+            # except that here the text has already been fully concatenated by the frontend, so it goes straight to abs_path.
             os.makedirs(os.path.dirname(abs_path), exist_ok=True)
             with tempfile.NamedTemporaryFile(suffix='.mp3', delete=False, dir=os.path.dirname(abs_path)) as tmp:
                 temp_path = tmp.name

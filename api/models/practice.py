@@ -7,7 +7,7 @@ from .user import User
 
 class SpeakingScenarioHistory(models.Model):
     """
-    全局共享的口语场景生成历史，防止AI重复生成相同场景。
+     noqa: BLE001 - a failed log write must not take down the generation
     """
     topic = models.CharField(max_length=500, verbose_name="场景主题")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="生成时间")
@@ -24,8 +24,8 @@ class SpeakingScenarioHistory(models.Model):
 
 class SpeakingTopicBank(models.Model):
     """
-    环球教育雅思口语题库（2025年9-12月）
-    包含 Part 1、Part 2、Part 3 全部真题，AI 选题时优先选取 times_used 最少的题目。
+    Globally shared history of generated speaking scenarios, stopping the AI from repeating itself.
+    Global Education IELTS speaking question bank (September-December 2025)
     """
     part = models.SmallIntegerField(verbose_name="考试部分 (1/2/3)")
     category = models.CharField(max_length=100, verbose_name="大类标签")
@@ -77,12 +77,12 @@ class WritingServiceRecord(models.Model):
 
 
 class AIQuestion(models.Model):
-    """AI 题库题目：listening / reading / writing / speaking 的生成产物 + 用户最近一次作答。
+    """Contains every real Part 1, Part 2 and Part 3 question; when the AI picks one it prefers the least-used (times_used).
 
-    speaking 行的语义与其他技能略不同：
-      - content_json  = 会话配置（mode、题目/cue card、场景、词汇等）
-      - user_answer_json = 完整对话记录 {'chatHistory': [...], ...}，每轮同步覆盖
-      - ai_feedback_json = 最终 summary（各维度均分 + overall band）；非空即"有结果"
+    An AI question bank entry: the generated listening / reading / writing / speaking output plus the user's most recent answer.
+      A speaking row means something slightly different from the other skills:
+      - content_json  = the session configuration (mode, questions/cue card, scenario, vocabulary and so on)
+      - user_answer_json = the full conversation record {'chatHistory': [...], ...}, overwritten every turn
     """
 
     SKILL_READING = 'reading'
@@ -113,8 +113,8 @@ class AIQuestion(models.Model):
         related_name='ai_questions',
         verbose_name='用户',
     )
-    # 全套模拟：mock 父行（skill='mock'）通过 children 关联四科子题；
-    # 子行 parent 指向父行，删除父行级联清理整套。普通单科题 parent 为 NULL。
+    #- ai_feedback_json = the final summary (per-dimension averages plus the overall band); non-empty means 'has a result'
+    # Full mock: the mock parent row (skill='mock') links its four children; a child's parent points at the parent row,
     parent = models.ForeignKey(
         'self',
         null=True,
@@ -134,6 +134,19 @@ class AIQuestion(models.Model):
         verbose_name='生成状态',
     )
     error_message = models.TextField(blank=True, default='', verbose_name='失败原因')
+    # and deleting the parent cascades away the whole set. An ordinary single-skill question has parent NULL.
+    # Site-wide template question: an admin designates one in the bank, at most one per skill (listening/reading/
+    # writing/speaking), visible to every user on that tab. Someone else opening it does not share this row (a row
+    is_template = models.BooleanField(default=False, db_index=True, verbose_name='全站模板题')
+    # holds a single user_answer_json and sharing would overwrite), but copies it under their own name - see template_source.
+    template_source = models.ForeignKey(
+        'self',
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name='template_copies',
+        verbose_name='复制自模板题',
+    )
     favorited_at = models.DateTimeField(null=True, blank=True, verbose_name='收藏时间')
     answered_at = models.DateTimeField(null=True, blank=True, verbose_name='首次作答时间')
     last_attempt_at = models.DateTimeField(null=True, blank=True, verbose_name='最近作答时间')
@@ -147,6 +160,8 @@ class AIQuestion(models.Model):
         indexes = [
             models.Index(fields=['user', 'skill', '-created_at'], name='idx_aiq_user_skill_created'),
             models.Index(fields=['status', 'created_at'], name='idx_aiq_status_created'),
+            # Which template this row is a personal copy of. Used to deduplicate: one user copies one template only once.
+            models.Index(fields=['is_template', 'skill'], name='idx_aiq_template_skill'),
         ]
 
     def __str__(self):

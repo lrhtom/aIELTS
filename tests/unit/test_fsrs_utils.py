@@ -1,12 +1,12 @@
-"""L1 单元测试：api.core.fsrs_utils.fsrs_schedule
+"""L1 unit tests: api.core.fsrs_utils.fsrs_schedule
 
-覆盖目标：
-- 输入校验
-- 4 个状态（New/Learning/Review/Relearning）× 4 个评分（1/2/3/4）的迁移
-- stability / difficulty 的不变量（边界、范围）
-- elapsed_days 的日历日计算
-- last_review 输入的兼容（str / datetime / None）
-- 遗忘路径：REVIEW + Again → RELEARNING & lapses+1
+Coverage goals:
+- input validation
+- transitions across 4 states (New/Learning/Review/Relearning) x 4 ratings (1/2/3/4)
+- stability / difficulty invariants (bounds and ranges)
+- the calendar-day computation of elapsed_days
+- accepting different last_review inputs (str / datetime / None)
+- the forgetting path: REVIEW + Again -> RELEARNING and lapses+1
 """
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from api.core.fsrs_utils import (
 )
 
 
-# ── 输入校验 ─────────────────────────────────────────────────────────────────
+# -- Input validation ---------------------------------------------------------
 
 class TestInputValidation:
     def test_rating_out_of_range_raises(self, frozen_now):
@@ -31,7 +31,7 @@ class TestInputValidation:
             fsrs_schedule(card, 5, frozen_now)
 
     def test_last_review_as_iso_string(self, frozen_now):
-        """ISO 格式字符串带 Z 后缀应正确解析为 UTC。"""
+        """An ISO string with a Z suffix must parse correctly as UTC."""
         prev = (frozen_now - timedelta(days=3)).isoformat().replace('+00:00', 'Z')
         card = {
             'state': REVIEW, 'stability': 10, 'difficulty': 5,
@@ -55,7 +55,7 @@ class TestInputValidation:
         assert out['elapsed_days'] == 2.0
 
 
-# ── New 卡片转移 ────────────────────────────────────────────────────────────
+# -- New card transitions -----------------------------------------------------
 
 class TestNewCardTransitions:
     @pytest.fixture
@@ -81,7 +81,7 @@ class TestNewCardTransitions:
         assert 1.0 <= out['difficulty'] <= 10.0
 
 
-# ── Learning / Relearning 转移 ──────────────────────────────────────────────
+# -- Learning / relearning transitions ----------------------------------------
 
 class TestLearningTransitions:
     @pytest.fixture
@@ -96,7 +96,7 @@ class TestLearningTransitions:
         out = fsrs_schedule(learning_card, 1, frozen_now)
         assert out['state'] == LEARNING
         assert out['scheduled_days'] == 1
-        # 连续 Again 不应让 stability 跌穿 0
+        # repeated Agains must not push stability below 0
         assert out['stability'] > 0
 
     @pytest.mark.parametrize('rating', [2, 3])
@@ -120,7 +120,7 @@ class TestLearningTransitions:
         assert out['state'] == REVIEW
 
 
-# ── Review 卡片转移（核心遗忘路径） ──────────────────────────────────────────
+# -- Review card transitions (the core forgetting path) -----------------------
 
 class TestReviewTransitions:
     @pytest.fixture
@@ -137,8 +137,8 @@ class TestReviewTransitions:
         out = fsrs_schedule(review_card, 1, frozen_now)
         assert out['state'] == RELEARNING
         assert out['lapses'] == 1
-        assert out['scheduled_days'] == 0  # 当天 5 分钟内
-        # 5 分钟后 due
+        assert out['scheduled_days'] == 0  # within 5 minutes, same day
+        # due 5 minutes later
         assert (out['due'] - frozen_now) <= timedelta(minutes=10)
 
     @pytest.mark.parametrize('rating', [2, 3, 4])
@@ -147,12 +147,12 @@ class TestReviewTransitions:
         out = fsrs_schedule(review_card, rating, frozen_now)
         assert out['state'] == REVIEW
         assert out['lapses'] == 0
-        # 成功回忆应不减反增（rating 3/4），Hard 可能持平甚至略升
+        # a successful recall must not shrink the interval (ratings 3/4); Hard may stay level or rise slightly
         if rating >= 3:
             assert out['stability'] >= prev_s
 
 
-# ── 不变量 / 属性 ────────────────────────────────────────────────────────────
+# -- Invariants / properties --------------------------------------------------
 
 class TestInvariants:
     @pytest.mark.parametrize('state', [NEW, LEARNING, REVIEW, RELEARNING])
@@ -198,7 +198,7 @@ class TestInvariants:
         assert a == b
 
 
-# ── 日历日边界 ──────────────────────────────────────────────────────────────
+# -- Calendar-day boundaries --------------------------------------------------
 
 class TestCalendarDayEdge:
     def test_same_day_review_yields_zero_elapsed(self, frozen_now):
@@ -211,7 +211,7 @@ class TestCalendarDayEdge:
         assert out['elapsed_days'] == 0.0
 
     def test_crossing_midnight_counts_one_day_even_if_minutes(self):
-        """23:55 学习，00:05 复习 → elapsed = 1（按日历日，不按小时）。"""
+        """Study at 23:55, review at 00:05 -> elapsed = 1 (by calendar day, not by hours)."""
         late = datetime(2026, 6, 26, 23, 55, tzinfo=timezone.utc)
         early = datetime(2026, 6, 27, 0, 5, tzinfo=timezone.utc)
         card = {

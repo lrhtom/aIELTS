@@ -392,7 +392,7 @@ def expand_thin(opts):
 
 def _format_full_zh(definitions):
     """Concatenate all definitions into a single string for entry.zh.
-    Returns 'n. 铅；引领；率领; v. 引领, ...' style. Truncated to 480 chars
+    Returns an 'n. lead; guide; v. to lead, ...' style string. Truncated to 480 chars
     (DB field is 500)."""
     if not isinstance(definitions, list):
         return ''

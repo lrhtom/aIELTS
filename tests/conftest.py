@@ -1,10 +1,10 @@
-"""tests/ 级 conftest：公共 fixtures。
+"""tests/-level conftest: shared fixtures.
 
-提供给所有测试用的共享设施：
-- `mocked_responses`: responses 库的 RequestsMock 实例（用于 HTTP mock）
-- `frozen_now`: 固定时间锚点，用于 FSRS 等时间敏感测试
-- `fake_redis`: fakeredis 实例 + monkeypatch 替换全局 redis client
-- 各 provider 的 AI 响应样板（fixtures 形式）
+Shared facilities available to every test:
+- `mocked_responses`: a RequestsMock instance from the responses library (for HTTP mocking)
+- `frozen_now`: a fixed time anchor, for time-sensitive tests such as FSRS
+- `fake_redis`: a fakeredis instance plus a monkeypatch of the global redis client
+- AI response templates for each provider (as fixtures)
 """
 from __future__ import annotations
 
@@ -18,9 +18,9 @@ import responses
 
 @pytest.fixture
 def mocked_responses():
-    """所有要用 HTTP mock 的测试都依赖这个 fixture。
+    """Every test that needs HTTP mocking depends on this fixture.
 
-    用法：
+    Usage:
         def test_xxx(mocked_responses):
             mocked_responses.add(
                 responses.POST,
@@ -34,13 +34,13 @@ def mocked_responses():
         yield rsps
 
 
-# ── 时间 ─────────────────────────────────────────────────────────────────────
+# -- Time ---------------------------------------------------------------------
 
 @pytest.fixture
 def frozen_now():
-    """统一时间锚：2026-06-27 12:00:00 UTC。
+    """The shared time anchor: 2026-06-27 12:00:00 UTC.
 
-    FSRS 测试用这个推算 due / elapsed_days，避免依赖 datetime.now()。
+    The FSRS tests derive due / elapsed_days from it, so they never depend on datetime.now().
     """
     return datetime(2026, 6, 27, 12, 0, 0, tzinfo=timezone.utc)
 
@@ -49,9 +49,9 @@ def frozen_now():
 
 @pytest.fixture
 def fake_redis(monkeypatch):
-    """替换 api.core.redis_client.get_redis() 返回 fakeredis 实例。
+    """Replace api.core.redis_client.get_redis() with a fakeredis instance.
 
-    rate_limit / ai_cache / singleflight 测试用这个隔离上游 Upstash。
+    The rate_limit / ai_cache / singleflight tests use it to isolate the upstream Upstash.
     """
     import fakeredis
     r = fakeredis.FakeStrictRedis(decode_responses=False)
@@ -63,11 +63,11 @@ def fake_redis(monkeypatch):
     return r
 
 
-# ── 各 provider 的 AI 响应样板 ──────────────────────────────────────────────
+# -- AI response templates per provider --------------------------------------
 
 @pytest.fixture
 def deepseek_chat_response():
-    """DeepSeek / 标准 Chat Completions 响应骨架。`text` 由测试自行替换。"""
+    """Skeleton of a DeepSeek / standard Chat Completions response. `text` is substituted by each test."""
     def _build(text: str = '示例输出', tokens: int = 100):
         return {
             'id': 'chat-cmpl-test',
@@ -82,7 +82,7 @@ def deepseek_chat_response():
 
 @pytest.fixture
 def deepseek_env(monkeypatch):
-    """注入 DeepSeek provider 的最小 env 变量。"""
+    """Inject the minimal env variables for the DeepSeek provider."""
     monkeypatch.setenv('AI_BASE_URL', 'https://api.deepseek.com/chat/completions')
     monkeypatch.setenv('AI_API_KEY', 'test-deepseek-key')
     monkeypatch.setenv('AI_MODEL', 'deepseek-v4-pro')
@@ -90,7 +90,7 @@ def deepseek_env(monkeypatch):
 
 @pytest.fixture
 def gpt5_mini_env(monkeypatch):
-    """Azure GPT-5.4-mini provider 的最小 env 变量（legacy Chat Completions 路径）。"""
+    """Minimal env variables for the Azure GPT-5.4-mini provider (the legacy Chat Completions path)."""
     monkeypatch.setenv(
         'GPT5MINI_BASE_URL',
         'https://aieltsai.openai.azure.com/openai/deployments/gpt-5.4-mini/'

@@ -2,7 +2,7 @@
 Generic vocabulary book importer.
 
 Usage:
-    python manage.py import_book --name "刘洪波雅思真经" --file data/liuhongbo.tsv
+    python manage.py import_book --name "<book name>" --file data/liuhongbo.tsv
 """
 import re
 
@@ -25,8 +25,8 @@ SKIP_RE = [
 
 def parse_definition(raw: str):
     """
-    Parse  'n. 地幔; 斗篷 v. 覆盖'
-    into   ([{pos:'n.', meaning:'地幔; 斗篷'}, {pos:'v.', meaning:'覆盖'}], 'n. v.')
+    Parse  'n. mantle; cloak v. to cover'
+    into   ([{pos:'n.', meaning:'mantle; cloak'}, {pos:'v.', meaning:'to cover'}], 'n. v.')
     """
     raw = raw.strip()
     if not raw:

@@ -1,7 +1,7 @@
-"""IELTS Academic Reading — AI 出题端点。
+"""IELTS Academic Reading - AI question generation endpoints.
 
-覆盖 11 种官方题型 (single-type) + 综合套题 (3 篇 passage) + 元数据端点。
-Prompt 模板见 backend/api/skills/reading/generation.py。
+Covers the 11 official question types (single-type) plus the combined paper (3 passages) and a metadata endpoint.
+The prompt templates live in backend/api/skills/reading/generation.py.
 """
 import random
 import re
@@ -31,15 +31,15 @@ from api.skills.reading.generation import (
     get_topic_instruction,
 )
 
-# ── 常量 ─────────────────────────────────────────────
+# -- Constants ----------------------------------------
 MCQ_OPTION_KEYS = ['A', 'B', 'C', 'D']
 TF_MODE_EASY = 'easy'
 TF_MODE_NORMAL = 'normal'
 
-# 综合模式题型组合池 — 按篇位分层 (对齐剑桥真题惯例, 见 雅思资料/蒸馏/reading_skill.md):
-#   P1 事实层: TFNG + 填空/简答 (题序跟原文)
-#   P2 结构层: matching 家族 + summary (段落定位)
-#   P3 观点层: MCQ + YNNG + 句尾配对 (作者立场)
+# Question-type pools for combined mode, layered by passage position (following Cambridge practice, see `雅思资料/蒸馏/reading_skill.md`):
+#   P1 factual layer:   TFNG + completion/short answer (question order follows the passage)
+#   P2 structural layer: the matching family + summary (locating by paragraph)
+#   P3 opinion layer:   MCQ + YNNG + sentence-ending matching (the author's stance)
 _FULL_MIX_POOLS_BY_PASSAGE = {
     1: [
         ['true_false', 'note_completion'],
@@ -59,12 +59,12 @@ _FULL_MIX_POOLS_BY_PASSAGE = {
 }
 
 
-# ── 参数归一化辅助 ────────────────────────────────────
+# -- Parameter normalisation helpers -------------------
 def _norm_qtype(value: Any) -> str:
     v = str(value or '').strip().lower()
     if v in READING_QUESTION_TYPES:
         return v
-    # 兼容旧枚举
+    # backwards compatibility with the old enum
     if v in {'mcq', 'multi_choice'}:
         return 'multiple_choice'
     if v in {'tfng', 'tf'}:
@@ -139,7 +139,7 @@ def _tfng_context(judgement_mode: str) -> dict:
     }
 
 
-# ── 单题型 prompt 构建 ────────────────────────────────
+# -- Single-type prompt construction -------------------
 def _build_prompt(
     question_type: str,
     *,
@@ -172,7 +172,7 @@ def _build_prompt(
     return template.format(**ctx)
 
 
-# ── 归一化 (每种题型独立函数) ─────────────────────────
+# -- Normalisation (one function per question type) ----
 def _norm_mcq_options(raw: Any) -> dict[str, str]:
     if not isinstance(raw, dict):
         return {k: f'Option {k}' for k in MCQ_OPTION_KEYS}
@@ -238,7 +238,7 @@ def _normalize_questions(
     judgement_mode: str,
     expected_count: int = READING_QUESTION_COUNT_DEFAULT,
 ) -> dict:
-    """针对不同题型对 questions 数组做归一化。返回原 payload (in-place 更新)."""
+    """Normalise the questions array for each question type. Returns the original payload (updated in place)."""
     raw_questions = payload.get('questions')
     source = raw_questions if isinstance(raw_questions, list) else []
     normalized: list[dict] = []
@@ -279,8 +279,8 @@ def _normalize_questions(
             })
 
     elif question_type == 'matching_headings':
-        # 单题型模式: AI 给 6 道题 (每段一题), 不硬截断到默认 5;
-        # 综合模式: 按 section plan 的 expected_count 截断, 防止 id 溢出与下一组冲突
+        # Single-type mode: the AI gives 6 questions (one per paragraph), not hard-truncated to the default 5;
+        # Combined mode: truncate to the section plan's expected_count, so ids do not overflow into the next group
         limit = 6 if expected_count == READING_QUESTION_COUNT_DEFAULT else expected_count
         bank = payload.get('headings_bank') if isinstance(payload.get('headings_bank'), dict) else {}
         valid_romans = list(bank.keys()) or ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix']
@@ -331,7 +331,7 @@ def _normalize_questions(
             })
 
     elif question_type in {'sentence_completion', 'short_answer', 'note_completion'}:
-        # 数据结构相似：answers 是 list[str]
+        # similar data structures: answers is a list[str]
         for idx in range(expected_count):
             item = source[idx] if idx < len(source) and isinstance(source[idx], dict) else {}
             q = {
@@ -339,7 +339,7 @@ def _normalize_questions(
                 'answers': _norm_answers_list(item.get('answers')) or [''],
                 'explanation': str(item.get('explanation') or '').strip() or _default_explanation(),
             }
-            # sentence_completion / short_answer 需要 question 字段, note_completion 不需要
+            # sentence_completion / short_answer need a question field, note_completion does not
             if question_type != 'note_completion':
                 q['question'] = str(item.get('question') or '').strip() or f'Question {idx + 1}'
             normalized.append(q)
@@ -356,8 +356,8 @@ def _normalize_questions(
             })
 
     payload['questions'] = normalized
-    # 记录 AI 真正给出的题目条数。占位符补齐只是防崩溃的最后手段——
-    # 验证器 (_section_defects) 用这个数字识别“硬凑出来的退化卷”并触发重试。
+    # Record how many questions the AI actually returned. Placeholder padding is only a last-resort crash guard -
+    # the validator (_section_defects) uses this number to spot a 'padded-out degenerate paper' and trigger a retry.
     payload['_providedCount'] = sum(1 for it in source if isinstance(it, dict))
     return payload
 
@@ -366,19 +366,19 @@ _BLANK_MARKER_RE = re.compile(r'\(\d+\)\s*_+')
 
 
 def _bank_content_count(bank: Any) -> int:
-    """bank 里有实际文字内容的词条数（空字符串值不算——空 bank 会渲染成 "A. B. C." 废卷）。"""
+    """How many bank entries have actual text (empty string values do not count - an empty bank renders as a dud 'A. B. C.' paper)."""
     if not isinstance(bank, dict):
         return 0
     return sum(1 for v in bank.values() if str(v or '').strip())
 
 
 def _section_defects(qt: str, payload: dict, expected: int) -> list[str]:
-    """检测一组题是否退化（缺题/占位符硬凑/空 bank/缺空格标记）。
+    """Detect whether a question group is degenerate (missing questions / padded placeholders / empty bank / missing gap markers).
 
-    返回缺陷描述列表；非空 = 这组题不该直接落库，调用方应重试或标记生成失败。
-    历史教训 (2026-07-17): 归一化层的占位符补齐会把 AI 的残缺返回“洗”成看起来
-    完整的卷面（"Information item 1" + 空 Categories + 空 Word bank），存进题库后
-    用户反复打开反复看到废卷。
+    Returns a list of defect descriptions; non-empty = this group must not be persisted as-is, and the caller should retry or mark the generation failed.
+    Lesson learned (2026-07-17): the placeholder padding in the normalisation layer 'launders' a truncated AI
+    response into what looks like a complete paper ('Information item 1' + empty Categories + empty word bank),
+    and once stored in the bank the user opens the same dud paper over and over.
     """
     defects: list[str] = []
     questions = payload.get('questions') or []
@@ -416,7 +416,7 @@ def _section_defects(qt: str, payload: dict, expected: int) -> list[str]:
 
 
 def _preserve_type_specific_fields(question_type: str, source: dict, target: dict) -> None:
-    """把 AI 返回的题型专属字段透传到 target payload."""
+    """Pass the question-type-specific fields the AI returned through to the target payload."""
     passthrough = {
         'matching_headings': ['headings_bank'],
         'matching_info': ['paragraph_labels'],
@@ -433,11 +433,11 @@ def _preserve_type_specific_fields(question_type: str, source: dict, target: dic
             target[field] = source[field]
 
 
-# ── 单题型出题主入口 ──────────────────────────────────
+# -- Single-type generation entry point ----------------
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def generate_reading(request):
-    """POST /api/reading/generate — 生成单一题型的阅读练习 (含 topic 参数)."""
+    """POST /api/reading/generate - generate reading practice of a single question type (with a topic parameter)."""
     try:
         limit = check_rate_limit(request.user.id, 'reading_generate', max_calls=5, window=60)
         if limit:
@@ -490,8 +490,8 @@ def generate_reading(request):
         placeholder = f'📝 阅读生成中... ({question_type} / {topic_key})'
 
         def _generator(_row):
-            # 生成 → 验证 → 有缺陷重试一次 → 仍缺陷则标记失败。
-            # 绝不把占位符硬凑的退化卷 (空 bank / "Question N" 占位题干) 存进题库。
+            # Generate -> validate -> retry once on defects -> mark failed if defects remain.
+            # A degenerate paper padded with placeholders (empty bank, 'Question N' placeholder stems) is never stored in the bank.
             last_defects: list[str] = []
             for attempt in range(2):
                 try:
@@ -499,11 +499,11 @@ def generate_reading(request):
                         prompt,
                         provider=provider,
                         user_id=user_id,
-                        # scope 带 attempt 序号，避免重试命中 singleflight 里同一份坏结果
+                        # The scope carries the attempt number, so a retry does not hit the same bad result inside singleflight
                         singleflight_scope=f'reading_generate:{question_type}:a{attempt}',
                     )
                 except ValueError as ve:
-                    # JSON 解析失败 / 输出被截断 (finish_reason=length) 也走重试
+                    # a JSON parse failure or truncated output (finish_reason=length) also triggers the retry
                     last_defects = [str(ve)]
                     print(f'[Reading] ⚠️ attempt {attempt + 1} AI 调用失败: {ve}', flush=True)
                     continue
@@ -574,7 +574,7 @@ def _count_answers_missing_from_passage(questions: list[dict], passage: str) -> 
     return missing
 
 
-# ── 综合套题：3 篇 passage ────────────────────────────
+# -- Combined paper: 3 passages ------------------------
 def _pick_full_mix(passage_num: int, seed: int) -> list[str]:
     rng = random.Random(seed)
     pools = _FULL_MIX_POOLS_BY_PASSAGE.get(passage_num) or _FULL_MIX_POOLS_BY_PASSAGE[1]
@@ -582,7 +582,7 @@ def _pick_full_mix(passage_num: int, seed: int) -> list[str]:
 
 
 def _plan_sections(mix_types: list[str], total: int) -> list[dict]:
-    """把每篇的总题数按 mix 均分成 section plan。"""
+    """Split each passage's question total evenly across the mix into a section plan."""
     per_type = total // len(mix_types)
     remainder = total - per_type * len(mix_types)
     section_plan: list[dict] = []
@@ -600,9 +600,9 @@ def _plan_sections(mix_types: list[str], total: int) -> list[dict]:
 
 
 def _mix_desc_with_schemas(section_plan: list[dict]) -> str:
-    """题型清单 + 每个题型的具体 payload/questions schema。
+    """The question-type list plus the concrete payload/questions schema for each type.
 
-    不给具体字段形状，模型会把 bank 留空（2026-07-17 空 Categories 废卷根因之一）。
+    Without the exact field shapes the model leaves the bank empty (one root cause of the 2026-07-17 empty-Categories dud papers).
     """
     lines = []
     for sec in section_plan:
@@ -624,7 +624,7 @@ def _build_full_passage_text_prompt(
     topic_instruction: str,
     tone_instruction: str,
 ) -> str:
-    """两阶段生成·阶段一：只生成文章正文的 prompt。"""
+    """Two-stage generation, stage one: the prompt for the passage body only."""
     needs_labelled = any(READING_QUESTION_TYPES[qt][2] for qt in mix_types)
     return SKILL_READING_FULL_PASSAGE_TEXT_TEMPLATE.format(
         difficulty=difficulty,
@@ -649,7 +649,7 @@ def _build_full_questions_prompt(
     difficulty: str,
     tone_instruction: str,
 ) -> str:
-    """两阶段生成·阶段二：把已生成的文章作为输入，只生成题目 JSON 的 prompt。"""
+    """Two-stage generation, stage two: feed the generated passage back in and produce only the questions JSON."""
     return SKILL_READING_FULL_QUESTIONS_TEMPLATE.format(
         difficulty=difficulty,
         tone_instruction=tone_instruction,
@@ -717,8 +717,8 @@ def _normalize_full_passage(result: dict, section_plan: list[dict], *, passage_n
     passage = str(result.get('passage') or '').strip()
     raw_sections = result.get('sections') if isinstance(result.get('sections'), list) else []
 
-    # 建立 index: {canonical_qt: [raw_sec, ...]} 用来按题型顺序取；
-    # 同题型可能被 AI 拆成多个 sub-section (e.g. 两组 MCQ)，用队列消费避免重复
+    # Build an index {canonical_qt: [raw_sec, ...]} so sections can be taken in question-type order;
+    # the AI may split one type into several sub-sections (two MCQ groups, say), so consume a queue to avoid duplicates
     indexed_by_qt: dict[str, list[dict]] = {}
     unmatched_by_order: list[dict] = []
     for raw_sec in raw_sections:
@@ -736,15 +736,15 @@ def _normalize_full_passage(result: dict, section_plan: list[dict], *, passage_n
         qt = plan['questionType']
         bucket = indexed_by_qt.get(qt) or []
         raw_sec = bucket.pop(0) if bucket else {}
-        # 位置兜底：AI 返回 sections 数量与 plan 一致但 questionType 全对不上时，
-        # 按 plan 顺序取原始 sections 里的第 N 个。
+        # Positional fallback: when the AI returns the same number of sections as the plan but none of the
+        # questionTypes line up, take the Nth raw section in plan order.
         if not raw_sec and plan_idx < len(raw_sections) and isinstance(raw_sections[plan_idx], dict):
             fallback_sec = raw_sections[plan_idx]
             fallback_can = _canonical_qt(fallback_sec.get('questionType'))
             if fallback_can != qt:
                 raw_sec = fallback_sec
         payload = raw_sec.get('payload') if isinstance(raw_sec.get('payload'), dict) else {}
-        # 兼容 AI 把 questions 放到 payload 里的情况
+        # tolerate the AI putting questions inside payload
         raw_qs = raw_sec.get('questions')
         if not (isinstance(raw_qs, list) and raw_qs):
             raw_qs = payload.get('questions') if isinstance(payload.get('questions'), list) else raw_qs
@@ -758,7 +758,7 @@ def _normalize_full_passage(result: dict, section_plan: list[dict], *, passage_n
         merged: dict[str, Any] = {'questions': raw_qs}
         for k, v in payload.items():
             if k == 'questions':
-                continue  # 已上面处理过，别覆盖回去
+                continue  # already handled above, do not overwrite it
             merged[k] = v
         # Lift specific fields into merged so preserve_fields can find them
         for k in ('headings_bank', 'paragraph_labels', 'features_bank', 'endings_bank',
@@ -781,9 +781,9 @@ def _normalize_full_passage(result: dict, section_plan: list[dict], *, passage_n
         for offset, q in enumerate(merged['questions']):
             q['id'] = start + offset
 
-        # AI 惯用局部题号写 instructions（"Questions 1-5: ..."），而 id 已重排成
-        # 全局题号（如 14-18）——剥掉旧前缀，避免卷面题号自相矛盾。全局范围由
-        # 前端 section 标题 (Questions {start}-{end}) 展示，这里不再重复加。
+        # The AI habitually writes local question numbers into instructions ('Questions 1-5: ...'), but the ids have
+        # been renumbered globally (14-18, say) - strip the old prefix so the paper does not contradict itself. The
+        # global range is shown by the frontend's section heading (Questions {start}-{end}), so it is not repeated here.
         raw_instr = str(raw_sec.get('instructions') or '').strip()
         raw_instr = re.sub(r'^questions?\s+\d+\s*[-–—~]\s*\d+\s*[::.]?\s*', '', raw_instr, flags=re.IGNORECASE)
 
@@ -804,16 +804,16 @@ def _normalize_full_passage(result: dict, section_plan: list[dict], *, passage_n
         'passage': passage,
         'topic': topic_key,
         'sections': sections_out,
-        # 调用方 (_run) 弹出检查：非空则该 passage 需要重试/失败，不得落库
+        # The caller (_run) pops this for inspection: non-empty means the passage needs a retry or a failure, never persistence
         '_defects': defects_all,
     }
 
 
 def spawn_full_reading(*, user, provider: str, params: dict, parent: AIQuestion | None = None) -> AIQuestion:
-    """全套阅读生成的可复用服务：解析参数 → 两阶段生成计划 → spawn 异步生成，返回占位行。
+    """Reusable service for full reading generation: parse parameters -> build the two-stage plan -> spawn async generation, returning placeholder rows.
 
-    generate_reading_full 视图与全套模拟编排器共用。params 与 request.data
-    同构（mock 编排传纯 dict）；限流由调用方负责。
+    Shared by the generate_reading_full view and the full-mock orchestrator. params has the same shape as
+    request.data (the mock orchestrator passes a plain dict); rate limiting is the caller's responsibility.
     """
     data = params
     difficulty = str(data.get('difficulty', '7.0'))
@@ -822,7 +822,7 @@ def spawn_full_reading(*, user, provider: str, params: dict, parent: AIQuestion 
     custom_title = (data.get('customName') or data.get('customTitle') or '').strip()
     custom_description = (data.get('customDescription') or data.get('description') or '').strip()
 
-    # ── 单篇 override ──
+    # -- Single-passage override --
     raw_passage_num = data.get('passageNum')
     try:
         target_passage = int(raw_passage_num) if raw_passage_num is not None else None
@@ -830,13 +830,13 @@ def spawn_full_reading(*, user, provider: str, params: dict, parent: AIQuestion 
         target_passage = None
     if target_passage is not None and target_passage not in (1, 2, 3):
         target_passage = None
-    # 用户自定义 mix
+    # user-supplied mix
     raw_mix = data.get('mixTypes')
     override_mix: list[str] | None = None
     if isinstance(raw_mix, list) and raw_mix:
         filtered = [str(x).strip().lower() for x in raw_mix if str(x).strip().lower() in READING_QUESTION_TYPES]
         if filtered:
-            override_mix = filtered[:3]  # 最多 3 种
+            override_mix = filtered[:3]  # at most 3 types
 
     tone_instruction = (
         "Use an absurd, playful, joke-rich tone that helps memorization. Keep content classroom-safe."
@@ -844,13 +844,13 @@ def spawn_full_reading(*, user, provider: str, params: dict, parent: AIQuestion 
         "Use a standard academic IELTS tone."
     )
 
-    # 决定要生成哪些 passage 的编号
+    # decide which passage numbers to generate
     if target_passage is not None:
         passage_nums = [target_passage]
     else:
         passage_nums = list(range(1, READING_FULL_PASSAGE_COUNT + 1))
 
-    # 每篇的 mix
+    # the mix for each passage
     mixes_per_passage: dict[int, list[str]] = {}
     for n in passage_nums:
         if override_mix:
@@ -861,8 +861,8 @@ def spawn_full_reading(*, user, provider: str, params: dict, parent: AIQuestion 
     from api.skills.custom_prompt import custom_prompt_block
     cp_block = custom_prompt_block(data.get('customPrompt'))
 
-    # 两阶段生成：阶段一只生成文章（prompt 现在就能建好），阶段二的出题
-    # prompt 依赖文章内容，在 _run 里拿到文章后再构建。
+    # Two-stage generation: stage one only produces the passage (its prompt can be built now), while stage two's
+    # question prompt depends on the passage text and is built inside _run once the passage is in hand.
     prompts_and_plans: list[tuple[int, str, list[dict]]] = []
     for n in passage_nums:
         mix_types = mixes_per_passage[n]
@@ -895,11 +895,11 @@ def spawn_full_reading(*, user, provider: str, params: dict, parent: AIQuestion 
         passages_out: list[dict] = []
 
         def _run(num, text_prompt, plan):
-            # 两阶段：文章 → 题目。每阶段独立「生成 → 验证 → 退化重试一次」。
-            # 单阶段输出减半，避免 deepseek 推理内容把响应顶破 max_tokens；
-            # 绝不把占位符硬凑的退化 passage 存进题库（历史废卷案例: 2026-07-17）。
+            # Two stages: passage -> questions. Each stage runs its own generate -> validate -> retry-once-on-degeneracy.
+            # Halving the per-stage output stops deepseek's reasoning content blowing through max_tokens;
+            # a degenerate passage padded with placeholders is never stored in the bank (historic dud papers: 2026-07-17).
 
-            # ── 阶段一：文章正文 ──
+            # -- Stage one: the passage body --
             needs_labelled = any(
                 READING_QUESTION_TYPES.get(s['questionType'], (None, False, False))[2] for s in plan
             )
@@ -911,7 +911,7 @@ def spawn_full_reading(*, user, provider: str, params: dict, parent: AIQuestion 
                         text_prompt,
                         provider=provider,
                         user_id=user_id,
-                        # scope 带 attempt 序号，避免重试命中 singleflight 里同一份坏结果
+                        # the scope carries the attempt number, so a retry does not hit the same bad result inside singleflight
                         singleflight_scope=f'reading_full_text:{num}:a{attempt}',
                     )
                 except ValueError as ve:
@@ -934,7 +934,7 @@ def spawn_full_reading(*, user, provider: str, params: dict, parent: AIQuestion 
             if not p_text:
                 raise ValueError(f'Passage {num} 文章生成失败（重试后仍失败）: {last_err}')
 
-            # ── 阶段二：基于文章生成题目 ──
+            # -- Stage two: generate questions from the passage --
             q_prompt = _build_full_questions_prompt(
                 title=p_title,
                 passage=p_text,
@@ -1003,12 +1003,12 @@ def spawn_full_reading(*, user, provider: str, params: dict, parent: AIQuestion 
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def generate_reading_full(request):
-    """POST /api/reading/full — 生成综合套题.
+    """POST /api/reading/full - generate a combined paper.
 
-    默认生成 3 篇 passage; 可通过下列参数生成单篇:
-      - passageNum: 1|2|3   仅生成指定序号的 passage
-      - mixTypes: list[str] 覆盖该篇的题型组合 (2-3 种题型 key)
-    如果只请求单篇, 响应仍走 `passages` 数组格式 (长度=1), 前端一致处理.
+    Generates 3 passages by default; the parameters below produce a single passage:
+      - passageNum: 1|2|3   generate only the passage with that number
+      - mixTypes: list[str] override the question-type mix for that passage (2-3 type keys)
+    Even for a single passage the response keeps the `passages` array format (length 1) so the frontend handles both the same way.
     """
     try:
         limit = check_rate_limit(request.user.id, 'reading_full', max_calls=3, window=120)
@@ -1030,11 +1030,11 @@ def generate_reading_full(request):
         return JsonResponse({'error': str(e)}, status=500)
 
 
-# ── 元数据端点 (给前端下拉框用) ────────────────────────
+# -- Metadata endpoint (for the frontend dropdowns) ----
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def reading_meta(request):
-    """GET /api/reading/meta — 返回题型清单和题材池, 给前端配置页."""
+    """GET /api/reading/meta - return the question-type list and topic pool for the frontend config page."""
     return Response({
         'questionTypes': [
             {'key': k, 'needsWordLimit': needs_wl, 'needsLabelledParagraphs': needs_lp}

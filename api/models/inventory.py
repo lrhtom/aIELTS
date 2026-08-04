@@ -30,7 +30,7 @@ class UserItem(models.Model):
 
     @classmethod
     def grant(cls, user, item_type, amount=1):
-        """原子增加某物品数量，返回更新后的记录。"""
+        """A study web page a user generated in the creative workshop."""
         with transaction.atomic():
             item, _ = cls.objects.select_for_update().get_or_create(
                 user=user, item_type=item_type, defaults={'quantity': 0}
@@ -41,7 +41,7 @@ class UserItem(models.Model):
 
     @classmethod
     def consume(cls, user, item_type, amount=1):
-        """原子消耗某物品，库存足够返回 True，否则不扣减并返回 False。"""
+        """Atomically add to an item's quantity and return the updated record."""
         with transaction.atomic():
             item = cls.objects.select_for_update().filter(user=user, item_type=item_type).first()
             if not item or item.quantity < amount:
@@ -52,6 +52,6 @@ class UserItem(models.Model):
 
     @classmethod
     def count(cls, user, item_type):
-        """当前拥有数量（无记录视为 0）。"""
+        """Atomically consume an item; returns True when there is enough stock, otherwise deducts nothing and returns False."""
         item = cls.objects.filter(user=user, item_type=item_type).first()
         return item.quantity if item else 0

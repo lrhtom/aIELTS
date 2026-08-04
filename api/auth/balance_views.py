@@ -10,7 +10,7 @@ from api.serializers import UserSerializer
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def get_balance(request):
-    """获取当前用户的 AT 币余额。"""
+    """Get the current user's AT balance."""
     user = request.user
     return Response({
         'atBalance': user.at_balance,
@@ -22,7 +22,7 @@ def get_balance(request):
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def check_balance(request):
-    """检查 AT 币余额是否足够。"""
+    """Check whether the AT balance is sufficient."""
     user = request.user
     required_amount = request.data.get('required_amount', 0)
 
@@ -43,7 +43,7 @@ def check_balance(request):
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def consume_at(request):
-    """消费 AT 币。"""
+    """Spend AT."""
     amount = request.data.get('amount', 0)
     description = request.data.get('description', '')
     service_type = request.data.get('service_type', '')
@@ -51,8 +51,8 @@ def consume_at(request):
     if amount <= 0:
         return Response({'error': '消费金额必须大于 0'}, status=400)
 
-    # 余额校验和扣款必须在同一个事务里、同一把行锁下完成，否则两个并发 consume 请求会双双
-    # 通过 `at_balance < amount` 检查再各自扣款，把用户拖入负数。
+    # The balance check and the deduction must happen in one transaction under one row lock, otherwise two concurrent
+    # consume requests both pass the `at_balance < amount` check and each deduct, dragging the user negative.
     from api.models import TransactionRecord
     try:
         with transaction.atomic():
@@ -84,7 +84,7 @@ def consume_at(request):
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def add_at(request):
-    """增加 AT 币（充值或奖励）。"""
+    """Add AT (a top-up or a reward)."""
     user = request.user
     amount = request.data.get('amount', 0)
     description = request.data.get('description', '')
@@ -93,7 +93,7 @@ def add_at(request):
     if amount <= 0:
         return Response({'error': '金额必须大于 0'}, status=400)
 
-    # 增加 AT 币
+    # add the AT
     from api.models import TransactionRecord
     TransactionRecord.record(user, TransactionRecord.Currency.AT_COIN, amount, description or f"{transaction_type} 增加")
 

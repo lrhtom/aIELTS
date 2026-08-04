@@ -4,6 +4,7 @@ from rest_framework.views import APIView
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework_simplejwt.exceptions import InvalidToken, TokenError
+from rest_framework_simplejwt.settings import api_settings as jwt_api_settings
 from django.contrib.auth import get_user_model
 from api.serializers import UserRegistrationSerializer, UserSerializer
 from api.core.email_service import send_verification_code, verify_code
@@ -73,7 +74,7 @@ def clear_auth_cookies(response) -> None:
 
 class CustomLoginView(APIView):
     """
-    自定义登录视图：先验证凭据，再检查封号状态，最后签发 JWT。
+    Custom login view: verify the credentials, then check the ban status, then issue the JWT.
     """
     permission_classes = [AllowAny]
 
@@ -95,9 +96,9 @@ class CustomLoginView(APIView):
         if user.is_banned:
             return Response({'error': 'ACCOUNT_BANNED'}, status=status.HTTP_403_FORBIDDEN)
 
-        # 刷新 Token ID 以实现单设备登录限制
+        # Rotate the token ID to enforce the single-device login limit
         user.jwt_token_id = str(uuid.uuid4())
-        # 自定义登录流程需手动维护最近登录时间
+        # A custom login flow has to maintain the last-login timestamp by hand
         user.last_login = timezone.now()
         client_ip = get_client_ip(request)
         update_fields = ['jwt_token_id', 'last_login']
@@ -107,7 +108,7 @@ class CustomLoginView(APIView):
         user.save(update_fields=update_fields)
 
         refresh = RefreshToken.for_user(user)
-        # 将 Token ID 注入到 JWT 负载中
+        # Inject the token ID into the JWT payload
         refresh['jwt_token_id'] = user.jwt_token_id
         access_str = str(refresh.access_token)
         refresh_str = str(refresh)
@@ -120,7 +121,7 @@ class CustomLoginView(APIView):
 
 class SendVerificationCodeView(APIView):
     """
-    发邮箱验证码
+    Send an email verification code
     """
     permission_classes = [AllowAny]
 
@@ -131,7 +132,7 @@ class SendVerificationCodeView(APIView):
         if not email or not username:
             return Response({'error': 'EMAIL_AND_USERNAME_REQUIRED'}, status=status.HTTP_400_BAD_REQUEST)
 
-        # 检查邮箱或用户名是否已被注册
+        # Check whether the email or username is already registered
         if User.objects.filter(username=username).exists() or User.objects.filter(email=email).exists():
             return Response({'error': 'REGISTER_TAKEN'}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -141,7 +142,7 @@ class SendVerificationCodeView(APIView):
         else:
             print(f"[Auth] Failed to send verification code to {email}: {message}")
             
-            # 如果是配置限制类错误，返回 400 提示用户检查配置
+            # On a configuration-restriction error, return 400 asking the user to check the configuration
             if "EMAIL_SERVICE_RESTRICTION" in message:
                 return Response({'error': message}, status=status.HTTP_400_BAD_REQUEST)
             
@@ -150,7 +151,7 @@ class SendVerificationCodeView(APIView):
 
 class UserRegistrationView(APIView):
     """
-    处理用户注册请求的视图，注册前必须通过邮箱验证码。
+    View handling user registration; an email verification code must be passed first.
     """
     permission_classes = [AllowAny]
 
@@ -166,17 +167,17 @@ class UserRegistrationView(APIView):
             if not verify_code(email, code):
                 return Response({'error': 'INVALID_CODE'}, status=status.HTTP_400_BAD_REQUEST)
 
-        # 验证码通过后执行注册
+        # Register once the code has been verified
         serializer = UserRegistrationSerializer(data=request.data)
         if serializer.is_valid():
             user = serializer.save()
 
-            # 邮箱提供且验证码校验通过 → 邮箱已验证;否则 False
+            # An email was supplied and its code verified -> the email is verified; otherwise False
             user.is_email_verified = bool(email)
             user.jwt_token_id = str(uuid.uuid4())
             user.save(update_fields=['is_email_verified', 'jwt_token_id'])
 
-            # 注册成功直接签发 Token，自动登录
+            # Issue tokens straight after a successful registration, logging the user in automatically
             refresh = RefreshToken.for_user(user)
             refresh['jwt_token_id'] = user.jwt_token_id
             access_str = str(refresh.access_token)
@@ -197,9 +198,9 @@ class UserRegistrationView(APIView):
 
 class UserProfileView(APIView):
     """
-    获取当前登录用户信息的视图。
+    View returning the current user's information.
     """
-    permission_classes = [IsAuthenticated]  # 必须带上合法 Token 才能访问
+    permission_classes = [IsAuthenticated]  # A valid token is required
 
     def get(self, request):
         user = request.user
@@ -210,11 +211,11 @@ class UserProfileView(APIView):
 
 class DeleteAccountView(APIView):
     """
-    删除当前登录用户账户 —— 硬删除（真正把 user_profiles 行从数据库里删掉）。
+    Delete the current user's account - a hard delete (the user_profiles row really is removed from the database).
 
-    User 上大部分反向 FK 是 CASCADE，所以这一步会把该用户的 FSRS 卡片、笔记本、
-    学习计划、AI 题目、AT 币交易记录、购物车项、写作记录等一并连锁删除。
-    上传到磁盘的头像和背景图先手动清一遍，避免磁盘悬挂文件。
+    Most reverse FKs on User are CASCADE, so this also removes that user's FSRS cards, notebooks,
+    learning plans, AI questions, AT transaction records, cart items, writing records and so on.
+    Avatars and background images uploaded to disk are cleaned up manually first, so no dangling files are left.
     """
     permission_classes = [IsAuthenticated]
 
@@ -246,8 +247,8 @@ class DeleteAccountView(APIView):
 
 class AvatarUploadView(APIView):
     """
-    上传用户头像的视图。
-    只允许上传图片文件。
+    View for uploading a user avatar.
+    Only image files may be uploaded.
     """
     permission_classes = [IsAuthenticated]
 
@@ -260,34 +261,34 @@ class AvatarUploadView(APIView):
     }
 
     def validate_image(self, file):
-        """验证上传文件是否为有效图片。"""
-        # 检查文件类型
+        """Validate that the uploaded file is a valid image."""
+        # check the file type
         file_type = mimetypes.guess_type(file.name)[0]
         if file_type not in self.ALLOWED_IMAGE_TYPES:
             return False, '不支持的文件类型，只允许上传图片文件(jpg, png, gif, webp)'
 
-        # 检查文件大小（限制 5MB）
+        # check the file size (5MB limit)
         max_size = 5 * 1024 * 1024  # 5MB
         if file.size > max_size:
             return False, '文件太大，最大支持 5MB'
 
-        # 尝试打开图片验证是否为有效图片
+        # try opening the image to confirm it is valid
         try:
             image = Image.open(file)
-            image.verify()  # 验证图片完整性
-            file.seek(0)  # 重置文件指针
+            image.verify()  # verify the image's integrity
+            file.seek(0)  # reset the file pointer
             return True, '验证成功'
         except Exception:
             return False, '无效的图片文件'
 
     def process_image(self, image_file, user_id):
-        """处理图片：调整大小并保存"""
+        """Process the image: resize and save"""
         try:
-            # 打开图片
+            # open the image
             image = Image.open(image_file)
 
-            # 多帧 GIF 原样保存：走 JPEG 重编码只会保留第一帧，动画丢失。
-            # 体积上限由 validate_image 控制（5MB），尺寸不再压到 400x400。
+            # Multi-frame GIFs are stored as-is: re-encoding to JPEG would keep only the first frame and lose the animation.
+            # The size cap is enforced by validate_image (5MB), and the dimensions are no longer squeezed down to 400x400.
             if image.format == 'GIF' and getattr(image, 'is_animated', False):
                 image_file.seek(0)
                 file_uuid = uuid.uuid4().hex[:8]
@@ -295,7 +296,7 @@ class AvatarUploadView(APIView):
                 file_path = default_storage.save(relative_path, ContentFile(image_file.read()))
                 return True, file_path, file_path, None
 
-            # 转换为RGB（处理PNG透明度）
+            # convert to RGB (handling PNG transparency)
             if image.mode in ('RGBA', 'LA'):
                 background = Image.new('RGB', image.size, (255, 255, 255))
                 background.paste(image, mask=image.split()[-1])
@@ -303,22 +304,22 @@ class AvatarUploadView(APIView):
             elif image.mode != 'RGB':
                 image = image.convert('RGB')
 
-            # 调整图片大小（最大 400x400）
+            # resize the image (400x400 maximum)
             max_size = (400, 400)
             image.thumbnail(max_size, Image.Resampling.LANCZOS)
 
-            # 生成唯一文件名（统一使用 JPEG 扩展）
+            # generate a unique filename (always with a JPEG extension)
             original_file_extension = self.ALLOWED_IMAGE_TYPES[mimetypes.guess_type(image_file.name)[0]]
             file_uuid = uuid.uuid4().hex[:8]
             filename = f'avatars/user_{user_id}_{file_uuid}.jpg'
             relative_path = f'avatars/user_{user_id}_{file_uuid}.jpg'
 
-            # 保存图片：统一转换为 JPEG 格式以保持一致
+            # save the image: always converted to JPEG for consistency
             img_io = io.BytesIO()
             image.save(img_io, format='JPEG', quality=85)
             img_io.seek(0)
 
-            # 保存到存储
+            # save to storage
             file_path = default_storage.save(relative_path, ContentFile(img_io.read()))
 
             # DB stores the relative media key (e.g. "avatars/user_1_ab12.jpg").
@@ -331,7 +332,7 @@ class AvatarUploadView(APIView):
             return False, None, None, f'图片处理失败: {str(e)}'
 
     def post(self, request):
-        """上传新头像。"""
+        """Upload a new avatar."""
         try:
             if 'avatar' not in request.FILES:
                 return Response({
@@ -341,28 +342,28 @@ class AvatarUploadView(APIView):
             avatar_file = request.FILES['avatar']
             user = request.user
 
-            # 验证图片
+            # validate the image
             is_valid, message = self.validate_image(avatar_file)
             if not is_valid:
                 return Response({
                     'error': message
                 }, status=status.HTTP_400_BAD_REQUEST)
 
-            # 处理并保存图片
+            # process and save the image
             success, avatar_url, avatar_file_path, error_message = self.process_image(avatar_file, user.id)
             if not success:
                 return Response({
                     'error': error_message
                 }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
-            # 删除旧头像文件
+            # delete the old avatar file
             if user.avatar_file and default_storage.exists(user.avatar_file):
                 try:
                     default_storage.delete(user.avatar_file)
                 except Exception as e:
                     print(f"删除旧头像文件失败: {str(e)}")
 
-            # 更新用户头像信息
+            # update the user's avatar information
             user.avatar_url = avatar_url
             user.avatar_file = avatar_file_path
             user.save()
@@ -380,19 +381,19 @@ class AvatarUploadView(APIView):
             }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
     def delete(self, request):
-        """删除用户头像（恢复为默认头像）。"""
+        """Delete the user's avatar (reverting to the default)."""
         try:
             user = request.user
 
-            # 如果有头像文件，先删除文件
+            # if an avatar file exists, delete it first
             if user.avatar_file and default_storage.exists(user.avatar_file):
                 try:
                     default_storage.delete(user.avatar_file)
                 except Exception as e:
-                    # 记录日志但继续执行
+                    # log it but carry on
                     print(f"删除头像文件失败: {str(e)}")
 
-            # 更新用户信息
+            # update the user information
             user.avatar_url = None
             user.avatar_file = None
             user.save()
@@ -411,14 +412,14 @@ class AvatarUploadView(APIView):
 
 class UserSettingsView(APIView):
     """
-    更新用户设置的视图，包含 AI 生成重试次数等配置。
+    View for updating user settings, including the AI generation retry count and similar options.
     """
     permission_classes = [IsAuthenticated]
 
     def put(self, request):
         """
-        更新用户设置
-        请求数据示例:
+        Update the user settings
+        Example request payload:
         {
             "ai_generation_retry_count": 5,
         }
@@ -428,11 +429,11 @@ class UserSettingsView(APIView):
             
             update_fields = ['updated_at']
             
-            # 处理 AI 生成重试次数
+            # handle the AI generation retry count
             if 'ai_generation_retry_count' in request.data:
                 retry_count = request.data.get('ai_generation_retry_count')
                 
-                # 验证范围：0-10
+                # validate the range: 0-10
                 if not isinstance(retry_count, int) or retry_count < 0 or retry_count > 10:
                     return Response({
                         'error': 'AI生成重试次数必须是 0-10 之间的整数'
@@ -441,22 +442,22 @@ class UserSettingsView(APIView):
                 user.ai_generation_retry_count = retry_count
                 update_fields.append('ai_generation_retry_count')
                 
-            # 处理生词本目标
+            # handle the notebook target
             if 'target_vocab_name' in request.data:
                 user.target_vocab_name = request.data.get('target_vocab_name', '')
                 update_fields.append('target_vocab_name')
                 
-            # 处理语言偏好
+            # handle the language preference
             if 'language_preference' in request.data:
                 user.language_preference = request.data.get('language_preference', 'zh')
                 update_fields.append('language_preference')
                 
-            # 处理 AI 提供商
+            # handle the AI provider
             if 'ai_provider' in request.data:
                 user.ai_provider = request.data.get('ai_provider', 'deepseek')
                 update_fields.append('ai_provider')
                 
-            # 处理个人目标 (听说读写与考试日期)
+            # handle the personal goals (the four skills plus the exam date)
             score_fields = ['target_listening', 'target_reading', 'target_writing', 'target_speaking']
             has_score_update = False
             for sf in score_fields:
@@ -470,7 +471,7 @@ class UserSettingsView(APIView):
                     has_score_update = True
                     
             if has_score_update:
-                # 重新计算总分 (target_score)
+                # recompute the total (target_score)
                 scores = [getattr(user, sf) for sf in score_fields if getattr(user, sf) is not None]
                 if len(scores) == 4:
                     avg = sum(scores) / 4.0
@@ -494,7 +495,7 @@ class UserSettingsView(APIView):
                     user.exam_date = val
                 update_fields.append('exam_date')
             
-            # 保存所有更新
+            # save every update
             user.save(update_fields=update_fields)
             
             return Response({
@@ -510,7 +511,7 @@ class UserSettingsView(APIView):
 
 
 class ResetPasswordView(APIView):
-    """通过用户名或邮箱重置密码。"""
+    """Reset the password by username or email."""
     permission_classes = [AllowAny]
 
     def post(self, request):
@@ -539,7 +540,7 @@ class ResetPasswordView(APIView):
 
 
 class ChangeUsernameView(APIView):
-    """修改用户名，需消耗 10,000 AT 币。"""
+    """Change the username, at a cost of 10,000 AT."""
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
@@ -606,6 +607,14 @@ class CookieAwareTokenRefreshView(APIView):
     """
     permission_classes = [AllowAny]
 
+    @staticmethod
+    def _rejected(message: str, code: str):
+        """401 plus clearing the cookies. Clearing is the important part: without it the browser brings this already-void
+        refresh cookie back on every page load, and the user can only recover by clearing cookies by hand."""
+        response = Response({'error': message, 'code': code}, status=status.HTTP_401_UNAUTHORIZED)
+        clear_auth_cookies(response)
+        return response
+
     def post(self, request):
         refresh_token = request.data.get('refresh') or request.COOKIES.get(REFRESH_COOKIE_NAME)
         if not refresh_token:
@@ -613,10 +622,37 @@ class CookieAwareTokenRefreshView(APIView):
 
         try:
             refresh = RefreshToken(refresh_token)
-            access_str = str(refresh.access_token)
         except (TokenError, InvalidToken) as e:
             return Response({'error': str(e)}, status=status.HTTP_401_UNAUTHORIZED)
 
+        # The single-device check has to happen here too, not just signature and expiry validation.
+        #
+        # An issued access token carries the refresh token's jwt_token_id verbatim.
+        # Once the account logs in elsewhere the jwt_token_id in the DB has changed, so validating only the signature
+        # here would happily issue an access token whose signature is valid but whose token_id is stale, and return 200.
+        # The frontend then believes the refresh succeeded -> retries -> is rejected 401 by SingleDeviceJWTAuthentication
+        # -> refreshes again -> and so on. The user is stuck 'apparently logged in but with every request failing',
+        # and never gets the signal to go to the login page (the frontend only emits auth:logout when refresh **throws**).
+        # Reproduced in practice on 2026-07-28: 401 / 401 / refresh 200 / 401 / 401.
+        token_id = refresh.get('jwt_token_id')
+        user_id = refresh.get(jwt_api_settings.USER_ID_CLAIM)
+        if not token_id or user_id is None:
+            return self._rejected('会话信息不完整，请重新登录', 'token_invalidated')
+
+        try:
+            user = User.objects.only('id', 'jwt_token_id', 'is_active').get(
+                **{jwt_api_settings.USER_ID_FIELD: user_id}
+            )
+        except User.DoesNotExist:
+            return self._rejected('账号不存在，请重新登录', 'token_invalidated')
+
+        if not user.is_active:
+            return self._rejected('账号已被停用', 'account_disabled')
+        if str(user.jwt_token_id) != str(token_id):
+            # The same check and the same code as SingleDeviceJWTAuthentication.get_user()
+            return self._rejected('该账号已在其他设备登录，请重新登录', 'token_invalidated')
+
+        access_str = str(refresh.access_token)
         response = Response({'access': access_str}, status=status.HTTP_200_OK)
         set_auth_cookies(response, access=access_str)
         return response

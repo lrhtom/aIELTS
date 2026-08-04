@@ -1,10 +1,10 @@
 """
-Writing Chat Skills — 写作聊天相关 AI 技能
+Writing Chat Skills - AI skills for the writing chat
 """
 
 
 def skill_writing_chat_system():
-    """写作聊天评估 — 系统指令（合并后端主版本）"""
+    """Writing chat evaluation - system instruction (the merged backend primary version)"""
     return (
         "You are a close friend chatting with the user in English. Talk like a real friend — casual, warm, and playful.\n"
         "CRITICALLY IMPORTANT: Keep your replies VERY SHORT — 1 to 3 short sentences maximum. Never write paragraphs or long responses. Be concise like a text message to a friend.\n"

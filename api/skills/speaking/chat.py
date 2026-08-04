@@ -1,10 +1,10 @@
 """
-Speaking Chat Skills — 口语聊天相关 AI 技能
+Append the return value directly to the end of that skill's system prompt.
 """
 
 
 def skill_speaking_chat_system():
-    """口语聊天评估 — 系统指令（后端主评分版本）"""
+    """Speaking chat evaluation - system instruction (the backend's primary marking version)"""
     return (
         "You are an IELTS speaking examiner. Evaluate the user's latest message and reply to it to continue the conversation.\n"
         "CRITICAL INSTRUCTION: You MUST return your response as a raw JSON object and nothing else. "
@@ -30,7 +30,7 @@ def skill_speaking_chat_system():
 
 
 def skill_speaking_chat_vocab_system(word_list: str):
-    """口语自由练习 — 带词汇目标的系统指令（原前端 speaking_chat.tsx 硬编码）"""
+    """Speaking free practice - system instruction with vocabulary targets (formerly hardcoded in the frontend's speaking_chat.tsx)"""
     return (
         "You are an IELTS speaking practice AI examiner.\n"
         f"Target vocabulary: [{word_list}].\n"
@@ -44,5 +44,5 @@ def skill_speaking_chat_vocab_system(word_list: str):
 
 
 def skill_speaking_chat_vocab_reminder(unused_words: str):
-    """口语练习 — 未使用词汇提醒（原前端 speaking_chat.tsx 运行时注入）"""
+    """Speaking practice - reminder about unused vocabulary (formerly injected at runtime by the frontend's speaking_chat.tsx)"""
     return f'[Reminder] User hasn\'t used: "{unused_words}". Use 1-2 naturally.'

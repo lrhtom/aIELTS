@@ -25,10 +25,10 @@ def _build_singleflight_scope(scope_prefix: str, payload) -> str:
 
 
 def _parse_modifiers(raw):
-    """把前端传来的场景干扰选项解析成 {option: [subs]}。
+    """Parse the scenario interference options sent by the frontend into {option: [subs]}.
 
-    兼容：JSON body(dict / 旧数组) 与 multipart form(JSON 字符串)。归一化+白名单校验
-    交给 skills.scenario.normalize_modifiers（option 与 sub 双层白名单）。
+    Accepts a JSON body (dict or the old array form) and a multipart form (a JSON string). Normalisation and
+    whitelist validation are delegated to skills.scenario.normalize_modifiers (whitelisted at both the option and sub level).
     """
     from api.skills.speaking.scenario import normalize_modifiers
     if not raw:
@@ -37,7 +37,7 @@ def _parse_modifiers(raw):
         try:
             raw = json.loads(raw)
         except (json.JSONDecodeError, ValueError):
-            # 逗号分隔的裸 option 列表（旧格式兜底）
+            # a comma-separated bare option list (fallback for the old format)
             raw = [s.strip() for s in raw.split(',') if s.strip()]
     return normalize_modifiers(raw)
 
@@ -45,7 +45,7 @@ def _parse_modifiers(raw):
 @permission_classes([IsAuthenticated])
 def speaking_chat(request):
     """
-    口语聊天接口，接收多轮对话历史，返回 AI 纯文本回复。
+    Speaking chat endpoint: takes the multi-turn conversation history and returns the AI's plain-text reply.
     Body: { "messages": [{"role": "...", "content": "..."}] }
     """
     try:
@@ -66,8 +66,8 @@ def speaking_chat(request):
         from api.core.ai_client import AIClient
         client = AIClient(provider=provider)
         
-        # 使用 expect_json=False，让 AIClient 返回清理过 <think> 的原始文本。
-        # speaking_chat 在这里有一套定制化的 parsed() key-fallback 逻辑。
+        # expect_json=False, so AIClient returns the raw text with <think> stripped.
+        # speaking_chat has its own custom parsed() key-fallback logic here.
         ai_text, at_cost = client.generate(
             messages,
             expect_json=False,
@@ -133,9 +133,9 @@ def speaking_chat(request):
 @permission_classes([IsAuthenticated])
 def speaking_transcribe(request):
     """
-    语音转文字接口：接收前端 MediaRecorder 录制的音频，
-    使用 SpeechRecognition 库转写成英文文本。
-    兼容 webm/wav 格式录音。
+    Speech-to-text endpoint: takes the audio recorded by the frontend's MediaRecorder and
+    transcribes it into English with the SpeechRecognition library.
+    Accepts webm and wav recordings.
     """
     try:
         audio_file = request.FILES.get('audio')
@@ -499,7 +499,7 @@ def scenario_chat(request):
 @permission_classes([IsAuthenticated])
 def generate_random_scenario(request):
     """
-    随机生成雅思口语练习场景，并防止重复。
+    Generate a random IELTS speaking practice scenario, avoiding repeats.
     """
     try:
         limit_resp = check_rate_limit(request.user.id, 'generate_scenario', max_calls=20, window=60)
@@ -507,7 +507,7 @@ def generate_random_scenario(request):
 
         from api.models import SpeakingScenarioHistory
         
-        # 获取最近 100 条历史场景，避免传给 AI 的上下文太长
+        # Fetch the last 100 historical scenarios, so the context passed to the AI does not get too long
         recent_history_qs = SpeakingScenarioHistory.objects.order_by('-created_at')[:100]
         recent_topics = [h.topic for h in recent_history_qs]
         
@@ -534,7 +534,7 @@ def generate_random_scenario(request):
         scenario_text = ""
         short_scenario_text = ""
         
-        # expect_json=True 会自动解析 JSON，成功时返回 dict
+        # expect_json=True parses the JSON automatically and returns a dict on success
         if isinstance(ai_text, dict):
             scenario_text = ai_text.get('scenario', '').strip()
             short_scenario_text = ai_text.get('short_scenario', '').strip()
@@ -566,13 +566,13 @@ def generate_random_scenario(request):
             if not short_scenario_text:
                 short_scenario_text = scenario_text[:20]
 
-            # 存入数据库短版本
+            # store the short version in the database
             SpeakingScenarioHistory.objects.create(topic=short_scenario_text)
             
-            # 检查总数是否超过 100 条
+            # check whether the total exceeds 100 rows
             total_count = SpeakingScenarioHistory.objects.count()
             if total_count > 100:
-                # 获取最新的 100 条的 ID 集合之外的旧记录 ID 并删除
+                # find and delete the old records outside the set of the 100 newest ids
                 excess_count = total_count - 100
                 oldest_ids = SpeakingScenarioHistory.objects.order_by('created_at').values_list('id', flat=True)[:excess_count]
                 SpeakingScenarioHistory.objects.filter(id__in=list(oldest_ids)).delete()
@@ -588,23 +588,23 @@ def generate_random_scenario(request):
         return JsonResponse({'error': str(e)}, status=500)
 
 
-# ── 口语会话持久化（AI 题库）─────────────────────────────────────────
-# 会话生命周期：进入聊天页时 start 建行 → 每轮对话前端经
-# POST /ai-questions/<id>/submit/ 覆盖式同步 chatHistory →
-# 生成 summary 时把汇总写进 aiFeedback（非空即"有结果"，题库点击直达报告页）。
+# -- Speaking session persistence (AI bank) ------------------------------
+# Session lifecycle: start creates the row when the chat page opens -> each turn the frontend overwrites
+# chatHistory through POST /ai-questions/<id>/submit/ ->
+# when a summary is generated it is written into aiFeedback (non-empty = 'has a result', so clicking the bank card lands on the report).
 
-# 'call' 仅为兼容旧会话行保留：2026-07-07 起前端已把通话模式并入 chat（纯语音开关）
+# 'call' is kept only for compatibility with old session rows: since 2026-07-07 the frontend folded call mode into chat (as a voice-only switch)
 SPEAKING_SESSION_MODES = {'chat', 'call', 'scenario', 'part1', 'part2', 'part3', 'fullTest'}
 
 
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def speaking_session_start(request):
-    """创建一条 speaking 会话记录，返回 AIQuestion id。
+    """Create a speaking session record and return the AIQuestion id.
 
     Body: { "mode": "part1", "title": "...", "content": {...} }
-    content 是会话恢复所需的全部配置（题目列表 / cue card / 场景文本 / 词汇等），
-    schema-free，由前端定义并在恢复时原样取回。不调 AI，不扣 AT。
+    content holds everything needed to restore the session (the question list, cue card, scenario text, vocabulary and so on);
+    it is schema-free, defined by the frontend and handed back verbatim on restore. No AI call and no AT charged.
     """
     try:
         limit_resp = check_rate_limit(request.user.id, 'speaking_session_start', max_calls=10, window=60)
@@ -622,7 +622,7 @@ def speaking_session_start(request):
 
         from api.models import AIQuestion
 
-        # 全套模拟：parentId 指向 mock 父行，本会话作为其口语子行（懒创建）。
+        # Full mock: parentId points at the mock parent row and this session becomes its speaking child (created lazily).
         parent = None
         raw_parent = request.data.get('parentId')
         if raw_parent:
@@ -634,7 +634,7 @@ def speaking_session_start(request):
                 return JsonResponse({'error': 'parentId 对应的模拟考不存在'}, status=400)
             existing_id = (((parent.content_json or {}).get('parts') or {}).get('speaking') or {}).get('questionId')
             if existing_id:
-                # 幂等：已有口语子行（刷新/重入场景）直接复用，不建重复会话
+                # Idempotent: an existing speaking child (on refresh or re-entry) is reused rather than creating a duplicate session
                 if AIQuestion.objects.filter(pk=existing_id, user=request.user, parent=parent).exists():
                     return JsonResponse({'id': existing_id, 'reused': True})
 

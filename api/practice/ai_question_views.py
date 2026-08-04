@@ -1,4 +1,4 @@
-"""AI 题库 REST 端点：列出 / 详情 / 提交作答（覆盖式）/ 删除。
+"""AI question bank REST endpoints: list / detail / submit an answer (overwriting) / delete.
 
 Async generation model
 ----------------------
@@ -18,7 +18,7 @@ import traceback
 from datetime import timedelta
 from django.conf import settings
 from django.db import connections, transaction
-from django.db.models import F
+from django.db.models import F, Q
 from django.utils import timezone
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
@@ -85,12 +85,15 @@ def _cleanup_question_files(q: AIQuestion) -> None:
 
 
 _VALID_SKILLS = {AIQuestion.SKILL_READING, AIQuestion.SKILL_LISTENING, AIQuestion.SKILL_WRITING, AIQuestion.SKILL_SPEAKING}
-# 题库列表可筛选的 skill：四科 + 全套模拟容器行
+# Skills the bank list can filter by: the four skills plus the full-mock container row
 _LISTABLE_SKILLS = _VALID_SKILLS | {AIQuestion.SKILL_MOCK}
+# Skills that can become a site-wide template: the four skills only. A full mock is a container with a parent row
+# and 4 children, so copying one means copying the children too, each with its own exam state machine - too heavy semantically, so it is explicitly excluded.
+_TEMPLATABLE_SKILLS = _VALID_SKILLS
 
 
-def _serialize_summary(q: AIQuestion) -> dict:
-    # description 存在 content_json 里 (schema-free)，list 视图也需要展示给用户
+def _serialize_summary(q: AIQuestion, *, viewer=None) -> dict:
+    # description lives in content_json (schema-free) and the list view needs to show it to the user too
     content = q.content_json or {}
     description = ''
     if isinstance(content, dict):
@@ -108,24 +111,38 @@ def _serialize_summary(q: AIQuestion) -> dict:
         'isFavorite': q.favorited_at is not None,
         'favoritedAt': q.favorited_at.isoformat() if q.favorited_at else None,
         'isAnswered': q.user_answer_json is not None,
-        # speaking 用：对话开始即有 userAnswer，但只有生成 summary 后才算"有结果"
+        # For speaking: userAnswer exists from the first turn, but it only counts as 'has a result' once a summary is generated
         'hasFeedback': q.ai_feedback_json is not None,
         'answeredAt': q.answered_at.isoformat() if q.answered_at else None,
         'lastAttemptAt': q.last_attempt_at.isoformat() if q.last_attempt_at else None,
         'createdAt': q.created_at.isoformat() if q.created_at else None,
+        'isTemplate': q.is_template,
+        # Copies carry this so the frontend can label them 'from a template question'
+        'templateSourceId': q.template_source_id,
+        # Someone else's template appears in your list too but cannot be deleted, favorited or answered directly - the frontend uses this to switch its buttons
+        'isOwner': (viewer is not None and q.user_id == viewer.id),
     }
     if q.skill == AIQuestion.SKILL_MOCK:
-        # 函数级导入避免 mock_views ↔ ai_question_views 的模块级循环
+        # A function-level import avoids a module-level cycle between mock_views and ai_question_views
         from api.practice.mock_views import mock_list_snapshot
         snapshot = mock_list_snapshot(q)
         data['mock'] = snapshot
-        # 父行 status 字段不实时维护，卡片显示以子行聚合为准
+        # The parent row's status field is not maintained live; the card display aggregates from the children
         data['status'] = snapshot['derivedStatus']
+    else:
+        # Same for a full writing set (Task 1 + Task 2): the parent makes no AI call and its state follows the two children
+        from api.practice.writing_full_views import is_writing_full, writing_full_snapshot
+        if is_writing_full(q):
+            snapshot = writing_full_snapshot(q)
+            data['writingFull'] = snapshot
+            data['status'] = snapshot['derivedStatus']
+            data['isAnswered'] = snapshot['answeredCount'] >= 2
+            data['hasFeedback'] = snapshot['gradedCount'] >= 2
     return data
 
 
-def _serialize_detail(q: AIQuestion) -> dict:
-    data = _serialize_summary(q)
+def _serialize_detail(q: AIQuestion, *, viewer=None) -> dict:
+    data = _serialize_summary(q, viewer=viewer)
     data['content'] = q.content_json or {}
     data['userAnswer'] = q.user_answer_json
     data['aiFeedback'] = q.ai_feedback_json
@@ -133,10 +150,10 @@ def _serialize_detail(q: AIQuestion) -> dict:
 
 
 def create_ai_question(*, user, skill: str, content: dict, title: str = '', subtype: str = '', custom_title: str | None = None, parent: AIQuestion | None = None) -> AIQuestion:
-    """供 reading/listening/writing 生成视图调用：持久化生成结果，返回入库后的 AIQuestion。
+    """Called by the reading/listening/writing generation views: persist the generated result and return the stored AIQuestion.
 
-    custom_title 非空时覆盖 AI 生成的 title。
-    parent 非空时该行是全套模拟的子题（不出现在各科普通题库 tab）。
+    A non-empty custom_title overrides the AI's title.
+    A non-null parent means this row is a full-mock child (which never appears in the ordinary per-skill bank tabs).
     """
     if skill not in _VALID_SKILLS:
         raise ValueError(f'Invalid skill: {skill}')
@@ -159,10 +176,10 @@ def spawn_ai_generation(*, user, skill: str, subtype: str, placeholder_title: st
     :param generator: callable that receives the AIQuestion row and must return
         a `(title, content_dict)` tuple on success. Any raised exception marks
         the row as failed and stores the message.
-    :param custom_title: 用户自定义题目名称。有值时：
-        - 占位阶段就直接用它显示（"⏳ 生成中" 卡片上是用户起的名字）
-        - AI 出题后也用它覆盖 generator 返回的 title
-        没值 → 沿用旧行为（placeholder 生成中 → AI title）
+    :param custom_title: a user-supplied question name. When set:
+        - it is used for the display right from the placeholder stage (the 'generating' card shows the user's name)
+        - and it also overrides the title the generator returns once the AI has finished
+        When absent -> the old behaviour (a 'generating' placeholder, then the AI's title)
 
     Thread rules:
       - We're not in Celery-land, so we borrow a daemon thread. Daemon = True
@@ -191,11 +208,11 @@ def spawn_ai_generation(*, user, skill: str, subtype: str, placeholder_title: st
     def _run():
         try:
             title, content = generator(question)
-            # AI 生成耗时数分钟，线程内的 Aiven 连接大概率已被对端 idle 掐断
-            # (wait_timeout → OperationalError 2006 "server has gone away")。
-            # 写结果前强制丢弃旧连接换新，否则成功的生成会在落库一步整个丢掉。
+            # AI generation takes minutes, so the thread's Aiven connection has almost certainly been dropped as idle by
+            # the other end (wait_timeout -> OperationalError 2006 'server has gone away').
+            # Force a fresh connection before writing the result, or a successful generation is lost entirely at the persistence step.
             connections.close_all()
-            # 有 custom_title 时以用户输入为准；否则用 AI 生成的 title 或占位
+            # With a custom_title the user's input wins; otherwise use the AI's title or the placeholder
             final_title = (custom_title or title or '')[:300] or question.title
             AIQuestion.objects.filter(pk=question_id).update(
                 title=final_title,
@@ -207,8 +224,8 @@ def spawn_ai_generation(*, user, skill: str, subtype: str, placeholder_title: st
             print(f'[AIQuestion async] generation failed q={question_id}: {exc!r}')
             traceback.print_exc()
             try:
-                # 同理：失败状态的写入也必须用新连接，否则记录卡死在 generating
-                # 直到 30 分钟超时报 "生成超时"，真实失败原因被掩盖。
+                # Likewise: writing the failure state also needs a fresh connection, or the record is stuck in generating
+                # until the 30-minute timeout reports 'generation timed out' and the real cause is hidden.
                 connections.close_all()
                 AIQuestion.objects.filter(pk=question_id).update(
                     status=AIQuestion.STATUS_FAILED,
@@ -233,8 +250,8 @@ def _stale_generation_reap(user):
     forever on a thread that died silently.
     """
     cutoff = timezone.now() - timedelta(minutes=30)
-    # mock 父行没有自己的生成线程，状态由子行聚合得出，不参与超时清扫
-    # （子行本身会被这里正常清扫，聚合状态随之变 failed）。
+    # A mock parent row has no generation thread of its own - its state is aggregated from the children, so it is not swept for timeouts
+    # (the children themselves are swept normally here, and the aggregate state becomes failed as a result).
     AIQuestion.objects.filter(
         user=user,
         status=AIQuestion.STATUS_GENERATING,
@@ -253,8 +270,12 @@ def list_ai_questions(request):
     _stale_generation_reap(request.user)
 
     skill = (request.GET.get('skill') or '').strip().lower()
-    # 全套模拟的子题只在模拟考大厅里出现，各科 tab 一律隐藏（父行本身 parent 为 NULL）
-    qs = AIQuestion.objects.filter(user=request.user, parent__isnull=True)
+    # Full-mock children appear only in the mock exam hub and are always hidden from the per-skill tabs (the parent row itself has parent NULL)
+    # Your own questions plus the site template questions (a template may belong to any admin but is visible to everyone)
+    qs = AIQuestion.objects.filter(
+        Q(user=request.user) | Q(is_template=True),
+        parent__isnull=True,
+    )
     if skill in _LISTABLE_SKILLS:
         qs = qs.filter(skill=skill)
 
@@ -268,10 +289,10 @@ def list_ai_questions(request):
     if status_param in {'generating', 'ready', 'failed'}:
         qs = qs.filter(status=status_param)
 
-    # 收藏优先：已收藏排在最前，且后收藏的排在更前（favorited_at 倒序）；其余按生成时间倒序。
-    qs = qs.order_by(F('favorited_at').desc(nulls_last=True), '-created_at')
+    # Templates are always pinned to the top; then favorites (most recently favorited first); everything else by descending creation time.
+    qs = qs.order_by('-is_template', F('favorited_at').desc(nulls_last=True), '-created_at')
 
-    items = [_serialize_summary(q) for q in qs[:200]]
+    items = [_serialize_summary(q, viewer=request.user) for q in qs[:200]]
     return Response({'items': items, 'count': len(items)})
 
 
@@ -279,38 +300,47 @@ def list_ai_questions(request):
 @permission_classes([IsAuthenticated])
 def ai_question_detail(request, pk: int):
     try:
-        q = AIQuestion.objects.get(pk=pk, user=request.user)
+        # Read access: your own questions, or any site template question (templates are visible to everyone)
+        q = AIQuestion.objects.get(Q(user=request.user) | Q(is_template=True), pk=pk)
     except AIQuestion.DoesNotExist:
         return Response({'error': '题目不存在'}, status=404)
 
     if request.method == 'DELETE':
+        if q.user_id != request.user.id:
+            return Response({'error': '只能删除自己的题目。'}, status=403)
+        if q.is_template:
+            return Response({'error': '这道题是全站模板题，请先取消模板再删除。'}, status=403)
         if q.parent_id:
-            return Response({'error': '全套模拟的子题不能单独删除，请删除整套模拟。'}, status=403)
-        if q.skill == AIQuestion.SKILL_MOCK:
-            # 级联删除子行前先清理每个子行的落盘文件（地图 PNG 等）
+            return Response({'error': '成套题目的子题不能单独删除，请删除整套。'}, status=403)
+        # Containers with children (full mock / full writing set): clean up each child's on-disk files (map PNGs and so on) before the cascade delete
+        if q.skill == AIQuestion.SKILL_MOCK or q.children.exists():
             for child in q.children.all():
                 _cleanup_question_files(child)
-        _cleanup_question_files(q)
+        # A template copy shares one content_json with the original, including the same map PNG path.
+        # Cleaning files when deleting the copy would delete the original's image, and vice versa.
+        # Whenever this row is in a copy relationship with another, leave the files to the other one.
+        if not q.template_source_id and not q.template_copies.exists():
+            _cleanup_question_files(q)
         q.delete()
         return Response({'ok': True})
 
-    return Response(_serialize_detail(q))
+    return Response(_serialize_detail(q, viewer=request.user))
 
 
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def submit_ai_question(request, pk: int):
-    """提交作答，覆盖上一次结果。"""
+    """Submit an answer, overwriting the previous result."""
     try:
         q = AIQuestion.objects.get(pk=pk, user=request.user)
     except AIQuestion.DoesNotExist:
         return Response({'error': '题目不存在'}, status=404)
 
     if q.skill == AIQuestion.SKILL_MOCK:
-        # 父行的 user_answer_json 是考试状态机，只能走 mock 端点改
+        # A parent row's user_answer_json is the exam state machine and may only be changed through the mock endpoints
         return Response({'error': '全套模拟请通过模拟考大厅作答。'}, status=403)
     if q.parent_id:
-        # 全套模拟子题：受考试状态机闸门约束（未开始不可做、超时/结束拒收）
+        # Full-mock children are subject to the exam state machine's gate (not startable early, refused once timed out or finished)
         from api.practice.mock_views import check_mock_child_submittable
         gate_error = check_mock_child_submittable(q)
         if gate_error:
@@ -331,13 +361,13 @@ def submit_ai_question(request, pk: int):
     q.last_attempt_at = now
     q.save(update_fields=['user_answer_json', 'ai_feedback_json', 'answered_at', 'last_attempt_at'])
 
-    return Response(_serialize_detail(q))
+    return Response(_serialize_detail(q, viewer=request.user))
 
 
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def toggle_ai_question_favorite(request, pk: int):
-    """收藏 / 取消收藏。favorited_at 记录收藏时刻，供列表"后收藏的排前面"排序使用。"""
+    """Favorite or unfavorite. favorited_at records when, driving the list's 'most recently favorited first' ordering."""
     try:
         q = AIQuestion.objects.get(pk=pk, user=request.user)
     except AIQuestion.DoesNotExist:
@@ -345,4 +375,107 @@ def toggle_ai_question_favorite(request, pk: int):
 
     q.favorited_at = None if q.favorited_at else timezone.now()
     q.save(update_fields=['favorited_at'])
-    return Response(_serialize_detail(q))
+    return Response(_serialize_detail(q, viewer=request.user))
+
+
+# -- Site-wide template question -------------------------------------------
+
+_TEMPLATE_COPY_FIELDS = ('skill', 'subtype', 'content_json')
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def set_ai_question_template(request, pk: int):
+    """An admin makes a question the site-wide template, or clears it. At most one per skill; setting a new one displaces the old.
+
+    body: {"on": true|false} (omitted = true)
+    """
+    if not (request.user.is_staff or request.user.is_superuser):
+        return Response({'error': '仅管理员可设置全站模板题。'}, status=403)
+
+    try:
+        q = AIQuestion.objects.get(pk=pk)
+    except AIQuestion.DoesNotExist:
+        return Response({'error': '题目不存在'}, status=404)
+
+    on = request.data.get('on')
+    on = True if on is None else bool(on)
+
+    if on:
+        if q.skill not in _TEMPLATABLE_SKILLS:
+            return Response({'error': '只有听/读/写/说四科可以设为全站模板题。'}, status=400)
+        if q.parent_id:
+            return Response({'error': '全套模拟的子题不能单独设为模板题。'}, status=400)
+        if q.status != AIQuestion.STATUS_READY:
+            return Response({'error': '题目还没生成好，不能设为模板题。'}, status=400)
+        if q.template_source_id:
+            # Making a copy a template would produce 'a copy of a template that is itself a template', tangling the copy chain, so it is blocked outright
+            return Response({'error': '这道题本身是模板题的副本，请对原模板操作。'}, status=400)
+
+    with transaction.atomic():
+        if on:
+            # Demote the old template of the same skill. update() rather than saving row by row, so two cannot both be true under concurrency.
+            AIQuestion.objects.filter(skill=q.skill, is_template=True).exclude(pk=q.pk).update(is_template=False)
+        AIQuestion.objects.filter(pk=q.pk).update(is_template=on)
+
+    q.refresh_from_db(fields=['is_template'])
+    return Response(_serialize_detail(q, viewer=request.user))
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def use_ai_question_template(request, pk: int):
+    """Copy a site template question under the caller's name and return the row they can answer directly.
+
+    Why copying is mandatory: an AIQuestion row holds a single user_answer_json, so a shared row would let every
+    user's answers overwrite each other. After copying, submit, redo and delete all take the existing paths with no special cases.
+
+    Idempotent: a given user copies a given template only once (deduplicated on template_source), so repeated clicks do not pile up cards.
+    The template's own author gets the original row back rather than a copy of their own work.
+    """
+    try:
+        tpl = AIQuestion.objects.get(pk=pk, is_template=True)
+    except AIQuestion.DoesNotExist:
+        return Response({'error': '模板题不存在'}, status=404)
+
+    if tpl.user_id == request.user.id:
+        return Response(_serialize_detail(tpl, viewer=request.user))
+
+    existing = AIQuestion.objects.filter(
+        user=request.user, template_source=tpl, parent__isnull=True,
+    ).order_by('id').first()
+    if existing:
+        return Response(_serialize_detail(existing, viewer=request.user))
+
+    with transaction.atomic():
+        copy = AIQuestion.objects.create(
+            user=request.user,
+            template_source=tpl,
+            title=tpl.title,
+            status=AIQuestion.STATUS_READY,
+            **{f: getattr(tpl, f) for f in _TEMPLATE_COPY_FIELDS},
+        )
+        # Container questions (a full writing set, Task 1 + Task 2): the children have to be copied too, otherwise the
+        # copy's content_json.parts still points at the original author's child rows - anyone else opening it gets a 404,
+        # and two people's essays end up written to the same row.
+        children = list(tpl.children.all().order_by('id'))
+        if children:
+            id_map = {}
+            for child in children:
+                child_copy = AIQuestion.objects.create(
+                    user=request.user,
+                    parent=copy,
+                    template_source=child,
+                    title=child.title,
+                    status=child.status,
+                    error_message=child.error_message,
+                    **{f: getattr(child, f) for f in _TEMPLATE_COPY_FIELDS},
+                )
+                id_map[child.id] = child_copy.id
+            content = dict(copy.content_json or {})
+            parts = {k: id_map.get(v, v) for k, v in (content.get('parts') or {}).items()}
+            content['parts'] = parts
+            copy.content_json = content
+            copy.save(update_fields=['content_json'])
+
+    return Response(_serialize_detail(copy, viewer=request.user), status=201)

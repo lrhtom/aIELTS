@@ -1,10 +1,10 @@
 """
-Speaking Part 1 Skills — 口语 Part 1 出题 / 评分 / 总结 AI 技能
+Speaking Part 1 Skills - AI skills for Part 1 question generation / marking / summary
 """
 
 
 def skill_speaking_part1_generate():
-    """Part 1 出题 — 系统指令"""
+    """Part 1 question generation - system instruction"""
     return (
         "You are an IELTS examiner generating a Part 1 speaking test for a candidate.\n"
         "The test strictly consists of exactly 10 questions covering 3 distinct topics.\n"
@@ -28,7 +28,7 @@ def skill_speaking_part1_generate():
 def skill_speaking_part1_evaluate(question: str, user_answer: str,
                                   dynamic_q_instruction: str,
                                   duration_seconds: float, word_count: int):
-    """Part 1 单题评分 — 系统指令"""
+    """Part 1 per-question marking - system instruction"""
     return (
         "You are an expert IELTS examiner evaluating a Part 1 answer.\n"
         f"Question asked: \"{question}\"\n"
@@ -62,7 +62,7 @@ def skill_speaking_part1_evaluate(question: str, user_answer: str,
 
 
 def skill_speaking_part1_summary(history_text: str):
-    """Part 1 最终总结 — 系统指令"""
+    """Part 1 final summary - system instruction"""
     return (
         "You are an IELTS examiner. Provide a final summary of the candidate's Part 1 speaking performance.\n"
         f"Here is the dialogue history and their scores (ARE stands for Answer, Reason, Extension):\n{history_text}\n\n"

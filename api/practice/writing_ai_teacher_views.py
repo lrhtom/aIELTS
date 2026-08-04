@@ -35,9 +35,9 @@ def generate_ai_teacher_lesson(request):
     Streams progress back to the client using NDJSON.
     Makes sequential AI calls to simulate the real progress:
       - Step 1 (0): Validation
-      - Step 2 (1): Part 1 (审题 + 结构)
-      - Step 3 (2): Part 2 (起始段 + 观点 + 结尾段)
-      - Step 4 (3): Part 3 (总体作文)
+      - Step 2 (1): Part 1 (analysing the prompt + structure)
+      - Step 3 (2): Part 2 (opening paragraph + arguments + closing paragraph)
+      - Step 4 (3): Part 3 (the complete essay)
       - Step 5 (4): Done
     """
     limit_response = check_rate_limit(request.user.id, 'writing_ai_teacher', max_calls=5, window=60)

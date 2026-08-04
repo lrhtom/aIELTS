@@ -10,7 +10,7 @@ from api.models import UserItem
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def backpack(request):
-    """当前用户拥有的物品（仅返回数量 > 0 的）。"""
+    """Items the current user owns (only those with a quantity > 0)."""
     items = UserItem.objects.filter(user=request.user, quantity__gt=0).order_by('item_type')
     data = [{'item_type': it.item_type, 'quantity': it.quantity} for it in items]
     return Response({'items': data})

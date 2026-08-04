@@ -8,7 +8,7 @@ from django.db import transaction
 from api.models import VocabFSRS, Word, NotebookWord
 from api.core.fsrs_utils import fsrs_schedule
 
-# 新卡状态
+# new card state
 _NEW = 0
 _GLOBAL_PLAN_ID = 0
 
@@ -49,15 +49,15 @@ def _stats(card_list: list, now) -> dict:
     return {'total': total, 'new': new_count, 'due': due_count}
 
 
-# 鈹€鈹€ Views 
+# -- Views 
 
 class VocabSyncView(APIView):
     """
     POST /vocab/sync
-    Body: {"words": [{"word": "ephemeral", "zh": "短暂的"}, ...]}
+    Body: {"words": [{"word": "ephemeral", "zh": "<translation>"}, ...]}
 
-    批量同步用户词汇：新词建空卡，旧词仅更新中文；
-    返回全部卡片状态及统计。线程安全：select_for_update + bulk_create(ignore_conflicts=True)
+    Sync a user's vocabulary in bulk: new words get an empty card, existing words only have their translation updated;
+    returns every card's state plus statistics. Thread-safe: select_for_update + bulk_create(ignore_conflicts=True)
     """
     permission_classes = [IsAuthenticated]
 
@@ -66,7 +66,7 @@ class VocabSyncView(APIView):
         if not isinstance(words_raw, list) or not words_raw:
             return Response({'error': '请提供 words 列表'}, status=status.HTTP_400_BAD_REQUEST)
 
-        # 标准化：strip + lower，去重（保留最后一个 zh）
+        # Normalise: strip + lower, deduplicated (keeping the last zh)
         normalized: dict[str, str] = {}
         for item in words_raw:
             w  = str(item.get('word', '')).strip().lower()
@@ -101,7 +101,7 @@ class VocabSyncView(APIView):
                     to_create.append(VocabFSRS(user=user, word=word, zh=zh, due=now, plan_id=_GLOBAL_PLAN_ID))
 
             if to_create:
-                # ignore_conflicts=True 处理并发重复写入，不报错
+                # ignore_conflicts=True handles concurrent duplicate writes without erroring
                 VocabFSRS.objects.bulk_create(to_create, ignore_conflicts=True)
             if to_update:
                 VocabFSRS.objects.bulk_update(to_update, ['zh'])
@@ -118,8 +118,8 @@ class VocabSyncView(APIView):
 
 class VocabCardsView(APIView):
     """
-    GET /vocab/cards               -> 返回用户全部卡片
-    GET /vocab/cards?due_only=true -> 仅返回今日到期（state!=0 且 due<=now）或新卡
+    GET /vocab/cards               -> return all of the user's cards
+    GET /vocab/cards?due_only=true -> return only cards due today (state!=0 and due<=now) plus new cards
     """
     permission_classes = [IsAuthenticated]
 
@@ -145,18 +145,18 @@ class VocabReviewView(APIView):
     Body: {
         "word":              str,
         "rating":            int (1=Again / 2=Hard / 3=Good / 4=Easy),
-        "client_last_review": str|null   -> 乐观锁：客户端持有的 last_review ISO 值
+        "client_last_review": str|null   -> optimistic lock: the last_review ISO value the client holds
     }
 
-    服务端运行 FSRS 算法，更新并返回新卡片状态。
-    并发保护：select_for_update + 乐观锁校验。
+    The server runs the FSRS algorithm and returns the updated card state.
+    Concurrency protection: select_for_update plus the optimistic lock check.
     """
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
         word              = str(request.data.get('word', '')).strip().lower()
         rating_raw        = request.data.get('rating')
-        client_last_review = request.data.get('client_last_review')  # None 表示新卡
+        client_last_review = request.data.get('client_last_review')  # None means a new card
         plan_id           = int(request.data.get('plan_id', 0) or 0)
 
         if not word:
@@ -171,23 +171,23 @@ class VocabReviewView(APIView):
         now = timezone.now()
 
         with transaction.atomic():
-            # 第一次尝试：精确查询指定的plan_id
+            # First attempt: query the specified plan_id exactly
             try:
                 card = VocabFSRS.objects.select_for_update().get(
                     user=request.user, word=word, plan_id=plan_id,
                 )
             except VocabFSRS.DoesNotExist:
-                # 第二次尝试：如果指定的 plan_id 不存在，检查是否存在该词的其他计划版本。
-                # 这处理了前端 plan_id 错误或单词被添加到多个计划的情况。
+                # Second attempt: if that plan_id does not exist, look for other plan versions of the same word.
+                # This covers a wrong plan_id from the frontend, or a word added to several plans.
                 alternatives = list(VocabFSRS.objects.filter(
                     user=request.user, word=word
                 ).select_for_update())
                 
                 if len(alternatives) == 1:
-                    # 只有一个版本存在，直接使用
+                    # only one version exists, use it directly
                     card = alternatives[0]
                 elif len(alternatives) > 1:
-                    # 多个版本存在，优先择全局卡片(plan_id=0)
+                    # several versions exist, prefer the global card (plan_id=0)
                     global_card = [c for c in alternatives if c.plan_id == 0]
                     if global_card:
                         card = global_card[0]
@@ -199,7 +199,7 @@ class VocabReviewView(APIView):
                             f'{[c.plan_id for c in alternatives]}'
                         )
                     else:
-                        # 没有全局卡片，使用最小的plan_id
+                        # no global card, so use the smallest plan_id
                         card = min(alternatives, key=lambda c: c.plan_id)
                 else:
                     return Response(
@@ -207,7 +207,7 @@ class VocabReviewView(APIView):
                         status=status.HTTP_404_NOT_FOUND
                     )
 
-            # 乐观锁：冲突时返回 409，强制前端同步最新状态
+            # Optimistic lock: return 409 on a conflict, forcing the frontend to resync the latest state
             stored_lr = card.last_review.isoformat() if card.last_review else None
             if client_last_review is not None and client_last_review != stored_lr:
                 return Response(
@@ -215,7 +215,7 @@ class VocabReviewView(APIView):
                     status=status.HTTP_409_CONFLICT,
                 )
 
-            # 运行 FSRS 算法（服务端，不可被客户端篡改）
+            # Run the FSRS algorithm (server-side, so the client cannot tamper with it)
             new_state = fsrs_schedule(
                 {
                     'state':       card.state,
@@ -244,7 +244,7 @@ class VocabReviewView(APIView):
                 'scheduled_days', 'reps', 'lapses', 'state', 'last_review',
             ])
 
-            # #9 联动更新用户笔记本中该单词的 mastery_level
+            # #9 Also update this word's mastery_level in the user's notebook
             _sync_notebook_mastery(request.user, word, card)
 
         word_obj = Word.objects.filter(word=word).first()
@@ -253,7 +253,7 @@ class VocabReviewView(APIView):
 
 
 def _sync_notebook_mastery(user, word_str: str, fsrs_card: VocabFSRS):
-    """将 FSRS 状态映射到 NotebookWord.mastery_level (0-5)。"""
+    """Map the FSRS state onto NotebookWord.mastery_level (0-5)."""
     state_map = {0: 0, 1: 1, 3: 2}  # New->0, Learning->1, Relearning->2
     if fsrs_card.state == 2:  # Review
         s = fsrs_card.stability

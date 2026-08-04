@@ -1,13 +1,13 @@
 """
-Listening Generation Skills — 听力出题相关 AI 技能模板
+Listening Generation Skills - AI skill templates for listening question generation
 
-覆盖 IELTS Listening 官方 9 种题型 + 4 Section 综合套题.
+Covers the 9 official IELTS Listening question types plus the 4-section combined paper.
 
-所有模板均使用 .format() 插值，保持原样作为字符串常量。
+Every template is interpolated with .format(), so they are kept verbatim as string constants.
 """
 
 
-# ── 文章填空模式 ──
+# -- Article gap-fill mode --
 SKILL_LISTENING_ARTICLE_TEMPLATE = """
 You are an IELTS examiner. Create an IELTS listening passage (Band {difficulty} difficulty) {vocab_instruction}
 
@@ -43,7 +43,7 @@ Output ONLY valid JSON, no markdown, no comments:
 }}
 """
 
-# ── 多选模式 ──
+# -- Multiple choice mode --
 SKILL_LISTENING_MULTIPLE_CHOICE_TEMPLATE = """
 You are an IELTS examiner.
 Create an IELTS listening practice passage (Band {difficulty} difficulty) {vocab_instruction}
@@ -78,7 +78,7 @@ You MUST output your response strictly in the following JSON format without any 
 }}
 """
 
-# ── 句子填空模式 ──
+# -- Sentence gap-fill mode --
 SKILL_LISTENING_SENTENCE_TEMPLATE = """
 You are an IELTS examiner. Create an IELTS listening passage (Band {difficulty} difficulty) {vocab_instruction}
 
@@ -113,7 +113,7 @@ Output ONLY valid JSON, no markdown, no comments:
 }}
 """
 
-# ── 地图标注模式 ──
+# -- Map labelling mode --
 SKILL_LISTENING_MAP_TEMPLATE = """
 You are an IELTS examiner. Create an IELTS Listening Section 2 map labelling exercise (Band {difficulty} difficulty).
 
@@ -204,11 +204,11 @@ Output ONLY valid JSON, no markdown, no comments:
 }}
 """
 
-# ── 地图子类型定义（与 prompt 强耦合，一并提取）──
-# ── 通用规则：passage 描述位置时**只用参照物 + 方位**，绝不出现 "building A / letter B" 这种字母提示。
-#             参照物（Reception / Main Road / River / Car Park 等）以英文文本标在图上，不参与答案选项。
+# -- Map subtype definitions (tightly coupled to the prompt, so extracted alongside it) --
+# -- General rule: when the passage describes a position it uses **only landmarks and directions**, never a letter hint such as 'building A / letter B'.
+#             Landmarks (Reception / Main Road / River / Car Park and so on) are labelled on the image in English and are not answer options.
 SKILL_LISTENING_MAP_SUBTYPES = {
-    # ── 室内 (Indoor) ──
+    # -- Indoor --
     'indoor_office': {
         'name': 'Indoor — Office / Workplace (办公楼)',
         'instructions': """INDOOR OFFICE PLAN:
@@ -233,7 +233,7 @@ DIRECTIONAL LANGUAGE:
 - "in the corner where the two wings meet"
 - Letters NEVER named directly."""
     },
-    # ── 室外 (Outdoor) ──
+    # -- Outdoor --
     'outdoor_campus': {
         'name': 'Outdoor — Campus (校园平面图)',
         'instructions': """OUTDOOR CAMPUS MAP:
@@ -294,15 +294,15 @@ SKILL_LISTENING_MAP_SUBTYPES['street']  = SKILL_LISTENING_MAP_SUBTYPES['outdoor_
 
 
 # ══════════════════════════════════════════════════════════════════════
-# ── v2 扩展: 场景池 + 5 种新题型 + 4-Section 综合套题 ──
+# -- v2 additions: scenario pool + 5 new question types + the 4-section combined paper --
 # ══════════════════════════════════════════════════════════════════════
 
-# ── 场景池 (按 Section 分组) ──────────────────────────
-# 真雅思场景分布:
-#   S1 双人对话 - 社会场景 (咨询/预订/登记)
-#   S2 独白     - 社会场景 (介绍/导览)
-#   S3 学术讨论 - 教育场景 (辅导/项目)
-#   S4 学术独白 - 学术讲座 (研究/课程)
+# -- Scenario pool (grouped by section) ---------------
+# The real IELTS scenario distribution:
+#   S1 two-speaker dialogue - social context (an enquiry, a booking, a registration)
+#   S2 monologue            - social context (an introduction, a guided tour)
+#   S3 academic discussion  - educational context (a tutorial, a project)
+#   S4 academic monologue   - a lecture (research, a course)
 LISTENING_SCENARIO_POOL = {
     's1': {
         'accommodation':      'Accommodation enquiry (renting a flat / student housing)',
@@ -338,12 +338,12 @@ LISTENING_SCENARIO_POOL = {
     },
 }
 
-# 综合模式各段题数 (真雅思 40 题 = 10 * 4)
+# Questions per section in combined mode (the real IELTS 40 questions = 10 * 4)
 LISTENING_FULL_SECTION_COUNT = 4
 LISTENING_FULL_QUESTIONS_PER_SECTION = 10
 
 
-# ── 共用 preamble ─────────────────────────────────────
+# -- Shared preamble ----------------------------------
 LISTENING_COMMON_PREAMBLE = """You are an IELTS Listening examiner writing authentic Cambridge-style listening material.
 
 TARGET LEVEL: IELTS Band {difficulty}
@@ -447,7 +447,7 @@ Output STRICTLY this JSON:
 """
 )
 
-# ── 8. Matching (听力配对) ─────────────────────────────
+# -- 8. Matching -------------------------------------
 SKILL_LISTENING_MATCHING_TEMPLATE = (
     LISTENING_COMMON_PREAMBLE +
     """
@@ -516,15 +516,15 @@ Output STRICTLY this JSON:
 )
 
 
-# ── v2 题型注册表 (含新题型 + 现有 4 种) ───────────────
-# key = subtype (存 AIQuestion); value = (template, num_speakers, length_words, needs_word_limit)
+# -- v2 question-type registry (the new types plus the existing 4) --
+# key = subtype (stored on AIQuestion); value = (template, num_speakers, length_words, needs_word_limit)
 LISTENING_QUESTION_TYPES_V2 = {
-    # 现有 4 种
+    # the existing 4
     'article':         (SKILL_LISTENING_ARTICLE_TEMPLATE,           1, '250-350', True),
     'sentence':        (SKILL_LISTENING_SENTENCE_TEMPLATE,          1, '250-350', True),
     'multiple_choice': (SKILL_LISTENING_MULTIPLE_CHOICE_TEMPLATE,   1, '250-350', False),
     'map':             (SKILL_LISTENING_MAP_TEMPLATE,               1, '200-300', False),
-    # 新增 5 种
+    # the 5 new ones
     'form':            (SKILL_LISTENING_FORM_TEMPLATE,              2, '350-450', True),
     'table':           (SKILL_LISTENING_TABLE_TEMPLATE,             2, '350-450', True),
     'flowchart':       (SKILL_LISTENING_FLOWCHART_TEMPLATE,         1, '300-400', True),
@@ -548,9 +548,9 @@ def get_listening_scenario(section_key: str, scenario_key: str) -> tuple[str, st
     return scenario_key, pool[scenario_key]
 
 
-# ── 4 Section 综合模板 ────────────────────────────────
-# 每段独立生成 (view 层并发 4 次调 AI). 每段 10 题.
-# Section 1 - form completion (双人对话)
+# -- 4-section combined template ----------------------
+# Each section is generated separately (the view layer calls the AI 4 times concurrently). 10 questions per section.
+# Section 1 - form completion (two-speaker dialogue)
 SKILL_LISTENING_SECTION1_TEMPLATE = (
     LISTENING_COMMON_PREAMBLE +
     """
@@ -577,7 +577,7 @@ Output STRICTLY this JSON:
 """
 )
 
-# Section 2 - map + MCQ (独白, 5 map + 5 MCQ)
+# Section 2 - map + MCQ (monologue, 5 map + 5 MCQ)
 SKILL_LISTENING_SECTION2_TEMPLATE = (
     LISTENING_COMMON_PREAMBLE +
     """
@@ -654,7 +654,7 @@ Output STRICTLY this JSON:
 """
 )
 
-# Section 3 - MCQ + Matching (2-3 人学术讨论)
+# Section 3 - MCQ + matching (academic discussion between 2-3 people)
 SKILL_LISTENING_SECTION3_TEMPLATE = (
     LISTENING_COMMON_PREAMBLE +
     """
@@ -699,7 +699,7 @@ Output STRICTLY this JSON:
 """
 )
 
-# Section 4 - Note completion (学术讲座, 独白)
+# Section 4 - note completion (a lecture, monologue)
 SKILL_LISTENING_SECTION4_TEMPLATE = (
     LISTENING_COMMON_PREAMBLE +
     """
@@ -728,10 +728,10 @@ Output STRICTLY this JSON:
 )
 
 
-# 长度对齐真题 (C9 tapescript 实测: S1=737, S2=603, S3=1043, S4=756 词)
+# Lengths matched to the real exam (measured on the C9 tapescripts: S1=737, S2=603, S3=1043, S4=756 words)
 LISTENING_SECTION_TEMPLATES = {
-    1: (SKILL_LISTENING_SECTION1_TEMPLATE, 2, '550-750'),  # 双人对话
-    2: (SKILL_LISTENING_SECTION2_TEMPLATE, 1, '550-750'),  # 独白 (含地图)
-    3: (SKILL_LISTENING_SECTION3_TEMPLATE, 3, '700-900'),  # 学术讨论 (全卷最长)
-    4: (SKILL_LISTENING_SECTION4_TEMPLATE, 1, '600-800'),  # 学术讲座
+    1: (SKILL_LISTENING_SECTION1_TEMPLATE, 2, '550-750'),  # two-speaker dialogue
+    2: (SKILL_LISTENING_SECTION2_TEMPLATE, 1, '550-750'),  # monologue (with the map)
+    3: (SKILL_LISTENING_SECTION3_TEMPLATE, 3, '700-900'),  # academic discussion (the longest in the paper)
+    4: (SKILL_LISTENING_SECTION4_TEMPLATE, 1, '600-800'),  # lecture
 }

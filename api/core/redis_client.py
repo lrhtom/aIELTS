@@ -5,7 +5,7 @@ _client: Redis | None = None
 
 
 def get_redis() -> Redis:
-    """返回全局 Redis 单例（Upstash HTTP REST 协议，无需持久 socket 连接）。"""
+    """Return the global Redis singleton (the Upstash HTTP REST protocol, so no persistent socket is needed)."""
     global _client
     if _client is None:
         _client = Redis(

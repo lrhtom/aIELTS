@@ -16,7 +16,7 @@ Layout:
 - ``practice``   — SpeakingScenarioHistory, SpeakingTopicBank,
                     WritingServiceRecord, AIQuestion
 - ``finance``    — TransactionRecord, StoreProduct, CartItem
-- ``stats``      — UserDailyLearningTime, UserDailyStats
+- ``stats``      — UserDailyLearningTime, UserDailyStats, AIGenerationLog
 - ``assistant``  — UserTodoItem, UserShortcut, CreativeWorkshopPage, MarkdownNote
 """
 
@@ -46,7 +46,7 @@ from .practice import (
 from .finance import StoreProduct, CartItem, TransactionRecord
 from .inventory import UserItem
 from .custom_ai_model import CustomAIModel
-from .stats import UserDailyLearningTime, UserDailyStats
+from .stats import UserDailyLearningTime, UserDailyStats, AIGenerationLog
 from .assistant import (
     UserTodoItem,
     UserShortcut,
@@ -68,7 +68,7 @@ __all__ = [
     'StoreProduct', 'CartItem', 'TransactionRecord',
     'UserItem',
     'CustomAIModel',
-    'UserDailyLearningTime', 'UserDailyStats',
+    'UserDailyLearningTime', 'UserDailyStats', 'AIGenerationLog',
     'UserTodoItem', 'UserShortcut',
     'CreativeWorkshopPage', 'MarkdownNote',
 ]

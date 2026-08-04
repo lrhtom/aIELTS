@@ -1,15 +1,15 @@
-"""管理员全站学情分析。
+"""Admin site-wide learning analytics.
 
-两种视角（对应产品需求「看每个人 / 统计」）：
-  - 全站统计  GET /admin/analytics/overview        —— 听/说/读/写/综合的聚合数据
-  - 用户列表  GET /admin/analytics/users?search=   —— 供管理员挑选要下钻的用户
-  - 用户下钻  GET /admin/analytics/user/<id>       —— 单个用户四科 + 综合明细
+Two perspectives (matching the product requirement 'see each person / see the statistics'):
+  - Site statistics  GET /admin/analytics/overview        - aggregates across listening/speaking/reading/writing/mock
+  - User list        GET /admin/analytics/users?search=   - for an admin to pick a user to drill into
+  - User drill-down  GET /admin/analytics/user/<id>       - one user's four skills plus the mock detail
 
-口径与用户自己的分析一致（见 api/analytics_views.py）：
-  - reading/listening 只统计 subtype='full' 的 40 题全套卷；准确率逐题判定，
-    band 用官方对照表换算（api/core/ielts_band.py，与前端同表）。
-  - speaking / writing / mock 的 band 已在各自 ai_feedback_json / 批改结果里，直接取。
-唯一差别是把 `user=request.user` 放开到「全站」或「指定用户」。
+The definitions match a user's own analytics (see api/analytics_views.py):
+  - reading/listening count only subtype='full' 40-question papers; accuracy is judged per question and the
+      band comes from the official table (api/core/ielts_band.py, the same table the frontend uses).
+  - speaking / writing / mock already carry their band in their own ai_feedback_json or correction result, so it is read directly.
+The only difference is widening `user=request.user` to 'the whole site' or 'a specified user'.
 """
 from collections import defaultdict
 
@@ -36,9 +36,9 @@ def _f(v):
         return None
 
 
-# ─────────────────────────── 全站统计 ───────────────────────────
+# --------------------------- Site statistics ---------------------------
 def _skill_accuracy_overview(skill):
-    """reading/listening 全站聚合：人次、参与人数、题数/答对、准确率、平均 band。"""
+    """Site-wide reading/listening aggregate: attempts, distinct participants, questions/correct, accuracy, mean band."""
     qs = (
         AIQuestion.objects
         .filter(skill=skill, subtype='full')
@@ -70,7 +70,7 @@ def _skill_accuracy_overview(skill):
 
 
 def _band_overview(skill, count_key):
-    """speaking / mock 全站聚合：从 ai_feedback_json.overall 取已存 band 求均值。"""
+    """Site-wide speaking / mock aggregate: average the stored band from ai_feedback_json.overall."""
     qs = (
         AIQuestion.objects
         .filter(skill=skill, ai_feedback_json__isnull=False)
@@ -93,7 +93,7 @@ def _band_overview(skill, count_key):
 
 
 def _writing_overview():
-    """writing 全站聚合：从批改结果 Overall_Band 求均值。"""
+    """Site-wide writing aggregate: average Overall_Band from the correction results."""
     qs = (
         WritingServiceRecord.objects
         .filter(service_type='correction')
@@ -148,7 +148,7 @@ class AdminAnalyticsOverviewView(APIView):
         return Response(compute_overview())
 
 
-# ─────────────────────────── 用户列表（供下钻挑人）───────────────────────────
+# --------------------------- User list (for picking someone to drill into) ---------------------------
 class AdminAnalyticsUserPagination(PageNumberPagination):
     page_size = 20
     page_size_query_param = 'page_size'
@@ -156,7 +156,7 @@ class AdminAnalyticsUserPagination(PageNumberPagination):
 
 
 class AdminAnalyticsUserListView(APIView):
-    """按活跃度（有作答的题数）倒序列出用户，支持 username/email/id 搜索。"""
+    """List users by activity (number of answered questions) descending, searchable by username/email/id."""
     permission_classes = [IsAdminUser]
 
     def get(self, request):
@@ -188,7 +188,7 @@ class AdminAnalyticsUserListView(APIView):
         return paginator.get_paginated_response(data)
 
 
-# ─────────────────────────── 单用户下钻 ───────────────────────────
+# --------------------------- Single-user drill-down ---------------------------
 def _skill_detail_for_user(user, skill):
     qs = (
         AIQuestion.objects

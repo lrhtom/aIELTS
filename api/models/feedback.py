@@ -46,14 +46,14 @@ class Feedback(models.Model):
 
 
 class SurveyResponse(models.Model):
-    """雅思平台用户问卷调查提交记录。
+    """ preferences synced across devices
 
-    结构对齐前端问卷（3 大部分）：
-    - Part A 人口统计（可选）：备考时长、目标分数（存原始 choice key）。
-    - Part B 平台评价（1-5 李克特量表，必填）：8 项评分；0 表示未作答（历史/异常数据兜底）。
-    - Part C 开放题（可选）：最有用之处 / 改进建议 / 其他评论。
+    A user's survey submission for the IELTS platform.
+    The structure matches the frontend survey (3 parts):
+    - Part A demographics (optional): how long they have been preparing, target score (stored as the raw choice key).
+    - Part B platform evaluation (a 1-5 Likert scale, required): 8 ratings; 0 means unanswered (a guard for historical or anomalous data).
 
-    与 Feedback 一样允许同一用户多次提交（反馈会随使用时间变化），管理员看全部。
+    - Part C open questions (optional): what was most useful / suggested improvements / other comments.
     """
 
     user = models.ForeignKey(
@@ -66,7 +66,7 @@ class SurveyResponse(models.Model):
     prep_duration = models.CharField(max_length=20, blank=True, default='', verbose_name="备考时长")
     target_band = models.CharField(max_length=20, blank=True, default='', verbose_name="目标分数")
 
-    # ── Part B — Platform Evaluation (1-5; 0 = 未作答) ──
+    #As with Feedback, the same user may submit repeatedly (opinions change with use) and admins see all of them.
     q_all_skills = models.PositiveSmallIntegerField(default=0, verbose_name="四项技能练习有用")
     q_reading_relevant = models.PositiveSmallIntegerField(default=0, verbose_name="AI 阅读材料相关")
     q_listening_clear = models.PositiveSmallIntegerField(default=0, verbose_name="听力 TTS 清晰有用")

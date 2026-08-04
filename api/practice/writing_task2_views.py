@@ -105,9 +105,9 @@ def _build_singleflight_scope(scope_prefix: str, payload: Any) -> str:
     return f"{scope_prefix}:{digest}"
 
 
-# ── 真题题干骨架 (剑桥 4-21 二十年不变, 见 雅思资料/蒸馏/writing_skill.md) ──
+# -- Fixed real-exam stem skeleton (unchanged across Cambridge 4-21 for twenty years, see `雅思资料/蒸馏/writing_skill.md`) --
 def _wrap_task2_prompt(core: str) -> str:
-    """把 AI 生成的核心题干包进真题固定骨架; 先剥掉 AI 可能自带的骨架句避免重复."""
+    """Wrap the AI's core stem in the fixed real-exam skeleton, stripping any skeleton sentence the AI supplied itself to avoid duplication."""
     text = (core or '').strip()
     text = re.sub(r'(?i)you should spend about 40 minutes on this task\.?', '', text)
     text = re.sub(r'(?i)write about the following topic:?', '', text)
@@ -252,10 +252,10 @@ def _normalize_opinion_drill_questions(raw_questions, count: int, generation_pla
     return normalized
 
 def spawn_task2(*, user, provider: str, params: dict, parent: AIQuestion | None = None) -> AIQuestion:
-    """Task 2 题目生成的可复用服务：构 prompt → spawn 异步生成，返回占位行。
+    """Reusable service for Task 2 question generation: build the prompt -> spawn the async generation -> return the placeholder row.
 
-    generate_task2 视图与全套模拟编排器共用。params 与 request.data 同构
-    （mock 编排传纯 dict）；限流由调用方负责。
+    Shared by the generate_task2 view and the full-mock orchestrator. params has the same shape as request.data
+    (the mock orchestrator passes a plain dict); rate limiting is the caller's responsibility.
     """
     task_type = params.get('type', 'opinion')
     topic_category = params.get('topic_category', TASK2_TOPIC_ALL)
@@ -314,7 +314,7 @@ def spawn_task2(*, user, provider: str, params: dict, parent: AIQuestion | None 
         }
         if custom_description:
             payload['description'] = custom_description
-        # title 取核心题干首行, 不带骨架句
+        # the title is the first line of the core stem, without the skeleton sentences
         title = (core_text or 'Task 2').strip().splitlines()[0][:200] or 'Task 2'
         return title, payload
 

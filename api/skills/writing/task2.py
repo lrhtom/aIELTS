@@ -1,14 +1,14 @@
 """
-Writing Task 2 Skills — 写作 Task 2 出题 / 评分 / 观点训练 AI 技能
+Writing Task 2 Skills - AI skills for Task 2 question generation / marking / argument training
 """
 
 
 def skill_writing_task2_generate(selected_desc: str, topic_instruction: str):
-    """Task 2 出题 — 系统指令
+    """Task 2 question generation - system instruction
 
-    AI 只产核心题干 (陈述 + 提问句); 骨架五件套 ("You should spend about 40
-    minutes...", "Give reasons...", "Write at least 250 words") 由后端
-    `_wrap_task2_prompt` 确定性拼接, 与剑桥真题卷面一致。
+    The AI produces only the core stem (the statement plus the question sentence); the five skeleton parts ('You
+    should spend about 40 minutes...', 'Give reasons...', 'Write at least 250 words') are concatenated
+    deterministically by the backend's `_wrap_task2_prompt`, matching the Cambridge exam paper.
     """
     return f'''You are a senior IELTS examiner.
 You need to generate a creative, authentic IELTS Task 2 writing prompt.
@@ -27,7 +27,7 @@ for your answer', or 'Write at least 250 words' — the platform adds those auto
 
 
 def skill_writing_task2_evaluate(lang_instruction: str):
-    """Task 2 评分 — 系统指令"""
+    """Task 2 marking - system instruction"""
     return f'''You are an expert IELTS examiner evaluator.
 Evaluate the user's Task 2 Writing based on the provided Prompt.
 Return a JSON with EXACTLY this structure:
@@ -46,7 +46,7 @@ LANGUAGE INSTRUCTION: {lang_instruction}'''
 
 def skill_writing_task2_opinion_generate(count: int, allowed_cats: str,
                                          topic_scope: str, style_desc: str):
-    """Task 2 观点训练出题 — 系统指令"""
+    """Task 2 argument training question generation - system instruction"""
     return f'''You are a senior IELTS Task 2 examiner and test designer.
 Generate IELTS Task 2 opinion-style prompts according to a fixed generation plan.
 
@@ -72,7 +72,7 @@ Hard constraints:
 
 
 def skill_writing_task2_opinion_evaluate(lang_instruction: str):
-    """Task 2 观点训练评分 — 系统指令"""
+    """Task 2 argument training marking - system instruction"""
     return f'''You are an IELTS Task 2 examiner.
 Evaluate the candidate answer ONLY on these three dimensions:
 1) grammar

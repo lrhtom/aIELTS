@@ -29,12 +29,12 @@ from api.vocab.vocab_views import (
 from api.core.fsrs_utils import _USER_TZ, _next_day_midnight
 
 def _user_today():
-    """返回国际 0 点线（UTC+0）的今日 date。"""
+    """Return today's date on the international zero line (UTC+0)."""
     return timezone.now().astimezone(_USER_TZ).date()
 
 
 def _has_activity_today(cards: list[VocabFSRS], today=None) -> bool:
-    """是否存在今日已学习（有 last_review）的卡片，不区分 state。"""
+    """Whether any card has been studied today (has a last_review), regardless of state."""
     if today is None:
         today = _user_today()
     return any(
@@ -44,38 +44,63 @@ def _has_activity_today(cards: list[VocabFSRS], today=None) -> bool:
 
 
 # 
-# 核心 FSRS 选卡逻辑
+# Core FSRS card-selection logic
 # 
 
 def _build_today_summary(plan: LearningPlan, all_cards: list[VocabFSRS]):
     """
-        根据该计划下的所有卡片，按 FSRS 规则分发并截出「今日需学习计划」。
-        返回：
-      studied_today_cards : 今日已毕业的卡片(state=2)
-            session_cards       : 接下来需要的卡片（受 daily_count 限制）
-      stats               : 各类卡片统计
+        Distribute all of this plan's cards by the FSRS rules and cut out today's study plan.
+        Returns:
+      studied_today_cards : cards reviewed today that will not come back today
+            session_cards       : the cards coming up next (bounded by daily_count)
+      stats               : counts per card category
+
+    "Done for today" is decided by the card's NEXT DUE, not by its state.
+
+    It used to be `state == 2` (REVIEW), which disagreed with the client: the
+    study page graduates a card on any rating >= 3, but FSRS only sends a NEW
+    card straight to REVIEW when it is rated Easy — rated Good it goes to
+    LEARNING (state 1) with a due of tomorrow midnight. So rating three new
+    words Good showed 3/3 in the session and 0/3 the moment you left, and
+    because `carryover` only asked for `due > now`, those same three cards were
+    handed straight back the same day. Rating Good could therefore never
+    advance today's progress and the words kept returning (verified against a
+    real plan, 2026-08-03).
+
+    Comparing against the end of the day fixes both halves at once: a card due
+    tomorrow is done for today whatever its state, and a card due in five
+    minutes (Review + Again) is not done and correctly comes back.
     """
     now = timezone.now()
     today = _user_today()
     start_of_today_utc = now.astimezone(_USER_TZ).replace(
         hour=0, minute=0, second=0, microsecond=0
     )
+    # Exclusive upper bound of "today" = midnight at the start of tomorrow.
+    end_of_today_utc = start_of_today_utc + timedelta(days=1)
+
+    def _reviewed_today(c: VocabFSRS) -> bool:
+        return (
+            c.last_review is not None
+            and c.last_review.astimezone(_USER_TZ).date() == today
+        )
 
     studied_today_cards = [
         c for c in all_cards
-        if c.last_review is not None
-        and c.last_review.astimezone(_USER_TZ).date() == today
-        and c.state == 2
+        if _reviewed_today(c) and c.due >= end_of_today_utc
     ]
     studied_today = len(studied_today_cards)
     remaining_today = max(0, plan.daily_count - studied_today)
 
     due_cards = [c for c in all_cards if c.state != 0 and c.due <= now]
+    # Carryover = still in a learning step that lands again BEFORE the day ends.
+    # The `due < end_of_today_utc` bound is what stops a card due tomorrow from
+    # being re-served today.
     carryover_cards = sorted(
         [
             c for c in all_cards
-            if c.state in (1, 3) and c.due > now
-            and c.last_review is not None and c.last_review >= start_of_today_utc
+            if c.state in (1, 3) and now < c.due < end_of_today_utc
+            and _reviewed_today(c)
         ],
         key=lambda c: c.due,
     )
@@ -89,10 +114,10 @@ def _build_today_summary(plan: LearningPlan, all_cards: list[VocabFSRS]):
         key=lambda c: c.due,
     )
 
-    # 组装 Session 队列
+    # Assemble the session queue
     session_cards = list(carryover_cards)
     
-    # 还能塞入多少新卡/到期卡：当日剩余名额扣除已塞入的（如 carryover）
+    # How many more new or due cards will fit: today's remaining quota minus what is already queued (carryover, for example)
     remaining_space = remaining_today - len(session_cards)
     due_to_add = due_cards[:remaining_space] if remaining_space > 0 else []
     session_cards.extend(due_to_add)
@@ -102,15 +127,15 @@ def _build_today_summary(plan: LearningPlan, all_cards: list[VocabFSRS]):
         sorted_new_cards = sorted(new_cards, key=lambda c: (c.due, c.word))
         session_cards.extend(sorted_new_cards[:new_quota])
 
-    # 边界截断保护：队列最大长度理应为 remaining_today。只有 carryover 可能导致超出。
-    # 若超出，则截断多余项（优先保留 carryover 和 due）。
+    # Boundary guard: the queue length should be at most remaining_today. Only carryover can push it over.
+    # If it does, truncate the excess (keeping carryover and due entries by preference).
     if len(session_cards) > remaining_today:
         def priority(card):
             if card in carryover_cards: return (0, card.due)
             if card in due_cards:       return (1, card.due)
             return (2, card.due)
-        # 注意：如果 carryover 本身数量就 > remaining_today，我们不强行截掉 carryover。
-        # 但如果是由于其他逻辑导致超标，则截掉优先级低的项。
+        # Note: if carryover alone already exceeds remaining_today, carryover is not forcibly truncated.
+        # But when something else pushes it over, the lower-priority entries are dropped.
         safe_limit = max(remaining_today, len(carryover_cards))
         session_cards = sorted(session_cards, key=priority)[:safe_limit]
 
@@ -139,7 +164,7 @@ def _plan_dict(plan: LearningPlan, word_count: int | None = None, user=None, det
     today_words: list[dict] = []
     
     if user:
-        # 使用统一的 FSRS 分发逻辑，保证列表页和详情页口径一致。
+        # Use the shared FSRS distribution logic, so the list page and detail page agree.
         all_cards = list(VocabFSRS.objects.filter(user=user, plan_id=plan.pk).order_by('due'))
         studied_cards, session_cards, _ = _build_today_summary(plan, all_cards)
         has_activity_today = _has_activity_today(all_cards, today=today)
@@ -148,16 +173,16 @@ def _plan_dict(plan: LearningPlan, word_count: int | None = None, user=None, det
         studied_total = sum(1 for c in all_cards if c.state != 0)
         today_target = studied_today + len(session_cards)
 
-        # 计划尚未初始化 FSRS 卡片时，按词表规模裁剪今日目标（不改用户 daily_count 配置）。
+        # Before a plan has initialised its FSRS cards, trim today's target to the word list's size (without changing the user's daily_count setting).
         effective_word_count = word_count if word_count is not None else plan.entries.count()
         if not all_cards and effective_word_count > 0:
             today_target = min(plan.daily_count, effective_word_count)
 
         if detail:
-            # 详情页：显示“今天的全部学习计划”（已学 + 待学队列）
+            # Detail page: show the whole of today's plan (studied plus the pending queue)
             today_cards = studied_cards + session_cards
 
-            # 获取发音
+            # fetch the pronunciation
             words = [c.word for c in today_cards]
             wmap = _build_word_map(words) if words else {}
 
@@ -172,7 +197,7 @@ def _plan_dict(plan: LearningPlan, word_count: int | None = None, user=None, det
                 for c in today_cards
             ]
 
-    # 防御：显示目标至少不小于当日已学，避免出现“已学 > 目标”。
+    # Guard: the displayed target is never below what has already been studied today, so 'studied > target' cannot appear.
     today_target = max(today_target, studied_today)
     return {
         'id':             plan.pk,
@@ -288,7 +313,7 @@ class PlanListView(APIView):
             LearningPlan.objects
             .filter(user=request.user)
             .annotate(wc=Count('entries'))
-            # 收藏优先：已收藏排最前，后收藏的更靠前；其余保持创建顺序。
+            # Favorites first, most recently favorited higher; everything else keeps creation order.
             .order_by(F('favorited_at').desc(nulls_last=True), 'created_at')
         )
         return Response({'plans': [_plan_dict(p, p.wc, user=request.user) for p in plans]})
@@ -374,7 +399,7 @@ class PlanDetailView(APIView):
             except (TypeError, ValueError):
                 return Response({'error': '每日学习词数必须在 1-200 之间'}, status=status.HTTP_400_BAD_REQUEST)
 
-            # 仅当“实际变更每日词数时”，才执行今日学习锁定规则。
+            # Only apply the today-locking rule when the daily word count actually changes.
             if daily_count != plan.daily_count:
                 if _is_today_locked():
                     return Response(
@@ -594,7 +619,7 @@ class PlanWordListView(APIView):
         created = LearningPlanEntry.objects.bulk_create(to_create, ignore_conflicts=True)
         return Response({'entries_added': len(created)})
 
-    # ai_list — 导入 AI 解析出的 [{word, zh}] 列表（前端确认后调用）
+    # ai_list - import the [{word, zh}] list the AI parsed out (called after the user confirms)
     def _add_from_ai_list(self, plan, data):
         raw = data.get('words')
         if not isinstance(raw, list) or not raw:
@@ -612,7 +637,7 @@ class PlanWordListView(APIView):
         if not cleaned:
             return Response({'error': '没有有效单词'}, status=status.HTTP_400_BAD_REQUEST)
 
-        # 过滤计划里已有的词，让 entries_added 精确（bulk_create ignore_conflicts 的返回数在 MySQL 不可靠）。
+        # Filter out words already in the plan so entries_added is exact (bulk_create's ignore_conflicts return count is unreliable on MySQL).
         existing = set(
             LearningPlanEntry.objects
             .filter(plan=plan, word__in=[w for w, _ in cleaned])
@@ -665,10 +690,10 @@ _AI_PARSE_PROMPT = """你是雅思词汇助手。用户会给你一段文本，�
 
 
 class AiWordParseView(APIView):
-    """AI 解析：把粘贴的文章/词表解析为 [{word, zh}]，仅返回预览、不写库。
+    """AI parsing: turn a pasted passage or word list into [{word, zh}], returning a preview only and writing nothing.
 
-    provider 取 X-AI-Provider 头（可为 custom:<id> → 0 AT）。前端确认后再走
-    PlanWordListView 的 mode='ai_list' 入库。
+    provider comes from the X-AI-Provider header (which may be custom:<id> -> 0 AT). After the user confirms, the
+    words are stored through PlanWordListView's mode='ai_list'.
     """
     permission_classes = [IsAuthenticated]
 
@@ -856,7 +881,13 @@ class PlanStartView(APIView):
                 d['plan_id'] = c.plan_id
                 d['entry_id'] = word_entry_id_map.get(c.word)
                 cards.append(d)
-            studied_today = sum(1 for c in today_cards if c.state == 2)
+            # Same definition as _build_today_summary: done for today is decided
+            # by the next due, not by the state, so a new card rated Good (which
+            # lands in LEARNING with a due of tomorrow) still counts.
+            end_of_today_utc = now.astimezone(_USER_TZ).replace(
+                hour=0, minute=0, second=0, microsecond=0
+            ) + timedelta(days=1)
+            studied_today = sum(1 for c in today_cards if c.due >= end_of_today_utc)
             return Response({
                 'cards': cards,
                 'stats': {
@@ -1016,7 +1047,7 @@ Return ONLY a JSON object (no markdown code block, no extra text) with these thr
 ARTICLE_SEPARATOR = '\n\n\n\n'  # 4 blank lines between articles
 
 def _build_boundaries(text: str, translations: str = '') -> list[dict]:
-    """从拼接文本中重建 article_boundaries（含翻译）。"""
+    """Rebuild article_boundaries (including translations) from the concatenated text."""
     boundaries = []
     parts = text.split(ARTICLE_SEPARATOR)
     trans_parts = translations.split(ARTICLE_SEPARATOR) if translations else []
@@ -1084,7 +1115,7 @@ class ArticleCopyGenerateView(APIView):
         target_words = [c.word for c in session_cards]
 
         if not target_words:
-            # 复习模式：今日额度已满，使用今日已复习的卡片生成
+            # Review mode: today's quota is full, so generate from the cards already reviewed today
             today_cards = list(
                 VocabFSRS.objects.filter(
                     user=request.user,
@@ -1097,7 +1128,7 @@ class ArticleCopyGenerateView(APIView):
         if not target_words:
             return Response({'error': '今天没有需要学习的单词'}, status=400)
 
-        # ── 分组算法：1-200→1篇, 200-300→2篇, 300-400→3篇, ... ────────────
+        # -- Grouping: 1-200 -> 1 article, 200-300 -> 2, 300-400 -> 3, ... ----------
         word_count = len(target_words)
         num_groups = max(1, (word_count - 1) // 100)
         group_size = (word_count + num_groups - 1) // num_groups  # ceil division
@@ -1167,7 +1198,7 @@ class ArticleCopyGenerateView(APIView):
                 text = text.rstrip(", ")
                 all_texts[-1] = text  # update the stored text
 
-        # ── 拼接所有文章 ───────────────────────────────────────────────────
+        # -- Concatenate every article ----------------------------------------------
         concatenated_text = ARTICLE_SEPARATOR.join(all_texts)
         concatenated_titles = '\n'.join(all_titles)
         concatenated_translations = ARTICLE_SEPARATOR.join(all_translations)
@@ -1260,8 +1291,8 @@ class ArticleCopyCompleteView(APIView):
 
         today = _user_today()
 
-        # 修复问题3：从当日文章缓存的 word_positions 中读取实际目标单词
-        # 而非重新计算当前队列，避免中途使用其他模式导致队列变化，结算错误。
+        # Fix for issue 3: read the actual target words from the day's cached article word_positions
+        # rather than recomputing the current queue, so switching to another mode partway cannot change the queue and break the settlement.
         cached = ArticleCopyCache.objects.filter(
             user=user, plan=plan, date=today,
         ).first()
@@ -1274,7 +1305,7 @@ class ArticleCopyCompleteView(APIView):
         if not target_words:
             return Response({'error': '文章中没有有效的目标单词'}, status=400)
 
-        # 获取这些单词在本计划中对应的中文释义
+        # Fetch these words' translations within this plan
         entries_map = {e.word: e.zh for e in plan.entries.filter(word__in=target_words)}
 
         now = timezone.now()
@@ -1376,7 +1407,7 @@ class StoryModeGenerateView(APIView):
         target_words = [c.word for c in session_cards]
 
         if not target_words:
-            # 复习模式：今日额度已满，使用今日已复习的卡片生成
+            # Review mode: today's quota is full, so generate from the cards already reviewed today
             today_cards = list(
                 VocabFSRS.objects.filter(
                     user=request.user,

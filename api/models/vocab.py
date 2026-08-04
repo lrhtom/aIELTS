@@ -16,8 +16,8 @@ from .user import User
 
 class VocabBook(models.Model):
     """
-    词书（如 IELTS 3000词、学术词汇表等）
-    单词与词书是多对多关系：同一单词可收录于多本词书
+    A wordbook (IELTS 3000 words, an academic word list, and so on)
+    Words and wordbooks are many-to-many: one word can appear in several wordbooks
     """
     name        = models.CharField(max_length=100, unique=True, verbose_name='词书名称')
     description = models.TextField(blank=True, verbose_name='词书简介')
@@ -36,7 +36,7 @@ class VocabBook(models.Model):
 
 class Word(models.Model):
     """
-    全局单词库：存储单词的原型及 AI 生成的元数据
+    Global word store: the base form of each word plus its AI-generated metadata
     """
     word = models.CharField(max_length=100, unique=True, verbose_name="单词原文")
     phonetic = models.CharField(max_length=100, blank=True, null=True, verbose_name="音标")
@@ -66,8 +66,8 @@ class Word(models.Model):
 
 class WordBookMembership(models.Model):
     """
-    单词与词书的多对多关联表
-    记录单词在词书中的序号（方便按顺序导出/展示）
+    Join table between words and wordbooks
+    Records the word's position within the wordbook (so it can be exported or displayed in order)
     """
     word  = models.ForeignKey(Word,      on_delete=models.CASCADE, related_name='book_memberships', verbose_name='单词')
     book  = models.ForeignKey(VocabBook, on_delete=models.CASCADE, related_name='memberships',      verbose_name='词书')
@@ -92,7 +92,7 @@ class WordBookMembership(models.Model):
 
 class Notebook(models.Model):
     """
-    用户生词本（收藏夹）
+    A user's notebook (favourites)
     """
     MAX_PER_USER = 10
 
@@ -112,7 +112,7 @@ class Notebook(models.Model):
 
     def clean(self):
         from django.core.exceptions import ValidationError
-        # 新建时才检查上限（排除当前对象本身）；管理员不受限制
+        # Only check the cap on creation (excluding the object itself); admins are exempt
         if not self.pk and not self.user.is_staff:
             count = Notebook.objects.filter(user=self.user).count()
             if count >= self.MAX_PER_USER:
@@ -127,7 +127,7 @@ class Notebook(models.Model):
 
 
 class NotebookWord(models.Model):
-    """笔记本与单词的关系表（包含用户个性化数据）"""
+    """Join table between a notebook and a word (carrying the user's own data)"""
     notebook = models.ForeignKey(Notebook, on_delete=models.CASCADE, related_name='entries', verbose_name="所属生词本")
     word = models.ForeignKey(Word, on_delete=models.CASCADE, related_name='in_notebooks', verbose_name="对应单词")
 
@@ -151,9 +151,9 @@ class NotebookWord(models.Model):
 
 class NotebookWordTag(models.Model):
     """
-    用户为笔记本中的单词自定义的标签
-    每个 NotebookWord 可挂多个标签，标签名区分大小写后 strip+lower 存储
-    用途：搜索过滤（如只查看标有"重点"的单词）
+    A tag the user attached to a word in a notebook
+    Each NotebookWord can carry several tags; tag names are stripped and lowercased before storage
+    Purpose: search filtering (for example, showing only words tagged 'key')
     """
     notebook_word = models.ForeignKey(
         NotebookWord,
@@ -170,7 +170,7 @@ class NotebookWordTag(models.Model):
         unique_together = ('notebook_word', 'name')
         indexes = [
             models.Index(fields=['notebook_word'], name='idx_nwtag_entry'),
-            # 同一笔记本内按标签名查词：先在 Python 层过滤 notebook，再 join tags
+            # Look words up by tag within one notebook: filter by notebook in Python first, then join tags
         ]
 
     def save(self, *args, **kwargs):
@@ -187,9 +187,9 @@ class NotebookWordTag(models.Model):
 
 class VocabFSRS(models.Model):
     """
-    每个用户在特定计划下的单词 FSRS 状态
-    plan_id=0 → 全局卡片（VocabSync 流程）；>0 → 计划专属，彼此完全隔离
-    state: 0=新卡  1=学习中  2=复习  3=重学
+    The FSRS state of one word for one user under a particular plan
+    plan_id=0 -> a global card (the VocabSync flow); >0 -> plan-specific and fully isolated from the others
+    state: 0=new  1=learning  2=review  3=relearning
     """
     user           = models.ForeignKey(User, on_delete=models.CASCADE, related_name='fsrs_cards', verbose_name='用户')
     word           = models.CharField(max_length=200, verbose_name='英文单词')
@@ -251,7 +251,7 @@ class LearningPlan(models.Model):
 
     def clean(self):
         from django.core.exceptions import ValidationError
-        # 管理员不受计划数量限制
+        # admins are not subject to the plan count limit
         if not self.pk and not self.user.is_staff:
             count = LearningPlan.objects.filter(user=self.user).count()
             if count >= self.MAX_PER_USER:
@@ -367,7 +367,7 @@ class StoryModeCache(models.Model):
 # ──────────────────────────────────────────────────────────────────────────────
 
 class CustomMemoryDeck(models.Model):
-    """用户自定义记忆卡卡组。"""
+    """A user-defined flashcard deck."""
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -390,7 +390,7 @@ class CustomMemoryDeck(models.Model):
 
 
 class CustomMemoryCard(models.Model):
-    """自定义记忆卡，独立维护FSRS状态。"""
+    """A user-defined flashcard, maintaining its own FSRS state."""
     deck = models.ForeignKey(
         CustomMemoryDeck,
         on_delete=models.CASCADE,

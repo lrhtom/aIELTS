@@ -145,12 +145,12 @@ class CustomModelTestView(APIView):
         return Response(result)
 
 
-# 官方（平台密钥）模型白名单 — 与前端 AiModelSelector 的 BUILTIN_OPTIONS 保持一致。
+# Whitelist of official (platform-key) models - kept in step with BUILTIN_OPTIONS in the frontend's AiModelSelector.
 OFFICIAL_PROVIDERS = (
     'deepseek', 'deepseek_flash', 'gemini', 'gpt5_4', 'gpt5_mini',
     'gpt5_6_sol', 'gpt5_6_terra', 'gpt5_6_luna',
 )
-# ping 成功但 provider 未返回 usage 时的计费下限（token 数）
+# Billing floor (in tokens) when the ping succeeds but the provider returns no usage
 OFFICIAL_TEST_MIN_TOKENS = 10
 
 

@@ -37,7 +37,7 @@ def purchase_product(request):
     user = request.user
 
     if user.is_staff or user.is_superuser:
-        # 管理员结账特权，直接发货
+        # Admin checkout privilege: deliver immediately
         if product.reward_type == 'AT_COIN':
             with transaction.atomic():
                 from api.models import TransactionRecord
@@ -56,11 +56,11 @@ def purchase_product(request):
             return Response({'error': f'未知的发货类型: {product.reward_type}'}, status=400)
             
     else:
-        # 普通用户
+        # ordinary user
         if product.price_currency == 'CNY':
             return Response({'error': '暂未开放真实支付网关，非管理员无法充值'}, status=403)
         elif product.price_currency == 'AT_COIN':
-            # 使用 AT 币购买商品（预留能力）
+            # Buy goods with AT (capability reserved)
             if user.at_balance < product.price_amount:
                 return Response({'error': 'AT币余额不足'}, status=402)
             with transaction.atomic():
@@ -174,12 +174,12 @@ def cart_checkout(request):
             'new_balance': user.at_balance
         })
     else:
-        # 简单判定：只要购物车内有 CNY 计价商品，就先拦截。
+        # Simple rule: block as soon as the cart contains anything priced in CNY.
         has_cny = any(item.product.price_currency == 'CNY' for item in items)
         if has_cny:
             return Response({'error': '暂未开放真实支付网关，非管理员无法充值'}, status=403)
             
-        # 预留：AT 币结算逻辑
+        # Reserved: the AT settlement logic
         total_at_cost = sum(item.product.price_amount * item.quantity for item in items if item.product.price_currency == 'AT_COIN')
         if user.at_balance < total_at_cost:
             return Response({'error': 'AT币余额不足以支付纯 AT 币商品'}, status=402)

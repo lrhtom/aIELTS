@@ -8,6 +8,6 @@ urlpatterns = [
     path('api/', include('api.urls')),
 ]
 
-# 开发环境下的媒体文件服务
+# Serve media files in development
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

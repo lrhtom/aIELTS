@@ -183,7 +183,7 @@ class NotebookWordListView(APIView):
         else:
             return Response({'error': f'未知 mode: {mode}'}, status=status.HTTP_400_BAD_REQUEST)
 
-    # 鈹€鈹€ manual (original single-word logic) 
+    # -- manual (original single-word logic) 
     def _add_manual(self, nb, data):
         word_str = data.get('word', '').strip().lower()
         if not word_str:
@@ -223,7 +223,7 @@ class NotebookWordListView(APIView):
         entry = nb.entries.select_related('word').prefetch_related('tags').get(pk=entry.pk)
         return Response({'entry': _entry_dict(entry)}, status=status.HTTP_201_CREATED)
 
-    # 鈹€鈹€ bulk import from vocab book 
+    # -- bulk import from a vocabulary book 
     def _add_from_book(self, nb, data, sub_mode):
         book_id = data.get('book_id')
         book = get_object_or_404(VocabBook, pk=book_id)

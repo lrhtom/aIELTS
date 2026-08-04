@@ -24,8 +24,8 @@ def _serialize_prompt(prompt, user):
 @permission_classes([IsAuthenticated])
 def prompt_list(request):
     """
-    GET:  获取提示词列表，支持 ?page=1&sort=latest|popular
-    POST: 新条提示词 {"title": "xxx", "prompt_content": "xyz"}
+    GET:  list the prompts, supporting ?page=1&sort=latest|popular
+    POST: a new prompt {"title": "xxx", "prompt_content": "xyz"}
     """
     if request.method == "GET":
         page_num = request.GET.get('page', 1)
@@ -80,7 +80,7 @@ def prompt_list(request):
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def prompt_like(request, pk):
-    """切换点赞状态。"""
+    """Toggle the like state."""
     try:
         prompt = AIPrompt.objects.get(pk=pk)
     except AIPrompt.DoesNotExist:
@@ -103,7 +103,7 @@ def prompt_like(request, pk):
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def prompt_favorite(request, pk):
-    """切换收藏状态。"""
+    """Toggle the favorite state."""
     try:
         prompt = AIPrompt.objects.get(pk=pk)
     except AIPrompt.DoesNotExist:

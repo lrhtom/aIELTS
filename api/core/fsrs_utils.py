@@ -1,50 +1,50 @@
 """
-FSRS-4.5 间隔重复算法 —— 纯 Python 实现，无外部依赖
-参考：https://github.com/open-spaced-repetition/fsrs4anki/wiki/The-Algorithm
+FSRS-4.5 spaced repetition algorithm - pure Python, no external dependencies
+Reference: https://github.com/open-spaced-repetition/fsrs4anki/wiki/The-Algorithm
 """
 import math
 from datetime import datetime, timedelta, timezone
 
-# 用户时区：UTC+0（国际0点线），用于日历日边界计算
+# User timezone: UTC+0 (the international date line at 0), used for calendar-day boundaries
 _USER_TZ = timezone.utc
 
-# ── FSRS-4.5 默认权重 ─────────────────────────────────────────────────────
+# -- FSRS-4.5 default weights ---------------------------------------------
 W = [
-    0.4072, 1.1829, 3.1262, 15.4722,   # w[0-3] 新卡四个评分的初始稳定性
-    7.2102,                              # w[4]  初始难度基准（评分=3 时）
-    0.5316,                              # w[5]  初始难度调节斜率
-    1.0651,                              # w[6]  难度变化系数
-    0.0589,                              # w[7]  难度均值回归权重
-    1.4330,                              # w[8]  回忆稳定性增益（指数因子）
-    0.1544,                              # w[9]  回忆稳定性 S 指数
-    1.0070,                              # w[10] 回忆稳定性 R 指数
-    1.9741,                              # w[11] 遗忘稳定性基础
-    0.1000,                              # w[12] 遗忘稳定性难度指数
-    0.2975,                              # w[13] 遗忘稳定性 S 指数
-    0.2414,                              # w[14] 遗忘稳定性 R 指数
-    0.2047,                              # w[15] Hard 惩罚因子
-    2.9898,                              # w[16] Easy 奖励因子
-    0.5100,                              # w[17] 短期稳定性调节系数
-    0.0, 0.0, 0.0,                       # w[18-20] 未使用
+    0.4072, 1.1829, 3.1262, 15.4722,   # w[0-3] initial stability for the four ratings of a new card
+    7.2102,                              # w[4]  initial difficulty baseline (at rating 3)
+    0.5316,                              # w[5]  initial difficulty slope
+    1.0651,                              # w[6]  difficulty change coefficient
+    0.0589,                              # w[7]  difficulty mean-reversion weight
+    1.4330,                              # w[8]  recall stability gain (exponential factor)
+    0.1544,                              # w[9]  recall stability S exponent
+    1.0070,                              # w[10] recall stability R exponent
+    1.9741,                              # w[11] forget stability base
+    0.1000,                              # w[12] forget stability difficulty exponent
+    0.2975,                              # w[13] forget stability S exponent
+    0.2414,                              # w[14] forget stability R exponent
+    0.2047,                              # w[15] Hard penalty factor
+    2.9898,                              # w[16] Easy bonus factor
+    0.5100,                              # w[17] short-term stability coefficient
+    0.0, 0.0, 0.0,                       # w[18-20] unused
 ]
 
-# 遗忘曲线衰减参数：R(t,S) = (1 + FACTOR * t / S) ^ DECAY
+# Forgetting curve decay parameters: R(t,S) = (1 + FACTOR * t / S) ^ DECAY
 DECAY = -0.5
 FACTOR = 0.9 ** (1.0 / DECAY) - 1      # ≈ 0.2346
 
-# ── 状态常量 ──────────────────────────────────────────────────────────────
+# -- State constants -------------------------------------------------------
 NEW        = 0
 LEARNING   = 1
 REVIEW     = 2
 RELEARNING = 3
 
 
-# ── 辅助：日历日边界 ────────────────────────────────────────────────
+# -- Helpers: calendar-day boundaries --------------------------------
 
 def _calendar_days(now: datetime, last_review: datetime) -> int:
     """
-    用用户时区（UTC+8）的日历日差计算 elapsed days。
-    例：用户 23:00 学习，过了 0:00 后即算 1 天。
+    Compute elapsed days as a calendar-day difference in the user timezone (_USER_TZ, currently UTC).
+    For example, studying at 23:00 counts as 1 day once midnight has passed.
     """
     today_local = now.astimezone(_USER_TZ).date()
     lr_local    = last_review.astimezone(_USER_TZ).date()
@@ -53,8 +53,8 @@ def _calendar_days(now: datetime, last_review: datetime) -> int:
 
 def _next_day_midnight(now: datetime, days: int = 1) -> datetime:
     """
-    返回用户时区下 +days 天的 0:00（转为 UTC）。
-    例：用户在 UTC+8 23:00 学习，due = UTC+8 明天 0:00 → UTC 16:00。
+    Return midnight +days days out in the user timezone (converted to UTC).
+    The user timezone is _USER_TZ (currently UTC), so this is simply midnight UTC.
     """
     local_now = now.astimezone(_USER_TZ)
     local_midnight = local_now.replace(hour=0, minute=0, second=0, microsecond=0)
@@ -62,10 +62,10 @@ def _next_day_midnight(now: datetime, days: int = 1) -> datetime:
     return target.astimezone(timezone.utc)
 
 
-# ── 核心公式 ──────────────────────────────────────────────────────────────
+# -- Core formulas ---------------------------------------------------------
 
 def _retrievability(elapsed: float, s: float) -> float:
-    """当前可提取性 R（0-1）"""
+    """Current retrievability R (0-1)"""
     if s <= 0:
         return 0.0
     return (1.0 + FACTOR * elapsed / s) ** DECAY
@@ -81,22 +81,22 @@ def _init_difficulty(rating: int) -> float:
 
 
 def _next_difficulty(d: float, rating: int) -> float:
-    """难度随评分更新，并向最优难度均值回归"""
+    """Update difficulty from the rating, with mean reversion toward the optimal difficulty"""
     raw = d - W[6] * (rating - 3)
-    # 均值回归（向 Easy 状态下的初始难度靠拢）
+    # mean reversion (toward the initial difficulty of an Easy rating)
     opt = _init_difficulty(4)
     reverted = W[7] * opt + (1 - W[7]) * raw
     return min(max(reverted, 1.0), 10.0)
 
 
 def _short_term_stability(s: float, rating: int) -> float:
-    """学习/重学阶段的短期稳定性调整"""
+    """Short-term stability adjustment during the learning and relearning stages"""
     return max(s * math.exp(W[17] * (rating - 3 + W[18])), 0.1)
 
 
 def _recall_stability(d: float, s: float, r: float, rating: int) -> float:
-    """成功回忆后的稳定性增长"""
-    s = max(s, 0.1)  # 防御性：避免 s=0 导致 ZeroDivisionError
+    """Stability growth after a successful recall"""
+    s = max(s, 0.1)  # defensive: avoid a ZeroDivisionError when s=0
     hard_penalty = W[15] if rating == 2 else 1.0
     easy_bonus   = W[16] if rating == 4 else 1.0
     gain = (
@@ -108,28 +108,28 @@ def _recall_stability(d: float, s: float, r: float, rating: int) -> float:
 
 
 def _forget_stability(d: float, s: float, r: float) -> float:
-    """遗忘后的稳定性（重新学习起点）"""
+    """Stability after forgetting (the starting point for relearning)"""
     return max(
         W[11] * (d ** -W[12]) * ((s + 1) ** W[13] - 1) * math.exp((1 - r) * W[14]),
         0.1,
     )
 
 
-# ── 公开接口 ──────────────────────────────────────────────────────────────
+# -- Public interface ------------------------------------------------------
 
 def fsrs_schedule(card: dict, rating: int, now: datetime) -> dict:
     """
-    给定当前卡片状态和本次评分，返回新的卡片状态。
+    Given the card's current state and this rating, return the new card state.
 
-    参数
+    Parameters
     ----
-    card    : dict，字段：state, stability, difficulty, reps, lapses, last_review(ISO str 或 None)
+    card    : dict with the fields state, stability, difficulty, reps, lapses, last_review (ISO str or None)
     rating  : int (1=Again / 2=Hard / 3=Good / 4=Easy)
     now     : timezone-aware datetime
 
-    返回
+    Returns
     ----
-    dict，字段：due(datetime), stability, difficulty, elapsed_days,
+    dict with the fields due(datetime), stability, difficulty, elapsed_days,
                scheduled_days, reps, lapses, state
     """
     if rating not in (1, 2, 3, 4):
@@ -141,7 +141,7 @@ def fsrs_schedule(card: dict, rating: int, now: datetime) -> dict:
     reps    = int(card.get('reps') or 0)
     lapses  = int(card.get('lapses') or 0)
 
-    # 解析 last_review
+    # parse last_review
     raw_lr = card.get('last_review')
     if isinstance(raw_lr, str) and raw_lr:
         lr = datetime.fromisoformat(raw_lr.replace('Z', '+00:00'))
@@ -154,35 +154,35 @@ def fsrs_schedule(card: dict, rating: int, now: datetime) -> dict:
 
     elapsed = float(_calendar_days(now, lr)) if lr else 0.0
 
-    # 保底：若 d 为 0，用评分 3 的初始难度
+    # fallback: when d is 0, use the initial difficulty of rating 3
     if d <= 0:
         d = _init_difficulty(3)
 
-    # ── 新卡（首次学习） ──────────────────────────────────────────────────
+    # -- New card (first time studied) ------------------------------------
     if state == NEW:
         new_s      = _init_stability(rating)
         new_d      = _init_difficulty(rating)
         new_lapses = lapses
         new_reps   = reps + 1
 
-        if rating == 1:    # Again → 明天 0 点
+        if rating == 1:    # Again -> midnight tomorrow
             new_state  = LEARNING
             sched_days = 1
             due        = _next_day_midnight(now, 1)
-        elif rating == 2:  # Hard → 明天 0 点
+        elif rating == 2:  # Hard -> midnight tomorrow
             new_state  = LEARNING
             sched_days = 1
             due        = _next_day_midnight(now, 1)
-        elif rating == 3:  # Good → 明天 0 点
+        elif rating == 3:  # Good -> midnight tomorrow
             new_state  = LEARNING
             sched_days = 1
             due        = _next_day_midnight(now, 1)
-        else:              # Easy → 直接进入复习阶段
+        else:              # Easy -> straight into the review stage
             new_state  = REVIEW
             sched_days = max(1, round(new_s))
             due        = _next_day_midnight(now, sched_days)
 
-    # ── 学习中 / 重学 ────────────────────────────────────────────────────
+    # -- Learning / relearning --------------------------------------------
     elif state in (LEARNING, RELEARNING):
         base_s = s if s > 0 else _init_stability(rating)
         new_s  = _short_term_stability(base_s, rating)
@@ -190,31 +190,31 @@ def fsrs_schedule(card: dict, rating: int, now: datetime) -> dict:
         new_lapses = lapses
         new_reps   = reps + 1
 
-        if rating == 1:    # Again → 明天 0 点重来
+        if rating == 1:    # Again -> start over at midnight tomorrow
             new_state  = state
             new_s      = _init_stability(1)
             sched_days = 1
             due        = _next_day_midnight(now, 1)
-        elif rating in (2, 3):  # Hard / Good → 明天 0 点
+        elif rating in (2, 3):  # Hard / Good -> midnight tomorrow
             new_state  = state
             sched_days = 1
             due        = _next_day_midnight(now, 1)
-        else:              # Easy → 毕业进入复习
+        else:              # Easy -> graduate into review
             new_state  = REVIEW
             sched_days = max(1, round(new_s))
             due        = _next_day_midnight(now, sched_days)
 
-    # ── 复习阶段 ─────────────────────────────────────────────────────────
+    # -- Review stage -----------------------------------------------------
     else:  # REVIEW
         r      = _retrievability(elapsed, s)
         new_d  = _next_difficulty(d, rating)
         new_reps = reps + 1
 
-        if rating == 1:    # Again → 重学
+        if rating == 1:    # Again -> relearn
             new_s      = _forget_stability(d, s, r)
             new_state  = RELEARNING
             new_lapses = lapses + 1
-            sched_days = 0              # 0 表示"当天内"（实际 due 为 5 分钟后）
+            sched_days = 0              # 0 means 'later today' (the actual due time is 5 minutes out)
             due        = now + timedelta(minutes=5)
         else:
             new_s      = _recall_stability(d, s, r, rating)

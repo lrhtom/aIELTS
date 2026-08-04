@@ -7,7 +7,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from corsheaders.defaults import default_headers
 
-# 加载 .env
+# load .env
 load_dotenv(Path(__file__).resolve().parent.parent / '.env')
 
 import pymysql
@@ -63,9 +63,9 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
-# CORS — 允许前端开发服务器跨域
-# httpOnly cookie 认证要求：必须开启 ALLOW_CREDENTIALS，且 ALLOWED_ORIGINS 不能用 '*'。
-# 因此在开发环境也显式列出 origin，而不是开 ALLOW_ALL_ORIGINS。
+# CORS - allow the frontend dev server across origins
+# httpOnly cookie auth requires ALLOW_CREDENTIALS to be on and ALLOWED_ORIGINS not to be '*'.
+# So the origins are listed explicitly even in development, rather than enabling ALLOW_ALL_ORIGINS.
 CORS_ALLOW_ALL_ORIGINS = False
 CORS_ALLOW_CREDENTIALS = True
 # Loopback origins are always allowed (needed for local dev + operator health probes).
@@ -89,7 +89,7 @@ CORS_ALLOW_HEADERS = list(default_headers) + [
     "x-mcp-request-id",
     "cache-control",
     "pragma",
-    "x-csrf-token",  # 双提交 CSRF：前端把非 httpOnly cookie 中的值回传到这个 header
+    "x-csrf-token",  # Double-submit CSRF: the frontend echoes the value from the non-httpOnly cookie into this header
 ]
 
 ROOT_URLCONF = 'backend.urls'
@@ -181,7 +181,7 @@ USE_TZ = True
 STATIC_URL = 'static/'
 STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
 
-# 媒体文件配置
+# Media file configuration
 MEDIA_URL = '/media/'
 # MEDIA_ROOT is env-overridable so prod can keep uploads OUTSIDE the backend/
 # tree (which pack.py deploys wipe & replace). Local dev leaves it unset and

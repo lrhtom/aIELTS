@@ -1,26 +1,26 @@
 """
-用户自定义提示词指令 — 跨技能通用的安全注入。
+User custom prompt instructions - a safe injection point shared by every skill.
 
-用户可在 听/说/读/写 的主生成配置里填一段自定义指令，注入到 AI 系统提示。
-自定义指令拥有【最高优先级】，可覆盖题目内容 / 难度 / 风格 / 题型选择等默认设定；
-仅保留两条不可被破坏的底线：①输出格式(JSON schema/字段结构) ②内容安全——
-因为破坏①会让响应无法解析、系统拿不到任何结果（用户白花 AT）。
+In the main generation config for listening, speaking, reading and writing the user can enter their own
+instructions, which are injected into the AI system prompt. Those instructions carry the HIGHEST PRIORITY and
+may override the defaults for question content, difficulty, style, question-type choice and so on; only two
+lines cannot be crossed: (1) the output format (JSON schema and field structure) and (2) content safety -
 """
 
-MAX_CUSTOM_PROMPT = 800  # 字符上限，防止塞进超长内容拖慢/越权
+MAX_CUSTOM_PROMPT = 800  #because breaking (1) makes the response unparseable and the system gets nothing back (the user's AT is wasted).
 
 
 def sanitize_custom_prompt(raw) -> str:
-    """裁剪并清洗用户自定义提示词。"""
+    """ Character cap, to stop very long content slowing things down or overreaching"""
     if not raw:
         return ""
     return str(raw).strip()[:MAX_CUSTOM_PROMPT]
 
 
 def custom_prompt_block(raw) -> str:
-    """把自定义提示词包成带护栏的系统指令片段；为空则返回空串。
+    """Trim and clean the user's custom prompt.
 
-    直接把返回值拼接到该技能的系统提示末尾即可。
+    Wrap the custom prompt in a guarded system-instruction fragment; returns an empty string when there is none.
     """
     s = sanitize_custom_prompt(raw)
     if not s:

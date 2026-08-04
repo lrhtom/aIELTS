@@ -12,9 +12,13 @@
 backend/tests/
 ├── conftest.py            ← 公共 fixture（HTTP mock / Redis mock / 时间锚 / provider env）
 ├── unit/                  ← L1：纯函数 + mock，无 DB，无网络
-│   ├── test_fsrs_utils.py     算法层
-│   └── test_ai_client.py      AI 客户端层
-└── integration/           ← L2：真实 MySQL test schema（暂为空，下一阶段）
+│   ├── test_fsrs_utils.py            算法层
+│   ├── test_ai_client.py             AI 客户端层
+│   └── test_auth_single_device.py    单设备鉴权判定
+└── integration/           ← L2：真实路由 + 真实 DB（内存 SQLite）
+    ├── conftest.py                   APIClient / 建用户 / Redis 隔离 / 禁后台线程
+    ├── test_auth_flow.py             TC-FR1-01 ~ 04 注册·登录·单设备
+    └── test_api_contracts.py         FR2 / FR3 / FR9 契约 + 跨模块流程
 ```
 
 跑测试只需在 `backend/` 目录执行 `pytest`。
@@ -45,12 +49,26 @@ pytest tests/unit --cov=api.core.fsrs_utils --cov=api.core.ai_client --cov-repor
 
 ---
 
+## 2.5 数据库：测试永远不碰生产库
+
+`pytest.ini` 的 `DJANGO_SETTINGS_MODULE` 指向 **`backend.settings_test`**，
+它把 DATABASES 换成内存 SQLite。
+
+为什么必须这样：`backend.settings` 的 DATABASES 指向 Aiven **生产实例**。若测试
+沿用它，pytest-django 会在生产服务器上 `CREATE DATABASE test_defaultdb` 再 DROP
+—— 对着生产库做 DDL，风险和延迟都不可接受。
+
+**已知限制**（论文效度部分需如实写明）：内存 SQLite 不覆盖 MySQL 特有行为 ——
+排序规则、utf8mb4 边界、InnoDB 锁语义。涉及这些的断言不能只靠本套件。
+
+---
+
 ## 3. 测试分层与 marker
 
 | 层级 | marker | 何时跑 | DB 依赖 | 网络依赖 |
 |---|---|---|---|---|
 | **L1 unit** | `unit`（自动加）| 每次保存 / pre-commit | ❌ | ❌（mock） |
-| **L2 integration** | `integration` | PR / 本地手动 | ✅ MySQL test schema | ❌（mock） |
+| **L2 integration** | `integration` | PR / 本地手动 | ✅ 内存 SQLite | ❌（mock） |
 | **L4 端到端** | `slow` | CI 夜跑 | ✅ | ❌（mock 上游） |
 | **真打 AI 上游** | `live_ai` | 手动 | ❌ | ✅ 真打 |
 | **限流相关** | `rate_limit` | 按需 | ❌ | fakeredis |
@@ -231,13 +249,13 @@ cd backend && pytest tests/unit -q || exit 1
 
 ---
 
-## 10. 下一阶段（L2 起步信号）
+## 10. 报告产出
 
-确定 L1 跑通后开始：
+跑完想要一张能直接进论文的图：
 
-1. 测试数据库准备（本地 docker MySQL 或 Aiven test schema）
-2. `tests/factories.py` 加 User / Word / VocabBook / LearningPlan 工厂
-3. `tests/integration/test_vocab_views.py` 等业务路由集成测试
-4. 横向越权 / 并发 / 余额一致性专项
+```bash
+node qa/run_all.mjs          # 后端 + 前端，自动出 HTML + PNG 到 qa/reports/
+node qa/run_all.mjs --load   # 追加 NFR1/NFR2 压测
+```
 
-参考主对话里给出的"L2 业务路由集成测试"风险表。
+详见 `qa/README.md`。

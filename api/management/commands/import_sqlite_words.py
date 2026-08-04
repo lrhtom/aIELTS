@@ -1,5 +1,5 @@
 """
-Management command: import words from data.sqlite → lrhtom's 雅思简单词 notebook.
+Management command: import words from data.sqlite into lrhtom's easy-IELTS-words notebook.
 
 Usage:
     python manage.py import_sqlite_words
@@ -51,11 +51,11 @@ class Command(BaseCommand):
         nb_title    = options['notebook']
         dry_run     = options['dry_run']
 
-        # ── 验证 sqlite 文件 ────────────────────────────────────────────────
+        # -- Validate the sqlite file --------------------------------------
         if not os.path.exists(sqlite_path):
             raise CommandError(f'找不到 SQLite 文件: {sqlite_path}')
 
-        # ── 读取源数据 ──────────────────────────────────────────────────────
+        # -- Read the source data ------------------------------------------
         conn = sqlite3.connect(sqlite_path)
         conn.row_factory = sqlite3.Row
         rows = conn.execute(
@@ -71,7 +71,7 @@ class Command(BaseCommand):
             self.stdout.write('...')
             return
 
-        # ── 获取目标用户和笔记本 ────────────────────────────────────────────
+        # -- Fetch the target user and notebook -----------------------------
         try:
             user = User.objects.get(username=username)
         except User.DoesNotExist:
@@ -87,7 +87,7 @@ class Command(BaseCommand):
         else:
             self.stdout.write(f'使用已有笔记本「{nb_title}」(id={nb.pk}，已有 {nb.entries.count()} 词)')
 
-        # ── 批量写入 ────────────────────────────────────────────────────────
+        # -- Bulk write -----------------------------------------------------
         added = skipped = 0
 
         with transaction.atomic():
@@ -100,7 +100,7 @@ class Command(BaseCommand):
                 meaning = (row['meaning'] or '').strip()
                 tag     = (row['tag']     or '').strip().lower()
 
-                # meaning 多义用 | 分隔，转中文分号
+                # multiple senses in meaning are separated by |, converted to a Chinese semicolon
                 zh = '；'.join(
                     p.strip() for p in meaning.split('|') if p.strip()
                 )

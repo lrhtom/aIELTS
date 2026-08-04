@@ -1,6 +1,6 @@
 """
-Writing Chart Skills — 写作 Task 1 图表出题 / 评分 AI 技能
-包含：地图(map)、流程图(flowchart)、常规图表(line/bar/pie/mixed)、图表评分
+Writing Chart Skills - AI skills for Task 1 chart question generation and marking
+Covers maps, flowcharts, ordinary charts (line/bar/pie/mixed) and chart marking
 """
 
 
@@ -13,7 +13,7 @@ def skill_writing_chart_map(
     composition_hint: str = '',
     icon_whitelist: list[str] | None = None,
 ):
-    """Task 1 地图出题 — Map IR v2 JSON mode.
+    """Task 1 map question generation - Map IR v2 JSON mode.
 
     AI emits a structured IR with regions/roads/buildings/landmarks;
     backend deterministically renders to HTML that looks like a real
@@ -156,7 +156,7 @@ Subject context (optional flavor for the story): {subject_area}
 
 
 def skill_writing_chart_flowchart(chart_instructions: str):
-    """Task 1 流程图出题 — 系统指令"""
+    """Task 1 flowchart question generation - system instruction"""
     return (
         "You are an IELTS Task 1 examiner generating a process diagram practice question.\n"
         "Return your response in EXACTLY this two-part format - no other text:\n\n"
@@ -168,7 +168,7 @@ def skill_writing_chart_flowchart(chart_instructions: str):
 
 def skill_writing_chart_standard(chart_type: str, subject_area: str,
                                   code_requirement: str, chart_instructions: str):
-    """Task 1 常规图表出题 — 系统指令"""
+    """Task 1 ordinary chart question generation - system instruction"""
     return f'''You are an IELTS Task 1 examiner.
 You need to provide a new chart practice question.
 The requested chart type is: {chart_type}.
@@ -184,7 +184,7 @@ Additional chart constraints:
 
 
 def skill_writing_chart_evaluate(lang_instruction: str):
-    """Task 1 图表评分 — 系统指令"""
+    """Task 1 chart marking - system instruction"""
     return f'''You are an expert IELTS examiner evaluator.
     Evaluate the user's Task 1 Writing based on the provided Prompt and the Reference Data Code (Python / Mermaid / Map JSON) which represents the exact figures, map layout, or process steps to describe.
 Return a JSON with EXACTLY this structure:

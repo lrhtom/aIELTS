@@ -199,7 +199,7 @@ def _resolve_navigation_target(query_text: str):
     if not text:
         return None
 
-    # 直接包含路由时优先匹配。
+    # A directly contained route matches first.
     for item in FRONTEND_PAGE_LINKS:
         path = item['path'].lower()
         if '/:' in path:
@@ -307,11 +307,11 @@ def _resolve_browser_target_url(base_url: str, raw_target: object, current_url: 
             rebuilt += f'#{fragment}'
         return urljoin(base_origin, rebuilt)
 
-    # 支持相对路径、绝对站内路径。
+    # Relative paths and absolute in-site paths are both accepted.
     if target.startswith('/'):
         relative_target = target
     else:
-        # 兼容 "profile" 这种输入。
+        # Also accepts input such as 'profile'.
         relative_target = '/' + target
 
     parsed_relative = urlparse(relative_target)
@@ -730,7 +730,7 @@ def _execute_react_browser_action(
         except ValueError:
             return False
 
-    # ── 文件浏览工具 ──
+    # -- File browsing tools --
 
     if action == 'list_frontend_dir':
         rel_path = str(action_payload.get('path', '')).strip().lstrip('/')
@@ -780,7 +780,7 @@ def _execute_react_browser_action(
         except Exception as e:
             return {'status': 'error', 'error': str(e), 'action': action}
 
-    # ── 用户数据查询工具 ──
+    # -- User data query tools --
 
     if action == 'query_user_stats':
         if not user:
@@ -871,7 +871,7 @@ def _execute_react_browser_action(
         except Exception as e:
             return {'status': 'error', 'error': str(e), 'action': action}
 
-    # ── 用户偏好 / 进度 / 提醒 (读) ──
+    # -- User preferences / progress / reminders (read) --
 
     if action == 'query_user_preferences':
         if not user:
@@ -941,7 +941,7 @@ def _execute_react_browser_action(
         except Exception as e:
             return {'status': 'error', 'error': str(e), 'action': action}
 
-    # ── 用户偏好 / 提醒 (写)  ──
+    # -- User preferences / reminders (write) --
     # All writes are scoped to the current user via ownership check on the
     # queryset. Each returns `changed` so the frontend can render a visible
     # audit trail ("the agent did X"). No AT is charged for these ops.
@@ -1005,7 +1005,7 @@ def _execute_react_browser_action(
         open_in_new = bool(action_payload.get('open_in_new_tab', True))
         if not title or not url:
             return {'status': 'error', 'error': 'title 和 url 都不能为空', 'action': action}
-        # URL 必须是 http(s):// 或站内相对路径。禁止 javascript: / data: 等。
+        # The URL must be http(s):// or an in-site relative path. javascript: and data: are forbidden.
         if not (url.startswith(('http://', 'https://', '/'))):
             return {'status': 'error', 'error': 'url 必须以 http(s):// 或 / 开头', 'action': action}
         if url.lower().startswith(('javascript:', 'data:', 'vbscript:', 'file:')):
@@ -1116,7 +1116,7 @@ def _execute_react_browser_action(
         summary = f'已更新 {len(changed)} 个偏好' + (f'；{len(errors)} 项被拒' if errors else '')
         return {'status': 'ok', 'action': action, 'changed': changed, 'errors': errors, 'summary': summary}
 
-    # ── 废弃的浏览器自动化动作 ──
+    # -- Retired browser automation actions --
 
     if action in ['open', 'click', 'input', 'wait', 'get_dom']:
         return {
@@ -1375,7 +1375,7 @@ def personal_agent_chat(request):
                 yield _sse_json({'type': 'done', 'mcp': _build_mcp_meta('personal_agent_chat', request_id)})
                 return
 
-            # 流式未产出时降级到非流式，避免前端出现“加载结束但无任何回复”。
+            # Fall back to non-streaming when the stream produces nothing, so the frontend never shows 'finished loading with no reply'.
             reply_text, err = _try_non_stream(target_provider)
             if reply_text:
                 for sse_event in _yield_reply_chunks(reply_text):
@@ -1869,7 +1869,7 @@ def assistant_mcp_react_browser(request):
                     yield from _yield_final_events(final_reply, reason_text=reason)
                     break
 
-                # 构建 params 方便前端展示
+                # Build params for the frontend to display
                 action_params = {}
                 if ai_step.get('path'):
                     action_params['path'] = ai_step['path']

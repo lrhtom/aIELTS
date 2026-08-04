@@ -100,7 +100,7 @@ def _validate_task1_image_data_url(raw_data_url: str) -> str:
 @permission_classes([IsAuthenticated])
 def generate_writing(request):
     """
-    POST /api/writing/generate：接收前端传来的文本和提供商，返回雅思写作批改结果 JSON。
+    POST /api/writing/generate: takes the text and provider from the frontend and returns the IELTS writing correction result as JSON.
     """
     try:
         limit_resp = check_rate_limit(request.user.id, 'writing_evaluate', max_calls=5, window=60)
@@ -193,7 +193,7 @@ Please evaluate the Task Response score with strict attention to whether the ess
         else:
             messages = [{"role": "user", "content": prompt}]
         
-        # 强制 AIClient 期待 JSON 返回；其内部会用贪婪正则抽取 {} 后再 json.loads()。
+        # Force AIClient to expect JSON; internally it extracts {} with a greedy regex before calling json.loads().
         result_data, at_cost = client.generate(
             messages,
             expect_json=True,
@@ -214,7 +214,7 @@ Please evaluate the Task Response score with strict attention to whether the ess
     except json.JSONDecodeError as e:
         return JsonResponse({'error': f'Failed to parse AI response: {str(e)}'}, status=500)
     except ValueError as ve:
-        # 当 expect_json=True 且解析彻底失败时，AIClient 会抛出 ValueError。
+        # With expect_json=True, AIClient raises ValueError when parsing fails outright.
         return JsonResponse({'error': str(ve)}, status=500)
     except Exception as e:
         return JsonResponse({'error': str(e)}, status=500)

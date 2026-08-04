@@ -24,7 +24,7 @@ def _build_chart_title_and_content(
     title_override: str | None = None,
     custom_description: str | None = None,
 ) -> tuple[str, dict]:
-    """把生成 payload 整理成 AIQuestion 的 (title, content)；同步/异步入库共用。"""
+    """Assemble a generation payload into an AIQuestion's (title, content); shared by the sync and async persistence paths."""
     title = (title_override or (prompt_text or 'Task 1').strip().splitlines()[0])[:200] or 'Task 1 图表'
     content = {k: v for k, v in payload.items() if k != 'atConsumed'} | {'writingKind': 'chart', 'chartType': chart_type}
     if custom_description:
@@ -54,11 +54,11 @@ def _save_chart_question(
     """Persist a chart-generation payload to AIQuestion and inject aiQuestionId.
 
     For map questions the caller passes `title_override` derived from the IR
-    so the AIBank list shows e.g. "地图 · A coastal town · Before & After"
+    so the AIBank list shows e.g. 'Map - A coastal town - Before & After'
     instead of the prompt's first line (which is generic across all maps).
 
-    custom_title 非空时优先使用，覆盖 title_override 和 AI 生成的默认 title。
-    custom_description 非空时写入 content.description。
+    A non-empty custom_title wins, overriding both title_override and the AI's default title.
+    A non-empty custom_description is written into content.description.
     """
     try:
         title, content = _build_chart_title_and_content(
@@ -1156,7 +1156,7 @@ def _build_singleflight_scope(scope_prefix: str, payload) -> str:
     return f"{scope_prefix}:{digest}"
 
 
-# ── 真题题干骨架 (剑桥 4-21 二十年不变的五件套, 见 雅思资料/蒸馏/writing_skill.md) ──
+# -- Fixed real-exam stem skeleton (the five parts unchanged across Cambridge 4-21, see `雅思资料/蒸馏/writing_skill.md`) --
 _TASK1_SCAFFOLD_HEAD = 'You should spend about 20 minutes on this task.'
 _TASK1_SCAFFOLD_TAIL = (
     'Summarise the information by selecting and reporting the main features, '
@@ -1165,7 +1165,7 @@ _TASK1_SCAFFOLD_TAIL = (
 
 
 def _wrap_task1_prompt(core: str) -> str:
-    """把 AI 生成的核心描述句包进真题固定骨架; 先剥掉 AI 可能自带的骨架句避免重复."""
+    """Wrap the AI's core description sentence in the fixed real-exam skeleton, stripping any skeleton sentence the AI supplied itself to avoid duplication."""
     text = (core or '').strip()
     text = re.sub(r'(?i)you should spend about 20 minutes on this task\.?', '', text)
     text = re.sub(
@@ -1180,7 +1180,7 @@ def _wrap_task1_prompt(core: str) -> str:
 
 
 class ChartGenerationError(Exception):
-    """图表生成失败（用户可读信息）。at_refunded: 已退还的 AT 数，视图层回显给前端。"""
+    """Chart generation failed (a user-readable message). at_refunded: the AT already refunded, echoed to the frontend by the view."""
 
     def __init__(self, message: str, at_refunded=None):
         super().__init__(message)
@@ -1188,16 +1188,16 @@ class ChartGenerationError(Exception):
 
 
 def _generate_chart_payload(*, client: AIClient, user, chart_type: str, custom_prompt=None) -> tuple[str, dict, str | None]:
-    """图表题核心生成：AI 出题（+ 渲染图片/流程图）→ 返回 (prompt_text, payload, title_override)。
+    """Core chart generation: the AI writes the question (and renders the image or flowchart) -> returns (prompt_text, payload, title_override).
 
-    generate_chart 同步视图与全套模拟的异步 spawn_chart_task1 共用；
-    失败一律抛 ChartGenerationError（沙盒执行失败等场景内部已完成 AT 退款）。
+    Shared by the synchronous generate_chart view and the full mock's asynchronous spawn_chart_task1;
+    failures always raise ChartGenerationError (sandbox execution failures and the like have already refunded the AT internally).
     """
     try:
         if chart_type == 'flowchart':
-            # 真题体裁 (剑桥 4-21 蒸馏): 流程图是描述性的工艺/自然/生物流程,
-            # 线性或环形, 6-9 步; 绝无判断菱形和 Yes/No 条件边 —— 描述条件逻辑
-            # 不是雅思考核的语言技能。见 雅思资料/蒸馏/writing_skill.md。
+            # Real-exam genre (distilled from Cambridge 4-21): a flowchart is a descriptive industrial, natural or biological
+            # process, linear or cyclic, in 6-9 steps; never a decision diamond or a Yes/No conditional edge - describing
+            # conditional logic is not a language skill IELTS tests. See `雅思资料/蒸馏/writing_skill.md`.
             chart_instructions = """
    - The user requested an IELTS Task 1 PROCESS DIAGRAM (flow-chart).
    - You MUST NOT use matplotlib or python.
@@ -1249,8 +1249,8 @@ def _generate_chart_payload(*, client: AIClient, user, chart_type: str, custom_p
    - The code must generate its own random but plausible data arrays inline for the charts.
    - Use ONLY standard chart functions for data visualization."""
         elif chart_type == 'table':
-            # 真题高频原生题型: 数据表格 (常为多表组合, 如 C20 NYC 人口 3 表)。
-            # 用 matplotlib ax.table 渲染成图片, 复用现有 image 管线。
+            # A frequent native real-exam type: data tables (often several combined, such as the 3 NYC population tables in C20).
+            # Rendered as an image with matplotlib's ax.table, reusing the existing image pipeline.
             chart_instructions = """
    - The user requested a TABLE (authentic high-frequency IELTS Task 1 stimulus).
    - Render ONE OR TWO clean data tables as an image using matplotlib's `ax.table` with axes hidden (`ax.axis('off')`).
@@ -1291,7 +1291,7 @@ def _generate_chart_payload(*, client: AIClient, user, chart_type: str, custom_p
          plt.savefig(sys.argv[1])
          plt.close()'''
 
-        # 鈹€鈹€ FLOWCHART: plain-text mode avoids JSON-escaping issues with Mermaid { } " 鈹€鈹€
+        # -- FLOWCHART: plain-text mode avoids JSON-escaping issues with Mermaid { } " --
         if chart_type == 'flowchart':
             from api.skills.custom_prompt import custom_prompt_block
             fc_system = skill_writing_chart_flowchart(chart_instructions) + custom_prompt_block(custom_prompt)
@@ -1353,7 +1353,7 @@ def _generate_chart_payload(*, client: AIClient, user, chart_type: str, custom_p
                 print(f'[Map Raster] [ERR] {traceback.format_exc()}', flush=True)
                 raise ChartGenerationError(f'AI 地图生成失败: {e}')
 
-        # 鈹€鈹€ OTHER CHART TYPES: JSON mode + Matplotlib sandbox ┢┢┢┢┢┢┢┢┢┢┢┢┢┢┢┢┢┢┢┢┢┢
+        # -- OTHER CHART TYPES: JSON mode + Matplotlib sandbox ---------------------
         subject_area = random.choice(CHART_SUBJECT_AREAS)
         from api.skills.custom_prompt import custom_prompt_block
         system_prompt = skill_writing_chart_standard(
@@ -1472,10 +1472,10 @@ def generate_chart(request):
 
 
 def spawn_chart_task1(*, user, provider: str, params: dict, parent: AIQuestion | None = None) -> AIQuestion:
-    """Task 1 图表题的异步生成服务（全套模拟编排用）。
+    """Asynchronous generation service for a Task 1 chart question (used by the full-mock orchestrator).
 
-    普通图表入口 generate_chart 保持同步（前端要在响应里直接拿完整 payload）；
-    mock 需要占位行 + 后台线程，这里把同一套核心生成包进 spawn_ai_generation。
+    The ordinary chart entry point generate_chart stays synchronous (the frontend needs the full payload in the response);
+    the mock needs a placeholder row plus a background thread, so this wraps the same core generation in spawn_ai_generation.
     """
     chart_type = str(params.get('type', 'line'))
     custom_title = (params.get('customName') or params.get('customTitle') or '').strip() or None

@@ -1,6 +1,6 @@
 """Seed a comprehensive full-stack technical vocabulary learning plan for user tg-studio.
 
-Purpose: prepare graduation defense (毕业答辩) — covers every layer of the aIELTS project:
+Purpose: prepare the graduation defense - covers every layer of the aIELTS project:
 frontend, backend, database, AI/LLM, testing, concurrency, cache, FSRS, security,
 deployment, networking.
 

@@ -7,10 +7,48 @@ import uuid
 import requests
 from django.contrib.auth import get_user_model
 
+# Literal values of AIGenerationLog.Outcome. The model itself is deliberately not imported here -
+# ai_client gets imported before the Django app registry is ready, which would raise AppRegistryNotReady.
+AI_OK_FIRST = 'ok_first'
+AI_OK_REPAIRED = 'ok_repaired'
+AI_FAILED = 'failed'
+
+
+# Reasoning models with restricted parameters: temperature is locked to 1 (any other value 400s with
+# "Unsupported value: 'temperature' does not support 0.7 with this model"),
+# and on chat/completions max_tokens has been renamed to max_completion_tokens.
+# Covers OpenAI's gpt-5.x and the o1/o3/o4 family, plus the proxied form with a vendor prefix
+# (OpenRouter uses openai/gpt-5.6-sol; an Azure deployment name is usually just gpt-5.6-sol).
+# gpt-4o is deliberately excluded - it is an ordinary model and still accepts temperature.
+_REASONING_MODEL_RE = re.compile(r'(?:^|/)(?:gpt-?5|o[134])(?:[.\-]|$)', re.I)
+
+
+def _is_reasoning_model(model_name: str) -> bool:
+    return bool(_REASONING_MODEL_RE.search((model_name or '').strip()))
+
+
+def _classify_ai_error(exc: Exception) -> str:
+    """Bucket a catch-all exception into a coarse type, for the RQ3 'most common error' statistics."""
+    text = f'{type(exc).__name__}: {exc}'.lower()
+    if 'timeout' in text or 'timed out' in text:
+        return 'timeout'
+    if 'max_tokens' in text or '截断' in text or 'finish_reason=length' in text:
+        return 'truncated'
+    if 'httperror' in text or 'status' in text and 'error' in text:
+        return 'provider_http_error'
+    if 'connection' in text or 'ssl' in text:
+        return 'connection_error'
+    if 'json' in text or 'parse' in text or '格式异常' in text:
+        return 'parse_error'
+    if '余额' in text or 'balance' in text:
+        return 'insufficient_balance'
+    return type(exc).__name__[:40]
+
+
 class AIClient:
     """
-    通用 AI 模型客户端封装。
-    支持对 DeepSeek, Gemini, Doubao, Qwen 等不同 Base URL 和密钥的管理。
+    Generic AI model client wrapper.
+    Handles the differing base URLs and keys of DeepSeek, Gemini, Doubao, Qwen and others.
     """
     def __init__(self, provider: str = 'deepseek'):
         self.provider = (provider or '').strip().lower()
@@ -18,6 +56,12 @@ class AIClient:
         # Custom (bring-your-own) models use the user's own key and are NOT billed in AT.
         self.is_custom = False
         self.bill_at = True
+        # 'Reasoning model with restricted parameters' and is_gpt5 are two different things and must stay separate:
+        #   is_gpt5      -> authenticate with Azure's api-key header + convert to the Responses API format
+        #   is_reasoning -> do not send temperature, and rename max_tokens
+        # A custom BYO endpoint uses OpenAI-compatible Bearer auth, but the model entered may well be gpt-5.6-sol,
+        # which only takes the second set of constraints. Sharing one flag would send an official key as an Azure key and 401.
+        self.is_reasoning = self.is_gpt5
 
         if self.provider.startswith('custom:'):
             self._init_custom(self.provider)
@@ -41,9 +85,9 @@ class AIClient:
                 api_key = os.environ.get('GPT5MINI_API_KEY', '')
                 model = os.environ.get('GPT5MINI_MODEL', 'gpt-5.4-mini')
             elif self.provider in ('gpt5_6_sol', 'gpt5_6_terra', 'gpt5_6_luna'):
-                # GPT-5.6 三兄弟 (sol/terra/luna)。各自可用 GPT56SOL_* / GPT56TERRA_* /
-                # GPT56LUNA_* 独立配置；未配置时回退 GPT54_* 的端点与密钥（同一 Azure
-                # 资源下的不同部署只差 model 名），model 名默认 gpt-5.6-<suffix>。
+                # The three GPT-5.6 siblings (sol/terra/luna). Each can be configured independently via GPT56SOL_* /
+                # GPT56TERRA_* / GPT56LUNA_*; when unset they fall back to the GPT54_* endpoint and key (different
+                # deployments under the same Azure resource differ only by model name), and the model name defaults to gpt-5.6-<suffix>.
                 suffix = self.provider.rsplit('_', 1)[-1]          # sol / terra / luna
                 prefix = f'GPT56{suffix.upper()}'
                 base_url = os.environ.get(f'{prefix}_BASE_URL', '') or os.environ.get('GPT54_BASE_URL', '')
@@ -98,6 +142,8 @@ class AIClient:
         self.is_gpt5 = False
         self.is_custom = True
         self.bill_at = False
+        # When a user imports something like gpt-5.6-sol or o3, recognise the parameter constraints from the model name while keeping Bearer auth
+        self.is_reasoning = _is_reasoning_model(self.model)
         if not self.base_url or not self.api_key:
             raise ValueError('自定义模型配置不完整（缺少链接或密钥）')
 
@@ -115,11 +161,14 @@ class AIClient:
         self.base_url = (base_url or '').strip()
         self.api_key = (api_key or '').strip()
         self.model = (model or '').strip()
+        # The 'test' button before saving must also follow the reasoning-model rules, otherwise a user who enters
+        # gpt-5.6-sol is blocked with a 400 at the test step and assumes the key or URL is wrong
+        self.is_reasoning = _is_reasoning_model(self.model)
         return self
 
     @staticmethod
     def _extract_ping_tokens(resp) -> int | None:
-        """从探测响应中读出本次消耗的 token 总数（兼容 Chat Completions / Responses API）。"""
+        """Read the total tokens consumed out of a probe response (works for both Chat Completions and the Responses API)."""
         try:
             data = resp.json()
         except Exception:
@@ -137,13 +186,13 @@ class AIClient:
         return tok
 
     def ping(self, timeout: int = 20) -> dict:
-        """轻量健康探测：向端点发一个极小请求，验证「可达 + 鉴权通过」。
+        """Lightweight health probe: send a minimal request to the endpoint to verify it is reachable and the credentials work.
 
-        不计费、不做业务 JSON 解析、不触发 singleflight。供管理员服务健康检查调用。
-        返回结构化字段（不含任何展示文案，由前端按 i18n 渲染）：
-        {'status': ..., 'http': int|None, 'body': str|None, 'error': str|None, 'tokens': int|None}，
-        status ∈ {'ok','auth','ratelimited','reqerror','error','unconfigured'}；
-        tokens 为本次探测在 provider 侧实际消耗的 token 总数（不计入任何用户账单）。
+        No billing, no business JSON parsing, no singleflight. Called by the admin service health check.
+        Returns structured fields (no display copy - the frontend renders it through i18n):
+        {'status': ..., 'http': int|None, 'body': str|None, 'error': str|None, 'tokens': int|None},
+        status is one of {'ok','auth','ratelimited','reqerror','error','unconfigured'};
+        tokens is how many tokens this probe actually consumed on the provider side (never billed to any user).
         """
         if not self.base_url or not self.api_key:
             return {'status': 'unconfigured', 'http': None, 'body': None, 'error': None, 'tokens': None}
@@ -156,12 +205,17 @@ class AIClient:
 
         is_responses_api = '/responses' in self.base_url.lower()
         if self.is_gpt5 and is_responses_api:
-            # Responses API：用 input 数组；限制输出上限把探测成本压到最小
+            # Responses API: use the input array; capping the output keeps the probe as cheap as possible
             payload = {'model': self.model, 'input': [{'role': 'user', 'content': 'ping'}], 'max_output_tokens': 16}
-        elif self.is_gpt5:
-            # GPT-5 chat/completions (Azure legacy)：不支持 max_tokens / 非 1 的 temperature，
-            # 发最小合法请求即可（对 "ping" 的回复本身就很短，成本可忽略）。
-            payload = {'model': self.model, 'messages': [{'role': 'user', 'content': 'ping'}]}
+        elif self.is_reasoning:
+            # Reasoning models go through chat/completions: no temperature (locked to 1) and max_tokens is renamed.
+            # The cap is 16 rather than 1 because a reasoning model spends tokens thinking first, and 1 returns empty
+            # content - the probe passes but looks broken.
+            payload = {
+                'model': self.model,
+                'messages': [{'role': 'user', 'content': 'ping'}],
+                'max_completion_tokens': 16,
+            }
         else:
             payload = {
                 'model': self.model,
@@ -184,7 +238,7 @@ class AIClient:
         if r.status_code == 429:
             return {'status': 'ratelimited', 'http': r.status_code, 'body': body, 'tokens': tokens}
         if 400 <= r.status_code < 500:
-            # 鉴权已过但请求被拒（模型名不符/参数问题等）：端点在线，但当前不可正常出结果
+            # Authenticated but the request was rejected (wrong model name, bad parameter, etc.): the endpoint is up but cannot currently produce a result
             return {'status': 'reqerror', 'http': r.status_code, 'body': body, 'tokens': tokens}
         return {'status': 'error', 'http': r.status_code, 'body': body, 'tokens': tokens}
 
@@ -198,14 +252,14 @@ class AIClient:
         singleflight_scope: str | None = None,
     ) -> str | dict:
         """
-        向 AI发起请求的通用函数。
-        :param messages: OpenAI 格式的 messages 数组 [{'role': 'user', 'content': '...'}, ...]
-        :param expect_json: 若为 True，则尝试使用正则提取大括号内容，并自动 json.loads() 转换为字典
-        :param temperature: 温度参数
-        :param cache: 若为 True 且 expect_json=True，则启用 Redis 缓存（命中时 AT 消耗为 0）
-        :return: 字符串，或解析好的 dict (若 expect_json=True)
+        Generic function for calling the AI.
+        :param messages: an OpenAI-format messages array [{'role': 'user', 'content': '...'}, ...]
+        :param expect_json: when True, extract the braced content by regex and json.loads() it into a dict
+        :param temperature: the temperature parameter
+        :param cache: when True and expect_json=True, enable the Redis cache (a hit costs 0 AT)
+        :return: a string, or a parsed dict when expect_json=True
         """
-        # 0. Redis 缓存检查（仅限 JSON 模式）
+        # 0. Redis cache check (JSON mode only)
         cache_key = None
         if cache and expect_json:
             try:
@@ -219,7 +273,7 @@ class AIClient:
             except Exception as ce:
                 print(f"[AIClient] [WARN] 缓存读取失败（跳过）: {ce}")
 
-        # 0.5 单飞任务锁：同一用户同一 scope 在完成前只跑一次。
+        # 0.5 Singleflight lock: one run per user per scope until it completes.
         sf_enabled = bool(singleflight_scope and user_id)
         sf_redis = None
         sf_is_leader = True
@@ -265,12 +319,12 @@ class AIClient:
 
                     raise ValueError("AI generation is still in progress. Please retry shortly.")
 
-                # Leader 清理上一轮残留结果。
+                # The leader clears any leftover result from the previous round.
                 sf_redis.delete(sf_result_key)
                 sf_redis.delete(sf_error_key)
 
             except Exception as sf_err:
-                # 单飞失败时降级为原逻辑，避免阻塞主流程。
+                # On a singleflight failure, fall back to the original path rather than blocking the main flow.
                 print(f"[AIClient] [WARN] singleflight 初始化失败（降级执行）: {sf_err}")
                 sf_enabled = False
                 sf_redis = None
@@ -304,6 +358,32 @@ class AIClient:
             except Exception as sf_store_err:
                 print(f"[AIClient] [WARN] singleflight 错误写入失败: {sf_store_err}")
 
+        # -- RQ3 reliability instrumentation -------------------------------
+        # AT is only deducted after a successful parse, so a failed generation leaves no trace in TransactionRecord
+        # and the admin AI usage statistics (sourced from AT charges) cannot see the failure. Record it separately here.
+        # Only log once a provider request was actually sent (an insufficient balance is a client-side block, not a generation failure).
+        _log_state = {'called': False, 'logged': False, 't0': time.time()}
+
+        def _log_outcome(outcome_value, error_type='', error_detail='', cost=0):
+            if not _log_state['called'] or _log_state['logged']:
+                return
+            _log_state['logged'] = True
+            try:
+                from api.models import AIGenerationLog
+                AIGenerationLog.record(
+                    user_id=user_id,
+                    provider=self.provider,
+                    model_name=self.model,
+                    scope=singleflight_scope or '',
+                    outcome=outcome_value,
+                    error_type=error_type,
+                    error_detail=error_detail,
+                    at_cost=cost,
+                    duration_ms=int((time.time() - _log_state['t0']) * 1000),
+                )
+            except Exception as log_err:  # noqa: BLE001 - instrumentation must never affect the main flow
+                print(f"[AIClient] [WARN] 生成日志写入失败: {log_err}")
+
         try:
             print(f"[AIClient] [START] 准备发送请求")
             print(f"[AIClient]   提供商: {self.provider}")
@@ -311,12 +391,12 @@ class AIClient:
             print(f"[AIClient]   地  址: {self.base_url}")
             print(f"[AIClient]   用户ID: {user_id}")
 
-            # 1. 预检：余额必须 > 0 才能发起请求。
-            #    旧版用 5 秒 Redis 缓存做"快路径"，但并发场景下两个请求都读到陈旧正余额、各自
-            #    通过 AI 再扣款，会把用户拖到深度负余额。改成强一致：transaction.atomic() +
-            #    select_for_update() 直读 DB，避免缓存陈旧导致的并发超支。注意 select_for_update
-            #    的锁在事务退出时立即释放，所以此处只能阻挡"已知欠费的用户"再发请求；要彻底防
-            #    止并发超支需要 pre-reservation（在 AI 调用前先预扣一笔），属于后续架构改进。
+            # 1. Pre-check: the balance must be > 0 before a request goes out.
+            #    The old version used a 5-second Redis cache as a fast path, but under concurrency two requests could both
+            #    read a stale positive balance, each call the AI and each deduct, dragging the user deep into the negative.
+            #    It is now strongly consistent: transaction.atomic() + select_for_update() reads the DB directly, so a stale
+            #    cache cannot cause concurrent overspend. Note that the select_for_update lock is released as soon as the
+            #    transaction exits, so this only stops a user who is already known to be in debt from sending another request;
             if self.bill_at and user_id:
                 User = get_user_model()
                 from django.db import transaction as _txn
@@ -338,23 +418,23 @@ class AIClient:
                     print(f"[AIClient] [WARN] 预检失败: {e}")
                     raise e
 
-            # 构建请求头
+            #    fully preventing concurrent overspend needs pre-reservation (deducting before the AI call) - a later architectural change.
             headers = {'Content-Type': 'application/json'}
             if self.is_gpt5:
                 headers['api-key'] = self.api_key
             else:
                 headers['Authorization'] = f'Bearer {self.api_key}'
 
-            # Azure Responses API 和标准 Chat Completions 的格式区分
+            # build the request headers
             is_responses_api = '/responses' in self.base_url.lower()
             if self.is_gpt5 and is_responses_api:
-                # Responses API 格式：input 数组
-                # 自动将标准 Chat Completions 多模态格式转为 Responses API 格式
+                # distinguish the Azure Responses API format from standard Chat Completions
+                # Responses API format: an input array
                 gpt5_input = []
                 for msg in messages:
                     content = msg['content']
                     if isinstance(content, list):
-                        # 多模态消息：转换 text→input_text, image_url→input_image
+                        # automatically convert the standard multimodal Chat Completions format into the Responses API format
                         converted_parts = []
                         for part in content:
                             ptype = part.get('type', '')
@@ -371,7 +451,7 @@ class AIClient:
                         gpt5_input.append({'role': msg['role'], 'content': converted_parts})
                     else:
                         gpt5_input.append({'role': msg['role'], 'content': content})
-                # gpt5 不支持 response_format，用 system 消息强制 JSON 输出
+                # multimodal message: convert text -> input_text and image_url -> input_image
                 if expect_json:
                     gpt5_input.insert(0, {
                         'role': 'system',
@@ -401,18 +481,25 @@ class AIClient:
                 payload = {
                     'model': self.model,
                     'messages': msgs,
-                    'temperature': temperature,
                 }
-                # 显式设置输出上限。DeepSeek 等默认只有 4K 输出，综合套题
-                # (900词文章+13题+解析+多套bank) 很容易被截断——JSON 尾部的 bank
-                # 字段丢失，_repair_json 强行补全后卷面成了空 bank 废卷 (2026-07-17)。
-                # 自定义 BYO 端点能力未知，不强加，避免破坏已工作的配置。
+                # gpt5 does not support response_format, so a system message forces JSON output
+                # Reasoning models (gpt-5.x and the o family) accept only temperature=1; any other value 400s.
+                if not self.is_reasoning:
+                    payload['temperature'] = temperature
+                # Omitting it means using their own default, which is the only form that works.
+                # Set the output ceiling explicitly. DeepSeek and others default to only 4K of output, and a combined paper
+                # (a 900-word passage + 13 questions + explanations + several banks) is easily truncated - the bank field at
+                # the tail of the JSON is lost, and after _repair_json force-closes it the paper is a dud with an empty bank (2026-07-17).
                 if not self.is_custom:
-                    payload['max_tokens'] = int(os.environ.get('AI_MAX_OUTPUT_TOKENS', '8192'))
+                    # A custom BYO endpoint's capabilities are unknown, so nothing is imposed and a working configuration is not broken.
+                    # Reasoning models renamed max_tokens to max_completion_tokens;
+                    limit_key = 'max_completion_tokens' if self.is_reasoning else 'max_tokens'
+                    payload[limit_key] = int(os.environ.get('AI_MAX_OUTPUT_TOKENS', '8192'))
                 if expect_json and not self.is_gpt5:
                     payload['response_format'] = {'type': 'json_object'}
 
             try:
+                _log_state['called'] = True   # sending the old name 400s with "Unsupported parameter: 'max_tokens'".
                 response = requests.post(
                     self.base_url,
                     headers=headers,
@@ -428,9 +515,9 @@ class AIClient:
 
             data = response.json()
 
-            # 解析响应内容：Responses API 和 Chat Completions API 路径不同
+            # a provider request has genuinely gone out -> every failure from here counts as an anomaly
             if self.is_gpt5 and is_responses_api:
-                # Responses API: 遍历 output 找 type=='message'（第一项可能是 reasoning summary）
+                # Parse the response content: the Responses API and Chat Completions API take different paths
                 print(f"[AIClient][{self.provider}] 原始响应 keys: {list(data.keys())}")
                 try:
                     msg_block = next(
@@ -443,16 +530,16 @@ class AIClient:
                     raise ValueError(f"GPT-5 响应格式异常，无法提取内容: {parse_err}") from parse_err
             else:
                 ai_content = data['choices'][0]['message']['content']
-                # 截断即失败：finish_reason=length 意味着 JSON 尾部丢失，
-                # 与其让 _repair_json 补出残缺数据（空 bank 废卷），不如显式
-                # 报错让上层重试逻辑感知。计费在解析成功后才发生，此处不扣费。
+                # Responses API: walk output looking for type=='message' (the first item may be a reasoning summary)
+                # Truncation counts as failure: finish_reason=length means the tail of the JSON is gone. Rather than letting
+                # _repair_json patch it into incomplete data (a dud paper with an empty bank), raise explicitly so the retry
                 finish_reason = data['choices'][0].get('finish_reason')
                 if finish_reason == 'length':
                     print(f"[AIClient] [ERR] 输出被截断 (finish_reason=length, model={self.model})，内容尾部丢失")
                     _sf_write_error('AI 输出超过 max_tokens 被截断')
                     raise ValueError('AI 输出超过 max_tokens 被截断 (finish_reason=length)')
 
-            # 获取真实 Token 消耗（兼容 Chat Completions 和 Responses API 两种格式）
+            # logic upstream can see it. Billing only happens after a successful parse, so nothing is charged here.
             usage = data.get('usage', {})
             if self.is_gpt5 and is_responses_api:
                 # Responses API: input_tokens + output_tokens
@@ -460,16 +547,16 @@ class AIClient:
             else:
                 # Chat Completions API: total_tokens
                 total_tokens = usage.get('total_tokens', 0)
-            # 费率：1 Token = 2 AT 币；自定义(自带 key)模型不计费。
+            # Read the real token consumption (works for both the Chat Completions and Responses API formats)
             at_cost = 0 if not self.bill_at else total_tokens * 2
 
-            # 剔除推理过程
+            # Rate: 1 token = 2 AT; custom (bring-your-own-key) models are not billed.
             ai_content = re.sub(r'<think>[\s\S]*?</think>', '', ai_content).strip()
 
-            # 2. 扣费（非 JSON 模式：立即扣费；JSON 模式：解析成功后再扣，失败不扣）
-            #    TransactionRecord.record() 内部已经是 atomic + select_for_update，单笔扣款本身
-            #    不存在双扣或竞态，只可能整体失败（抛异常）。失败时 token 已经计费给 AI 商，但
-            #    用户没扣到钱——会丢钱给我们。必须打 ERROR 让运维捞到这条记录人工核对。
+            # strip out the reasoning trace
+            # 2. Billing (non-JSON mode: charge immediately; JSON mode: charge after a successful parse, nothing on failure)
+            #    TransactionRecord.record() is already atomic + select_for_update internally, so a single charge cannot
+            #    double-deduct or race; it can only fail outright (by raising). On failure the tokens have already been
             def _deduct():
                 if not (self.bill_at and user_id):
                     return
@@ -491,14 +578,15 @@ class AIClient:
 
             if not expect_json:
                 _deduct()
+                _log_outcome(AI_OK_FIRST, cost=at_cost)
                 _sf_write_result(ai_content, expect_json_value=False)
                 return ai_content, at_cost
 
             print(f"[AIClient]   尝试提取与解析 JSON...")
-            # 去掉可能的 markdown 代码块包裹
+            #    billed by the AI vendor but the user was not charged - we lose the money. Log at ERROR so ops can find the record and reconcile by hand.
             ai_content = ai_content.replace('```json', '').replace('```', '').strip()
 
-            # 强制抽取首尾大括号的内容（贪婪匹配），避免前后多余文字导致解析失败
+            # strip any markdown code fence wrapping
             json_match = re.search(r'\{.*\}', ai_content, re.DOTALL)
             if json_match:
                 json_str = json_match.group(0)
@@ -508,6 +596,7 @@ class AIClient:
             try:
                 parsed = json.loads(json_str)
                 _deduct()
+                _log_outcome(AI_OK_FIRST, cost=at_cost)
                 print(f"[AIClient] [OK] JSON 解析成功")
                 if cache_key:
                     try:
@@ -520,12 +609,13 @@ class AIClient:
                 return parsed, at_cost
             except json.JSONDecodeError as e:
                 print(f"[AIClient] [ERR] JSON 解析崩溃: {e}")
-                # 尝试修复常见 AI 格式错误：未关闭的数组（用 } 代替了 ]）
+                # Greedily extract the content between the outermost braces, so stray text before or after does not break parsing
                 repaired = _repair_json(json_str)
                 if repaired != json_str:
                     try:
                         parsed = json.loads(repaired)
                         _deduct()
+                        _log_outcome(AI_OK_REPAIRED, error_type='json_repaired', cost=at_cost)
                         print(f"[AIClient] [OK] JSON 修复后解析成功")
                         if cache_key:
                             try:
@@ -538,10 +628,13 @@ class AIClient:
                     except json.JSONDecodeError:
                         pass
                 print(f"[AIClient] [WARN] 失效的原始字符串: {repr(ai_content[:200])}")
+                _log_outcome(AI_FAILED, error_type='json_parse_failed', error_detail=ai_content[:300])
                 _sf_write_error("AI Client Failed to parse response as JSON.")
-                # JSON 解析彻底失败 → 不扣费，抛出异常让上层处理
+                # Try to repair a common AI formatting error: an unclosed array (a } written where a ] belongs)
                 raise ValueError("AI Client Failed to parse response as JSON. Raw: " + ai_content)
         except Exception as e:
+            # JSON parsing failed outright -> no charge, raise for the caller to handle
+            _log_outcome(AI_FAILED, error_type=_classify_ai_error(e), error_detail=str(e))
             _sf_write_error(str(e))
             raise
         finally:
@@ -566,10 +659,10 @@ class AIClient:
         user_id: int = None,
     ):
         """
-        以流式 Generator 方式请求大模型并逐字返回。
-        适用于 SSE 不间断输出，请求完成后基于结果粗略计费。
+         Catch-all: truncation, a provider HTTP error, a timeout and so on - only counted as an anomaly if a request went out
+        Call the model as a streaming generator, yielding text as it arrives.
         """
-        # 计费预检（自定义模型不计费，跳过）
+        #Suited to uninterrupted SSE output; billing is approximated from the result once the request completes.
         if self.bill_at and user_id:
             User = get_user_model()
             try:
@@ -619,9 +712,11 @@ class AIClient:
             payload = {
                 'model': self.model,
                 'messages': messages,
-                'temperature': temperature,
                 'stream': True,
             }
+            # billing pre-check (custom models are not billed, so skip)
+            if not self.is_reasoning:
+                payload['temperature'] = temperature
 
         try:
             response = requests.post(self.base_url, headers=headers, json=payload, stream=True, timeout=600)
@@ -659,21 +754,29 @@ class AIClient:
                             content_piece = choices[0].get('delta', {}).get('content', '')
 
                     if content_piece:
-                        # 剔除可能在流式中产生的 `<think>` 标签，为了简单处理，这里我们可以直接 emit，
-                        # 但前端如果直接打印会有 think 标签。此处暂不处理完全清除 think，仅做透传
+                        # Same as generate(): reasoning models take only temperature=1, so omitting it uses their default
+                        # Strip any `<think>` tags that may appear mid-stream. For simplicity we could just emit as-is, but the
                         full_content.append(content_piece)
                         yield content_piece
                 except json.JSONDecodeError:
                     pass
 
-        # === 计费（自定义模型不计费，跳过） ===
+        # frontend would then print the think tags. Full think removal is not handled here; this only passes through
+        # Reaching this point in the stream means content was produced successfully (errors raise above and are handled by the caller).
+        from api.models import AIGenerationLog
+        AIGenerationLog.record(
+            user_id=user_id, provider=self.provider, model_name=self.model,
+            scope='stream', outcome=AI_OK_FIRST,
+        )
+
+        # Record it in the generation log on the same terms as generate(), so 'call count' and 'first success' reconcile.
         if self.bill_at and user_id:
             final_text = "".join(full_content)
             final_text_no_think = re.sub(r'<think>.*?</think>', '', final_text, flags=re.DOTALL)
             input_chars = sum(len(str(m.get('content', ''))) for m in messages)
-            # 大约每 1 个汉字 = 1 Token（粗算）
+            # === Billing (custom models are not billed, so skip) ===
             estimated_tokens = int((len(final_text_no_think) + input_chars) * 0.75)
-            # 1 Token = 2 AT 会导致消耗略偏高，使用 1.5 比例进行流式费率换算
+            # roughly 1 Chinese character = 1 token (a crude estimate)
             at_cost = int(estimated_tokens * 1.5)
             
             if at_cost > 0:
@@ -697,10 +800,10 @@ class AIClient:
         size: str = "1024x1024",
         user_id: int = None,
     ) -> tuple[bytes, int]:
-        """向 FLUX.2-pro（Azure Black Forest Labs）发起图片生成请求。
+        """ 1 token = 2 AT would overcharge slightly, so streaming uses a 1.5 ratio instead
 
-        与 text 模型不同，图片生成没有 token 计量，按固定 AT 消耗扣费，
-        环境变量 FLUX2_PRO_AT_COST 控制（默认 200）。
+        Request image generation from FLUX.2-pro (Azure Black Forest Labs).
+        Unlike the text models, image generation has no token metering, so a fixed AT cost is charged,
 
         :return: (PNG bytes, at_cost)
         """
@@ -714,7 +817,7 @@ class AIClient:
         if not flux_url or not flux_key:
             raise ValueError('FLUX2_PRO_URL / FLUX2_PRO_KEY 未配置')
 
-        # 余额预检（同 generate 的强一致方案）
+        #controlled by the FLUX2_PRO_AT_COST environment variable (default 200).
         if user_id:
             User = get_user_model()
             from django.db import transaction as _txn
@@ -729,23 +832,43 @@ class AIClient:
 
         headers = {'api-key': flux_key, 'Content-Type': 'application/json'}
         payload = {'model': flux_model, 'prompt': prompt, 'size': size, 'n': 1}
+
+        # balance pre-check (the same strongly consistent approach as generate)
+        from api.models import AIGenerationLog
+        _img_t0 = time.time()
+
+        def _img_log(outcome_value, error_type='', error_detail='', cost=0):
+            AIGenerationLog.record(
+                user_id=user_id, provider='flux', model_name=flux_model,
+                scope='image', outcome=outcome_value, error_type=error_type,
+                error_detail=error_detail, at_cost=cost,
+                duration_ms=int((time.time() - _img_t0) * 1000),
+            )
+
         try:
             r = requests.post(flux_url, headers=headers, json=payload, timeout=180)
             r.raise_for_status()
         except requests.exceptions.HTTPError as e:
             print(f"[AIClient/Image] [ERR] HTTP {e.response.status_code}: {e.response.text[:400]}")
+            _img_log(AI_FAILED, error_type='provider_http_error', error_detail=str(e))
+            raise
+        except Exception as e:
+            _img_log(AI_FAILED, error_type=_classify_ai_error(e), error_detail=str(e))
             raise
         data = r.json()
         try:
             b64 = data['data'][0]['b64_json']
         except (KeyError, IndexError, TypeError) as parse_err:
             print(f"[AIClient/Image] [ERR] 响应解析失败: {str(data)[:400]}")
+            _img_log(AI_FAILED, error_type='parse_error', error_detail=str(parse_err))
             raise ValueError(f'FLUX.2-pro 响应格式异常: {parse_err}') from parse_err
+
+        _img_log(AI_OK_FIRST, cost=at_cost)
 
         import base64 as _b64
         png_bytes = _b64.b64decode(b64)
 
-        # 扣费
+        # Image generation is logged too, on the same terms as generate() (so call counts reconcile)
         if user_id:
             try:
                 User = get_user_model()
@@ -772,9 +895,9 @@ class AIClient:
 
 def _repair_json(json_str: str) -> str:
     """
-    修复 AI 返回的常见 JSON 格式错误。
-    典型情形：数组末尾写了 } 而不是 ]，导致 [ 未关闭。
-    修复方式：在最后一个 } 之前插入缺失的 ]。
+     charge
+    Repair the common JSON formatting errors the AI returns.
+    The typical case: a } written at the end of an array instead of a ], leaving the [ unclosed.
     """
     open_brackets = 0
     in_string = False
@@ -808,7 +931,7 @@ def _repair_json(json_str: str) -> str:
 
 
 def refund_at(user_id: int, at_cost: int) -> None:
-    """将 at_cost 退还给 user_id 对应的用户。AI 操作失败后调用。"""
+    """The fix: insert the missing ] before the last }."""
     if not user_id or at_cost <= 0:
         return
     try:

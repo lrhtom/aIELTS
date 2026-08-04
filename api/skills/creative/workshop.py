@@ -1,10 +1,10 @@
 """
-Creative Workshop Skills — 创意工坊 AI 技能
+Creative Workshop Skills - AI skills for the creative workshop
 """
 
 
 def skill_creative_generate(method_prompt: str, preferred_title: str) -> str:
-    """创意工坊页面生成 — 用户消息"""
+    """Creative workshop page generation - user message"""
     title_instruction = (
         f'Use this page title if appropriate: "{preferred_title}".' if preferred_title else
         'Create a concise and clear page title for this learning method.'
@@ -27,7 +27,7 @@ def skill_creative_generate(method_prompt: str, preferred_title: str) -> str:
 
 
 def skill_creative_edit(instruction: str, existing_html: str) -> str:
-    """创意工坊页面编辑 — 用户消息"""
+    """Creative workshop page editing - user message"""
     return (
         'You are an elite education product designer and front-end engineer.\n'
         'The user wants to modify an existing HTML document based on an instruction.\n'

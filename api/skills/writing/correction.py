@@ -1,9 +1,9 @@
 """
-Writing Correction Skills — 写作批改相关 AI 技能与辅助模板
+Writing Correction Skills - AI skills and helper templates for writing correction
 """
 
 
-# ── 主批改 Skill（使用 %s 格式化，保持原样）──
+# -- The main correction skill (uses %s formatting, kept as-is) --
 SKILL_WRITING_CORRECTION = """
 You are an expert IELTS Writing Examiner.
 Please evaluate the following IELTS essay (either Task 1 or Task 2) submitted by a user.
@@ -60,7 +60,7 @@ The "Model_Essay" must always be written in English. The "original" fields must 
 CRITICAL: Return ONLY valid JSON. Do NOT wrap in ```json or any markdown. The Model_Essay value must be a single JSON string with \\\\n\\\\n for paragraph breaks.
 """
 
-# ── Task 1 / Task 2 额外说明 ──
+# -- Extra notes for Task 1 / Task 2 --
 SKILL_WRITING_TASK1_EXTRA = """This is an IELTS Task 1 (Academic) response. The minimum requirement is 150 words.
 Evaluate "Task_Response" as Task Achievement: does the essay accurately describe and compare the KEY features and trends from the data/diagram, with no irrelevant information and no missing overview?
 The essay should NOT include personal opinions. Focus on accurate data description, clear overview, and appropriate data selection.
@@ -70,7 +70,7 @@ SKILL_WRITING_TASK2_EXTRA = """This is an IELTS Task 2 essay. The minimum requir
 Evaluate "Task_Response" as Task Response: does the essay fully address ALL parts of the question, present a clear position, and develop ideas with relevant, extended support?
 """
 
-# ── 词数度量注入模板（%d, %d, %s 格式化）──
+# -- Word-count metrics injection template (%d, %d, %s formatting) --
 SKILL_WRITING_WORD_COUNT_GUARD = """Authoritative backend metrics (MUST be trusted):
 - Essay_Word_Count: %d
 - Minimum_Required_Words: %d
@@ -82,7 +82,7 @@ Strict rule:
 - If Meets_Minimum_Words is NO, clearly state that the essay is below the minimum requirement.
 """
 
-# ── 词频统计注入模板（%d, %d, %.1f%%, %d, %s 格式化）──
+# -- Word-frequency injection template (%d, %d, %.1f%%, %d, %s formatting) --
 SKILL_WRITING_WORD_FREQUENCY = """Lexical Resource metrics (backend-computed, MUST be trusted):
 - Total word count: %d
 - Unique word count: %d

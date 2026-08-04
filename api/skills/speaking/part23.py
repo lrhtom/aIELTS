@@ -1,10 +1,10 @@
 """
-Speaking Part 2/3 Skills — 口语 Part 2-3 出题 / 评分 / 总结 AI 技能
+Speaking Part 2/3 Skills - AI skills for Part 2-3 question generation / marking / summary
 """
 
 
 def skill_speaking_part2_generate():
-    """Part 2 出题 — 系统指令"""
+    """Part 2 question generation - system instruction"""
     return (
         'You are an IELTS speaking examiner. Generate a Part 2 practice set. '
         'Return strict raw JSON only with key "questions". '
@@ -22,7 +22,7 @@ def skill_speaking_part2_generate():
 
 
 def skill_speaking_part3_generate(topic_instruction: str):
-    """Part 3 出题 — 系统指令"""
+    """Part 3 question generation - system instruction"""
     return (
         'You are an IELTS speaking examiner. Generate a Part 3 discussion set. '
         f'{topic_instruction}'
@@ -36,7 +36,7 @@ def skill_speaking_part3_generate(topic_instruction: str):
 
 
 def skill_speaking_part23_evaluate_system(label: str, duration_seconds: float, word_count: int):
-    """Part 2/3 单题评分 — 系统指令"""
+    """Part 2/3 per-question marking - system instruction"""
     return (
         f'You are an expert IELTS examiner evaluating a {label} answer. '
         f'Duration seconds: {int(duration_seconds)}. Word count: {word_count}. '
@@ -55,7 +55,7 @@ def skill_speaking_part23_evaluate_system(label: str, duration_seconds: float, w
 
 def skill_speaking_part23_evaluate_user_msg(question: str, user_answer: str,
                                             duration_seconds: float, word_count: int):
-    """Part 2/3 单题评分 — 用户消息"""
+    """Part 2/3 per-question marking - user message"""
     return (
         f'Question:\n{question}\n\n'
         f'Candidate Answer:\n{user_answer}\n\n'
@@ -65,7 +65,7 @@ def skill_speaking_part23_evaluate_user_msg(question: str, user_answer: str,
 
 
 def skill_speaking_part23_summary_system(part_label: str):
-    """Part 2/3 最终总结 — 系统指令"""
+    """Part 2/3 final summary - system instruction"""
     return (
         f'You are an IELTS examiner. Provide a final summary for speaking {part_label}. '
         'Return raw JSON only with keys: '
@@ -75,5 +75,5 @@ def skill_speaking_part23_summary_system(part_label: str):
 
 
 def skill_speaking_part23_summary_user_msg(history_text: str):
-    """Part 2/3 最终总结 — 用户消息"""
+    """Part 2/3 final summary - user message"""
     return f'History:\n{history_text}'

@@ -1,12 +1,12 @@
 """
-Assistant Skills — 智能助手 AI 技能（个人 Agent、ReAct 浏览器 Agent、DOM 上下文）
+Assistant Skills - AI skills for the intelligent assistant (personal agent, ReAct browser agent, DOM context)
 """
 
 MAX_SYSTEM_PROMPT_CHARS = 3000
 
 
 def skill_assistant_system_prompt(custom_prompt: object, profile: object) -> str:
-    """构建个人 Agent 的系统指令"""
+    """Build the personal agent's system instruction"""
     if isinstance(custom_prompt, str) and custom_prompt.strip():
         return custom_prompt.strip()[:MAX_SYSTEM_PROMPT_CHARS]
 
@@ -35,7 +35,7 @@ def skill_assistant_react_browser_system_prompt(
     has_dom_context: bool = False,
     ui_lang: str = 'zh',
 ) -> str:
-    """构建 ReAct 浏览器 Agent 的系统指令"""
+    """Build the ReAct browser agent's system instruction"""
     final_action_example = (
         '{"action":"final","final_answer":"Provide a concise English answer based on observations."}\n\n'
         if ui_lang == 'en'
@@ -107,7 +107,7 @@ def skill_assistant_react_browser_system_prompt(
 
 
 def skill_assistant_dom_context_prompt(dom_context: dict | None, ui_lang: str = 'zh') -> str:
-    """构建当前页面 DOM 上下文摘要"""
+    """Build a summary of the current page's DOM context"""
     if not dom_context:
         return ''
 

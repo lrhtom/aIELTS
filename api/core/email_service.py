@@ -1,6 +1,6 @@
 """
-邮箱验证码服务
-使用 Resend HTTP API 发送邮件，在内存 Cache 中存储验证码（5分钟有效）
+Email verification code service
+Sends mail through the Resend HTTP API and stores the code in the cache (valid for 5 minutes)
 """
 import os
 import random
@@ -16,7 +16,7 @@ EMAIL_FROM = os.environ.get('EMAIL_FROM', 'onboarding@resend.dev')
 CODE_EXPIRE_SECONDS = 300  # 5 minutes
 
 def _generate_code(length=6) -> str:
-    """生成指定长度的纯数字验证码"""
+    """Generate a numeric verification code of the given length"""
     return ''.join(random.choices(string.digits, k=length))
 
 from .redis_client import get_redis
@@ -26,19 +26,19 @@ def _cache_key(email: str) -> str:
 
 def send_verification_code(email: str, username: str) -> tuple[bool, str]:
     """
-    发送验证码到邮箱。
-    返回 (success: bool, message: str)
+    Send a verification code to an email address.
+    Returns (success: bool, message: str)
     """
     code = _generate_code()
     redis = get_redis()
     
     try:
-        # 使用 Upstash Redis，过期时间单位为秒
+        # Using Upstash Redis, where the expiry is in seconds
         redis.set(_cache_key(email), code, ex=CODE_EXPIRE_SECONDS)
     except Exception as e:
         print(f"[EmailService] Redis error: {str(e)}")
-        # 如果 Redis 失败，降级使用内存（可选，但通常 Redis 应该高可用）
-        # 这里选择记录日志并继续尝试发送邮件，或者直接报错
+        # If Redis fails, fall back to memory (optional, though Redis should normally be highly available)
+        # The choice here is to log it and still try to send the mail, rather than erroring out
         return False, f"Cache service error: {str(e)}"
 
     html_content = f"""
@@ -71,7 +71,7 @@ def send_verification_code(email: str, username: str) -> tuple[bool, str]:
         if resp.status_code in (200, 201):
             return True, 'Code sent successfully'
         else:
-            # 针对 Resend Onboarding 常见错误的特殊处理
+            # Special handling for the common Resend onboarding errors
             error_data = resp.json() if resp.text.startswith('{') else {}
             if resp.status_code == 403 and 'onboarding@resend.dev' in EMAIL_FROM:
                 return False, 'EMAIL_SERVICE_RESTRICTION: 使用测试域名只能向注册邮箱发送邮件，请在 Resend 验证域名并更新 EMAIL_FROM。'
@@ -81,11 +81,11 @@ def send_verification_code(email: str, username: str) -> tuple[bool, str]:
         return False, f'Network error: {str(e)}'
 
 def verify_code(email: str, code: str) -> bool:
-    """校验验证码是否正确，正确则立即清除"""
+    """Check whether the verification code is correct, clearing it immediately if so"""
     try:
         redis = get_redis()
         stored = redis.get(_cache_key(email))
-        # upstash-redis 返回的结果可能是 bytes 或 string，取决于配置，但通常是 string
+        # upstash-redis may return bytes or a string depending on the configuration, but it is usually a string
         if stored and str(stored) == str(code):
             redis.delete(_cache_key(email))
             return True

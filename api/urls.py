@@ -8,6 +8,7 @@ from .practice import speaking_bank_views
 from .practice import writing_views
 from .practice import writing_chart_views
 from .practice import writing_task2_views
+from .practice import writing_full_views
 from .practice import writing_ai_teacher_views
 from .practice import writing_task1_ai_teacher_views
 from .practice import writing_record_views
@@ -43,7 +44,7 @@ from rest_framework_simplejwt.views import (
 )
 
 urlpatterns = [
-    # ---- 鉴权与用�?API ----
+    # ---- Auth and user API ----
     path('auth/register', auth_views.UserRegistrationView.as_view(), name='auth_register'),
     path('auth/send-code', SendVerificationCodeView.as_view(), name='auth_send_code'),
     path('auth/login', CustomLoginView.as_view(), name='token_obtain_pair'),
@@ -58,23 +59,23 @@ urlpatterns = [
     path('auth/reset-password', auth_views.ResetPasswordView.as_view(), name='reset_password'),
     path('auth/change-username', auth_views.ChangeUsernameView.as_view(), name='change_username'),
 
-    # ---- 签到 API ----
+    # ---- Check-in API ----
     path('checkin', checkin_views.daily_checkin, name='daily_checkin'),
     path('checkin/status', checkin_views.checkin_status, name='checkin_status'),
     path('checkin/makeup', checkin_views.makeup_checkin, name='makeup_checkin'),
     path('backpack', inventory_views.backpack, name='backpack'),
 
-    # ---- AT币管�?API ----
+    # ---- AT management API ----
     path('balance', balance_views.get_balance, name='get_balance'),
     path('balance/check', balance_views.check_balance, name='check_balance'),
     path('balance/consume', balance_views.consume_at, name='consume_at'),
     path('balance/add', balance_views.add_at, name='add_at'),
 
-    # ---- 财政分析 API ----
+    # ---- Financial analytics API ----
     path('finance/stats', finance_views.finance_stats, name='finance_stats'),
     path('finance/transactions', finance_views.TransactionListView.as_view(), name='finance_transactions'),
 
-    # ---- 商店 API ----
+    # ---- Store API ----
     path('store/products', store_views.list_products, name='list_products'),
     path('store/purchase', store_views.purchase_product, name='purchase_product'),
     path('store/cart/', store_views.cart_list, name='cart_list'),
@@ -82,7 +83,7 @@ urlpatterns = [
     path('store/cart/remove', store_views.cart_remove, name='cart_remove'),
     path('store/cart/checkout', store_views.cart_checkout, name='cart_checkout'),
 
-    # ---- 业务 API ----
+    # ---- Business API ----
     path('reading/generate', reading_views.generate_reading, name='generate_reading'),
     path('reading/full', reading_views.generate_reading_full, name='generate_reading_full'),
     path('reading/meta', reading_views.reading_meta, name='reading_meta'),
@@ -113,6 +114,8 @@ urlpatterns = [
     path('writing/chat', writing_views.writing_chat, name='writing_chat'),
     path('writing/chart/generate', writing_chart_views.generate_chart, name='generate_chart'),
     path('writing/task2/generate', writing_task2_views.generate_task2, name='generate_task2'),
+    path('writing/full/generate', writing_full_views.generate_writing_full, name='generate_writing_full'),
+    path('writing/full/<int:pk>/', writing_full_views.writing_full_detail, name='writing_full_detail'),
     path('writing/task2/opinion-drill/generate', writing_task2_views.generate_opinion_drill_questions, name='generate_opinion_drill_questions'),
     path('writing/task2/opinion-drill/evaluate', writing_task2_views.evaluate_opinion_drill_answer, name='evaluate_opinion_drill_answer'),
     path('writing/ai-teacher/generate', writing_ai_teacher_views.generate_ai_teacher_lesson, name='generate_ai_teacher_lesson'),
@@ -122,12 +125,14 @@ urlpatterns = [
     path('writing/records', writing_record_views.writing_records_list, name='writing_records_list'),
     path('writing/records/<int:record_id>', writing_record_views.writing_record_detail, name='writing_record_detail'),
 
-    # ---- AI 题库 API ----
+    # ---- AI question bank API ----
     path('ai-questions/', ai_question_views.list_ai_questions, name='ai_question_list'),
     path('ai-questions/<int:pk>/', ai_question_views.ai_question_detail, name='ai_question_detail'),
     path('ai-questions/<int:pk>/submit/', ai_question_views.submit_ai_question, name='ai_question_submit'),
     path('ai-questions/<int:pk>/favorite/', ai_question_views.toggle_ai_question_favorite, name='ai_question_favorite'),
-    # ── 全套模拟 (Mock Exam) ──
+    path('ai-questions/<int:pk>/template/', ai_question_views.set_ai_question_template, name='ai_question_set_template'),
+    path('ai-questions/<int:pk>/use/', ai_question_views.use_ai_question_template, name='ai_question_use_template'),
+    # -- Full mock exam --
     path('mock/generate', mock_views.mock_generate, name='mock_generate'),
     path('mock/<int:pk>', mock_views.mock_detail, name='mock_detail'),
     path('mock/<int:pk>/part/<str:part>/start', mock_views.mock_part_start, name='mock_part_start'),
@@ -140,8 +145,9 @@ urlpatterns = [
     path('prompts/<int:pk>/favorite/', prompt_views.prompt_favorite, name='prompt_favorite'),
     path('feedback/submit', feedback_views.FeedbackCreateView.as_view(), name='feedback_submit'),
     path('survey/submit', feedback_views.SurveyCreateView.as_view(), name='survey_submit'),
+    path('survey/mine', feedback_views.SurveyMineView.as_view(), name='survey_mine'),
 
-    # ---- 词汇 FSRS API ----
+    # ---- Vocabulary FSRS API ----
     path('vocab/sync',   vocab_views.VocabSyncView.as_view(),   name='vocab_sync'),
     path('vocab/cards',  vocab_views.VocabCardsView.as_view(),  name='vocab_cards'),
     path('vocab/review', vocab_views.VocabReviewView.as_view(), name='vocab_review'),
@@ -150,18 +156,18 @@ urlpatterns = [
     path('custom-memory/decks/<int:pk>/start/', custom_memory_views.CustomMemoryDeckStartView.as_view(), name='custom_memory_deck_start'),
     path('custom-memory/review/', custom_memory_views.CustomMemoryReviewView.as_view(), name='custom_memory_review'),
 
-    # ---- 创意工坊 API ----
+    # ---- Creative workshop API ----
     path('creative-workshop/projects/', creative_workshop_views.CreativeWorkshopProjectListView.as_view(), name='creative_workshop_project_list'),
     path('creative-workshop/projects/generate/', creative_workshop_views.CreativeWorkshopProjectGenerateView.as_view(), name='creative_workshop_project_generate'),
     path('creative-workshop/projects/<int:pk>/', creative_workshop_views.CreativeWorkshopProjectDetailView.as_view(), name='creative_workshop_project_detail'),
     path('creative-workshop/projects/<int:pk>/favorite/', creative_workshop_views.CreativeWorkshopProjectFavoriteView.as_view(), name='creative_workshop_project_favorite'),
     path('creative-workshop/projects/<int:pk>/edit/', creative_workshop_views.CreativeWorkshopProjectEditView.as_view(), name='creative_workshop_project_edit'),
 
-    # ---- Markdown 笔记 API ----
+    # ---- Markdown notes API ----
     path('markdown-notes/', markdown_notes_views.MarkdownNoteListView.as_view(), name='markdown_note_list'),
     path('markdown-notes/<int:pk>/', markdown_notes_views.MarkdownNoteDetailView.as_view(), name='markdown_note_detail'),
 
-    # ---- 自定义 AI 模型（BYO）API ----
+    # ---- Custom AI model (BYO) API ----
     path('custom-models/',                custom_model_views.CustomModelListView.as_view(),       name='custom_model_list'),
     path('custom-models/test/',           custom_model_views.CustomModelTestConfigView.as_view(), name='custom_model_test_config'),
     path('custom-models/<int:pk>/',       custom_model_views.CustomModelDetailView.as_view(),     name='custom_model_detail'),
@@ -169,7 +175,7 @@ urlpatterns = [
     path('ai-models/official/test/',      custom_model_views.OfficialModelTestView.as_view(),     name='official_model_test'),
 
     
-    # ---- 助手额外功能 API ----
+    # ---- Assistant extras API ----
     path('assistant/todos/', UserTodoItemViewSet.as_view({'get': 'list', 'post': 'create'}), name='assistant_todos'),
     path('assistant/todos/<int:pk>/', UserTodoItemViewSet.as_view({'get': 'retrieve', 'patch': 'partial_update', 'delete': 'destroy'}), name='assistant_todo_detail'),
     path('assistant/todos/clear-completed/', UserTodoItemViewSet.as_view({'post': 'clear_completed'}), name='assistant_todo_clear_completed'),
@@ -177,20 +183,20 @@ urlpatterns = [
     path('assistant/shortcuts/', UserShortcutViewSet.as_view({'get': 'list', 'post': 'create'}), name='assistant_shortcuts'),
     path('assistant/shortcuts/<int:pk>/', UserShortcutViewSet.as_view({'get': 'retrieve', 'patch': 'partial_update', 'delete': 'destroy'}), name='assistant_shortcut_detail'),
 
-    # ---- 全局助手 API ----
+    # ---- Global assistant API ----
     path('assistant/personal-chat', assistant_views.personal_agent_chat, name='assistant_personal_chat'),
     path('assistant/mcp/capabilities', assistant_views.assistant_mcp_capabilities, name='assistant_mcp_capabilities'),
     path('assistant/mcp/route', assistant_views.assistant_mcp_route, name='assistant_mcp_route'),
     path('assistant/mcp/open-pages', assistant_views.assistant_mcp_open_pages, name='assistant_mcp_open_pages'),
     path('assistant/mcp/react-browser', assistant_views.assistant_mcp_react_browser, name='assistant_mcp_react_browser'),
 
-    # ---- 笔记�?API ----
+    # ---- Notebook API ----
     path('notebooks/',                              notebook_views.NotebookListView.as_view(),      name='notebook_list'),
     path('notebooks/<int:pk>/',                     notebook_views.NotebookDetailView.as_view(),    name='notebook_detail'),
     path('notebooks/<int:pk>/words/',               notebook_views.NotebookWordListView.as_view(),  name='notebook_words'),
     path('notebooks/<int:pk>/words/<int:eid>/',     notebook_views.NotebookWordDetailView.as_view(),name='notebook_word_detail'),
 
-    # ---- 学习计划 API ----
+    # ---- Learning plan API ----
     path('plans/',                                  learning_plan_views.PlanListView.as_view(),         name='plan_list'),
     path('plans/<int:pk>/',                         learning_plan_views.PlanDetailView.as_view(),        name='plan_detail'),
     path('plans/<int:pk>/words/',                   learning_plan_views.PlanWordListView.as_view(),      name='plan_words'),
@@ -207,7 +213,7 @@ urlpatterns = [
     path('vocab/books/',                            learning_plan_views.VocabBookListView.as_view(),     name='vocab_book_list'),
     path('vocab/books/<int:pk>/words/',             learning_plan_views.VocabBookWordsView.as_view(),    name='vocab_book_words'),
 
-    # ---- 管理后台 API ----
+    # ---- Admin backend API ----
     path('admin/feedback', admin_views.AdminFeedbackListView.as_view(), name='admin_feedback_list'),   # reload-trigger
     path('admin/feedback/<int:pk>', admin_views.AdminFeedbackUpdateView.as_view(), name='admin_feedback_update'),
     path('admin/feedback/<int:pk>/delete', admin_views.AdminFeedbackDeleteView.as_view(), name='admin_feedback_delete'),
@@ -228,12 +234,12 @@ urlpatterns = [
     path('admin/banned-ips/<int:pk>',      admin_views.AdminBannedIPDeleteView.as_view(),name='admin_banned_ip_delete'),
     path('admin/users/<int:pk>/ban-ip',    admin_views.AdminUserBanIPView.as_view(),     name='admin_user_ban_ip'),
 
-    # ---- 管理员全站学情分析 API ----
+    # ---- Admin site-wide learning analytics API ----
     path('admin/analytics/overview',       admin_analytics_views.AdminAnalyticsOverviewView.as_view(),   name='admin_analytics_overview'),
     path('admin/analytics/users',          admin_analytics_views.AdminAnalyticsUserListView.as_view(),   name='admin_analytics_users'),
     path('admin/analytics/user/<int:user_id>', admin_analytics_views.AdminAnalyticsUserDetailView.as_view(), name='admin_analytics_user_detail'),
 
-    # ---- 学习分析 API ----
+    # ---- Learning analytics API ----
     path('analytics/vocab',                 analytics_views.VocabAnalyticsView.as_view(),     name='analytics_vocab'),
     path('analytics/scheduled-words',       analytics_views.ScheduledWordsView.as_view(),     name='analytics_scheduled_words'),
     path('analytics/writing',               analytics_views.WritingAnalyticsView.as_view(),   name='analytics_writing'),

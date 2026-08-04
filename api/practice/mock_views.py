@@ -1,20 +1,20 @@
-"""全套模拟 (Full Mock Exam) —— 生成编排 + 考试状态机端点。
+"""Full mock exam - generation orchestration plus the exam state machine endpoints.
 
-数据结构（复用 AIQuestion，无新表）：
-  父行 AIQuestion(skill='mock')
-    content_json     = {'kind': 'mock', 'config': {...生成配置快照...},
+Data structures (AIQuestion is reused, no new tables):
+  Parent row AIQuestion(skill='mock')
+    content_json     = {'kind': 'mock', 'config': {...snapshot of the generation config...},
                         'parts': {slot: {'questionId': int|None}}}
     user_answer_json = {'exam': {part: {'status', 'startedAt', 'deadline', ...}}}
-                       —— 考试进度，服务端权威墙钟（刷新可续答、退出判 0 的依据）
-    ai_feedback_json = 成绩单（finalize 写入，四科 band + 总分）
-  子行 = 听力全套 / 阅读全套 / Task1 图表 / Task2 / 口语会话（parent FK，级联删除）。
+                       -- exam progress, with the server as the authoritative wall clock (the basis for resuming after a refresh and scoring 0 on exit)
+    ai_feedback_json = the score report (written by finalize: four skill bands plus the overall)
+  Child rows = full listening / full reading / Task 1 chart / Task 2 / speaking session (parent FK, cascade delete).
 
-生成槽位 (slot)  : listening / reading / writingTask1 / writingTask2 (+ speaking 懒创建)
-考试部分 (part)  : listening → reading → writing (T1+T2 共用计时) → speaking，顺序强制。
+Generation slots : listening / reading / writingTask1 / writingTask2 (+ speaking, created lazily)
+Exam parts       : listening -> reading -> writing (T1+T2 share one timer) -> speaking, order enforced.
 
-考试规则（2026-07 用户规格）：
-  听 32min / 读 60min / 写 60min（大小作文同一计时）；口语无总时限（前端 5 秒反应规则）；
-  每科只能做一次；作答中可刷新续答（deadline 是服务端墙钟）；退出判 0（forfeit 端点）。
+Exam rules (user specification, 2026-07):
+  listening 32min / reading 60min / writing 60min (both essays on one timer); speaking has no overall limit (the frontend enforces the 5-second reaction rule);
+  each skill can be attempted once; a refresh resumes an in-progress attempt (the deadline is a server wall clock); exiting scores 0 (the forfeit endpoint).
 """
 import random
 from datetime import timedelta
@@ -36,25 +36,25 @@ from api.practice.writing_task2_views import spawn_task2
 
 MOCK_PART_ORDER = ['listening', 'reading', 'writing', 'speaking']
 
-# 各部分考试时长（秒）；speaking 为 None = 无总时限（只有前端的 5 秒反应规则）
+# Duration of each part in seconds; speaking is None = no overall limit (only the frontend's 5-second reaction rule)
 MOCK_PART_DURATION_SEC = {
     'listening': 32 * 60,
     'reading': 60 * 60,
     'writing': 60 * 60,
     'speaking': None,
 }
-# 交卷宽限：deadline 之后仍接受提交的窗口（前端自动交卷 + 网络延迟的余量）
+# Submission grace: how long after the deadline a submission is still accepted (headroom for the frontend's auto-submit plus network latency)
 MOCK_DEADLINE_GRACE_SEC = 60
 
 MOCK_GEN_SLOTS = ['listening', 'reading', 'writingTask1', 'writingTask2']
 
-# Task1 随机池：常规图表占大头，map/flowchart 低频（贴近真题分布）
+# Task 1 random pool: ordinary charts dominate, with map/flowchart rare (matching the real exam's distribution)
 _TASK1_RANDOM_POOL = ['line', 'bar', 'pie', 'horizontal', 'table', 'mixed'] * 2 + ['flowchart', 'map']
 _TASK1_VALID_TYPES = {'line', 'bar', 'pie', 'horizontal', 'table', 'mixed', 'flowchart', 'map'}
 
 TERMINAL_STATES = {'submitted', 'forfeited', 'expired'}
 
-# 子行 skill → 考试部分
+# child row skill -> exam part
 _SKILL_TO_PART = {
     AIQuestion.SKILL_LISTENING: 'listening',
     AIQuestion.SKILL_READING: 'reading',
@@ -63,7 +63,7 @@ _SKILL_TO_PART = {
 }
 
 
-# ── 内部工具 ──────────────────────────────────────────
+# -- Internal helpers ---------------------------------
 
 def _get_parent(user, pk: int, *, for_update: bool = False) -> AIQuestion:
     qs = AIQuestion.objects.select_for_update() if for_update else AIQuestion.objects
@@ -71,7 +71,7 @@ def _get_parent(user, pk: int, *, for_update: bool = False) -> AIQuestion:
 
 
 def _children_map(parent: AIQuestion) -> dict[str, AIQuestion | None]:
-    """slot → 子行。以 content_json.parts 里记录的 questionId 为准。"""
+    """slot -> child row, resolved through the questionId recorded in content_json.parts."""
     parts = ((parent.content_json or {}).get('parts') or {})
     rows = {r.id: r for r in AIQuestion.objects.filter(parent=parent)}
     out: dict[str, AIQuestion | None] = {}
@@ -82,7 +82,7 @@ def _children_map(parent: AIQuestion) -> dict[str, AIQuestion | None]:
 
 
 def _gen_status_for_part(part: str, children: dict) -> str:
-    """考试部分的生成状态：writing 需要 T1+T2 都 ready；speaking 抽题在开始时进行，恒 ready。"""
+    """Generation state of an exam part: writing needs both T1 and T2 ready; speaking draws its questions at start time and is always ready."""
     if part == 'listening':
         rows = [children.get('listening')]
     elif part == 'reading':
@@ -129,11 +129,11 @@ def _part_partially_answered(part: str, children: dict) -> bool:
 
 
 def _settle_exam(parent: AIQuestion, children: dict) -> tuple[dict, bool]:
-    """读时清算：
-    - in_progress 且子行已全部交卷 → submitted（子行提交发生在各科端点，父行只能读时收敛）
-    - in_progress 且过了 deadline + 宽限 → 有部分作答记 submitted（没答的按 0 算），全空记 expired
-    speaking 无 deadline，只走「有 summary → submitted」的推进。
-    返回 (exam, changed)。
+    """Settle on read:
+    - in_progress with every child row submitted -> submitted (children submit through their own endpoints, so the parent can only converge on read)
+    - in_progress and past deadline + grace -> submitted if anything was answered (unanswered counts as 0), expired if entirely blank
+    speaking has no deadline and only advances via 'a summary exists -> submitted'.
+    Returns (exam, changed).
     """
     exam = dict(((parent.user_answer_json or {}).get('exam')) or {})
     changed = False
@@ -170,10 +170,10 @@ def _write_exam(parent: AIQuestion, exam: dict) -> None:
 
 
 def _effective_part_status(part: str, exam: dict, children: dict) -> str:
-    """前端大厅直接可用的部分状态：
-    in_progress / submitted / forfeited / expired（已有考试状态）
-    generating / gen_failed（生成未完 / 失败）
-    locked（前面部分未结束）/ ready（可开始）
+    """Part status, ready for the frontend hub to use directly:
+    in_progress / submitted / forfeited / expired (existing exam states)
+    generating / gen_failed (generation incomplete or failed)
+    locked (an earlier part has not finished) / ready (can be started)
     """
     st = (exam.get(part) or {}).get('status')
     if st in TERMINAL_STATES or st == 'in_progress':
@@ -197,7 +197,7 @@ def _child_view(child: AIQuestion | None) -> dict | None:
     band = None
     fb = child.ai_feedback_json
     if isinstance(fb, dict):
-        # 各科反馈键位不同：听/读 mock 提交存 band；写作批改存 Overall_Band；口语 summary 存 overall
+        # Each skill uses a different feedback key: listening/reading mock submissions store band, writing corrections store Overall_Band, speaking summaries store overall
         raw_band = fb.get('band') or fb.get('Overall_Band') or fb.get('overallBand') or fb.get('overall')
         try:
             band = float(raw_band) if raw_band is not None else None
@@ -217,8 +217,8 @@ def _child_view(child: AIQuestion | None) -> dict | None:
 
 
 def _sanitize_config(data) -> dict:
-    """生成配置快照（白名单字段）。task1Type 的 random 在此处解析定型，
-    这样单科重生成会拿到与首次相同的图表类型。"""
+    """Snapshot of the generation config (whitelisted fields). A random task1Type is resolved and fixed here,
+    so regenerating a single skill gets the same chart type as the first attempt."""
     difficulty = str(data.get('difficulty') or '7.0')
     absurd = 'true' if str(data.get('absurdMode', 'false')).lower() == 'true' else 'false'
     task1_type = str(data.get('task1Type') or 'random').strip().lower()
@@ -266,13 +266,13 @@ _SLOT_SPAWNERS = {
 
 
 def check_mock_child_submittable(child: AIQuestion) -> str | None:
-    """全套模拟子行的提交闸门（submit_ai_question 调用）。
+    """Submission gate for a full-mock child row (called by submit_ai_question).
 
-    返回 None = 放行；返回字符串 = 拒收原因（调用方转 403）。
-    - 部分 in_progress 且未超 deadline+宽限 → 放行
-    - in_progress 但已超时 → 顺手清算，然后拒收
-    - 部分已结束：仅允许「已交卷内容补挂 AI 反馈」（写作批改 / 口语 summary 迟到场景）
-    - 部分未开始 → 拒收（不可提前做）
+    Returns None to allow; returns a string with the reason to reject (the caller turns it into a 403).
+    - part in_progress and within deadline + grace -> allow
+    - in_progress but timed out -> settle it while we are here, then reject
+    - part already finished: only allow AI feedback to be attached to already-submitted content (late writing corrections / speaking summaries)
+    - part not started -> reject (it cannot be attempted early)
     """
     parent = child.parent
     if parent is None or parent.skill != AIQuestion.SKILL_MOCK:
@@ -295,13 +295,13 @@ def check_mock_child_submittable(child: AIQuestion) -> str | None:
             return '该部分已超时，无法提交。'
         return None
     if status in TERMINAL_STATES:
-        # 迟到的 AI 反馈（写作批改结果 / 口语 summary）允许补挂到已交卷内容上
+        # Late AI feedback (a writing correction or a speaking summary) may be attached to already-submitted content
         return None if child.user_answer_json is not None else '该部分已结束，不能再作答。'
     return '该部分尚未开始，不能作答。'
 
 
 def mock_list_snapshot(parent: AIQuestion) -> dict:
-    """题库卡片用的轻量快照：各槽位生成状态 + 四部分考试进度 + 派生总状态。"""
+    """Lightweight snapshot for the bank card: per-slot generation state, the four parts' exam progress, and a derived overall status."""
     children = _children_map(parent)
     exam = dict(((parent.user_answer_json or {}).get('exam')) or {})
     slots = {
@@ -318,20 +318,20 @@ def mock_list_snapshot(parent: AIQuestion) -> dict:
     }
 
 
-# ── 端点 ─────────────────────────────────────────────
+# -- Endpoints ----------------------------------------
 
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def mock_generate(request):
-    """POST /api/mock/generate — 创建全套模拟：父行 + 点火 4 条 AI 生成（202）。
+    """POST /api/mock/generate - create a full mock: the parent row plus 4 AI generations fired off (202).
 
-    口语不在此生成：真题库抽题免费且即时，开始口语部分时由会话建行流程完成。
+    Speaking is not generated here: drawing from the real question bank is free and instant, so the session-creation flow handles it when the speaking part starts.
     """
     try:
         limit = check_rate_limit(request.user.id, 'mock_full', max_calls=2, window=600)
         if limit:
             return limit
-        # 粗余额预检：一套 = 4 条生成，欠费直接拦，避免生成半套
+        # Rough balance pre-check: one paper = 4 generations, so block a user in debt rather than producing half a paper
         if float(request.user.at_balance) <= 0:
             return Response({'error': f'AT 币余额不足({request.user.at_balance})，无法生成全套模拟。'}, status=400)
 
@@ -363,7 +363,7 @@ def mock_generate(request):
                 )
                 parts[slot] = {'questionId': row.id}
         except Exception as exc:
-            # 点火失败：父行标失败（已点火的子行让它跑完，整套删除时级联清理）
+            # Firing failed: mark the parent failed (already-fired children are left to finish and are cleaned up by the cascade when the set is deleted)
             AIQuestion.objects.filter(pk=parent.pk).update(
                 status=AIQuestion.STATUS_FAILED,
                 error_message=f'生成点火失败: {exc}'[:2000],
@@ -384,9 +384,9 @@ def mock_generate(request):
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def mock_detail(request, pk: int):
-    """GET /api/mock/<id> — 大厅数据：生成进度 + 考试状态机 + 各部分入口信息。
+    """GET /api/mock/<id> - hub data: generation progress, exam state machine, and each part's entry information.
 
-    读时收敛：生成聚合状态写回父行；超时的 in_progress 部分清算为 submitted/expired。
+    Converges on read: the aggregate generation state is written back to the parent row, and timed-out in_progress parts settle to submitted/expired.
     """
     try:
         parent = _get_parent(request.user, pk)
@@ -395,7 +395,7 @@ def mock_detail(request, pk: int):
 
     children = _children_map(parent)
 
-    # 生成聚合写回（点火失败的父行保留手写 error_message）
+    # write back the generation aggregate (a parent row that failed to fire keeps its hand-written error_message)
     agg = _aggregate_parent_status(children)
     if agg != parent.status:
         AIQuestion.objects.filter(pk=parent.pk).update(status=agg)
@@ -419,7 +419,7 @@ def mock_detail(request, pk: int):
             entry['task1'] = _child_view(children.get('writingTask1'))
             entry['task2'] = _child_view(children.get('writingTask2'))
         else:
-            slot = part  # listening / reading / speaking 的 slot 与 part 同名
+            slot = part  # the listening / reading / speaking slots share a name with their part
             entry['child'] = _child_view(children.get(slot))
         parts_view[part] = entry
 
@@ -442,10 +442,10 @@ def mock_detail(request, pk: int):
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def mock_part_start(request, pk: int, part: str):
-    """POST /api/mock/<id>/part/<part>/start — 开始（或续答）某部分。
+    """POST /api/mock/<id>/part/<part>/start - start (or resume) a part.
 
-    幂等：已 in_progress 时原样返回既有 deadline —— 刷新/断线重入不重置计时。
-    校验：顺序强制（前面部分必须已结束）+ 该部分生成完毕 + 未做过。
+    Idempotent: when already in_progress it returns the existing deadline unchanged, so a refresh or reconnect does not reset the timer.
+    Validates: order enforcement (earlier parts must have finished) + this part has finished generating + it has not been attempted.
     """
     if part not in MOCK_PART_ORDER:
         return Response({'error': f'未知部分: {part}'}, status=400)
@@ -457,7 +457,7 @@ def mock_part_start(request, pk: int, part: str):
 
             st = dict(exam.get(part) or {})
             if st.get('status') == 'in_progress':
-                _write_exam(parent, exam)  # 清算结果顺手落库
+                _write_exam(parent, exam)  # persist the settlement result while we are here
                 return Response({
                     'part': part, 'exam': st, 'resumed': True,
                     'now': timezone.now().isoformat(),
@@ -495,7 +495,7 @@ def mock_part_start(request, pk: int, part: str):
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def mock_part_forfeit(request, pk: int, part: str):
-    """POST /api/mock/<id>/part/<part>/forfeit — 中途退出，该部分判 0。"""
+    """POST /api/mock/<id>/part/<part>/forfeit - leave mid-exam; this part scores 0."""
     if part not in MOCK_PART_ORDER:
         return Response({'error': f'未知部分: {part}'}, status=400)
     try:
@@ -520,10 +520,10 @@ def mock_part_forfeit(request, pk: int, part: str):
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def mock_finalize(request, pk: int):
-    """POST /api/mock/<id>/finalize — 四部分全部结束后写入成绩单（幂等）。
+    """POST /api/mock/<id>/finalize - write the score report once all four parts have finished (idempotent).
 
     body: {'report': {'bands': {part: band}, 'overall': 6.5, ...}}
-    分数由前端按各科结果计算（听/读换算表在前端，与单科结果页一致）。
+    The scores are computed by the frontend from each skill's result (the listening/reading conversion tables live on the frontend, matching the single-skill result pages).
     """
     try:
         with transaction.atomic():
@@ -581,10 +581,10 @@ def mock_finalize(request, pk: int):
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def mock_part_regenerate(request, pk: int):
-    """POST /api/mock/<id>/regenerate — 重新生成失败的槽位（body: {'slot': ...}）。
+    """POST /api/mock/<id>/regenerate - regenerate a failed slot (body: {'slot': ...}).
 
-    仅允许：该槽位子行 failed（或缺失）、且对应考试部分尚未开始。
-    用父行 config 快照重点火，保证与首次生成同配置（含已定型的 task1Type）。
+    Only allowed when that slot's child row has failed (or is missing) and the corresponding exam part has not started.
+    Re-fires from the parent row's config snapshot, so the configuration matches the first attempt (including the already-resolved task1Type).
     """
     slot = str(request.data.get('slot') or '')
     if slot not in MOCK_GEN_SLOTS:

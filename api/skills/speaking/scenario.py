@@ -1,24 +1,24 @@
 """
-Speaking Scenario Skills — 口语场景角色扮演相关 AI 技能
+Speaking Scenario Skills - AI skills for scenario role-play
 """
 
-# ── 场景干扰选项 (真实难度增强) ──────────────────────────────────────────────
-# 每个可选项注入一段行为指令，让 AI 角色模拟真实英语环境里的听说压力。
-# 由前端"选择性开启"，每个选项还可多选"子选项"细化。传入形如
+# -- Scenario interference options (realism boosters) --------------------------
+# Each option injects a behavioural instruction so the AI character reproduces the listening and speaking pressure of a real English environment.
+# The frontend enables them selectively, and each option can be refined with multiple sub-options. The input looks like
 #   {'accent': ['brummie','scouse'], 'noise': ['pub','office'], 'smalltalk': []}
-# 也兼容旧的列表形式 ['accent','noise'](等价于每项无子选项)。
+# The old list form ['accent','noise'] is also accepted (equivalent to no sub-options on each).
 INTERFERENCE_KEYS = ('accent', 'crosstalk', 'noise', 'audioquality', 'smalltalk')
 
-# 每个干扰项的合法子选项（键须与前端 SCENARIO_SUBOPTIONS 一致）
+# The valid sub-options of each interference item (the keys must match the frontend's SCENARIO_SUBOPTIONS)
 INTERFERENCE_SUBOPTIONS = {
     'accent': ('brummie', 'eastmidlands', 'scouse', 'geordie', 'cockney'),
     'crosstalk': ('fast', 'interrupt', 'overlap'),
     'noise': ('pub', 'canteen', 'office', 'street'),
-    'audioquality': ('phone', 'muffled', 'radio'),  # 音质干扰：前端对 TTS 语音加滤波
-    'smalltalk': (),  # 仅开关，无子选项
+    'audioquality': ('phone', 'muffled', 'radio'),  # Audio-quality interference: the frontend filters the TTS voice
+    'smalltalk': (),  # toggle only, no sub-options
 }
 
-# 子选项 → 注入 AI 提示里的英文描述
+# sub-option -> the English description injected into the AI prompt
 _SUB_LABELS = {
     'accent': {
         'brummie': "Birmingham 'Brummie'",
@@ -43,10 +43,10 @@ _SUB_LABELS = {
         'muffled': "a muffled, low-fidelity channel (as if through a wall)",
         'radio': "a crackly two-way radio",
     },
-    'smalltalk': {},  # 仅开关，无子选项
+    'smalltalk': {},  # toggle only, no sub-options
 }
 
-# 每个干扰项的基础行为指令（子选项在其后补充"Specifically: …"）
+# Each interference item's base behavioural instruction (sub-options append 'Specifically: ...' after it)
 _BASE_FRAGMENTS = {
     'accent': (
         "ACCENT: Play a working-class British local with a strong REGIONAL accent (NOT BBC Received "
@@ -74,11 +74,11 @@ _BASE_FRAGMENTS = {
 
 
 def normalize_modifiers(modifiers):
-    """把前端传来的干扰项（dict 或旧 list）归一化成 {option: [valid subs]}。
+    """Normalise the interference options from the frontend (a dict or the old list) into {option: [valid subs]}.
 
     - dict: {'accent': ['brummie', ...], ...}
-    - list: ['accent', ...] → 每项子选项为空
-    只保留白名单内的 option 和 sub，去重且保序（稳定 singleflight/缓存键）。
+    - list: ['accent', ...] -> each with no sub-options
+    Only whitelisted options and subs are kept, deduplicated and order-preserving (for a stable singleflight and cache key).
     """
     if isinstance(modifiers, dict):
         items = list(modifiers.items())
@@ -88,8 +88,8 @@ def normalize_modifiers(modifiers):
         return {}
 
     out = {}
-    for opt in INTERFERENCE_KEYS:  # 固定顺序
-        # 找出该 option 对应的原始子选项
+    for opt in INTERFERENCE_KEYS:  # fixed order
+        # find the raw sub-options belonging to this option
         raw_subs = None
         for k, v in items:
             if k == opt:
@@ -109,7 +109,7 @@ def normalize_modifiers(modifiers):
 
 
 def _interference_block(modifiers) -> str:
-    """把已开启的干扰项（含子选项）拼成一段系统指令；未开启则返回空串。"""
+    """Assemble the enabled interference items (with their sub-options) into a system instruction; returns an empty string when none are enabled."""
     norm = normalize_modifiers(modifiers)
     if not norm:
         return ""
@@ -132,7 +132,7 @@ def _interference_block(modifiers) -> str:
 
 
 def skill_speaking_check_scenario():
-    """场景内容审核 — 系统指令"""
+    """Scenario content moderation - system instruction"""
     return (
         "You are a content moderation AI for an English learning platform. "
         "Analyze the following scenario description provided by a user for a role-play practice. "
@@ -142,7 +142,7 @@ def skill_speaking_check_scenario():
 
 
 def skill_speaking_scenario_opening(scenario: str, modifiers=None):
-    """场景开场白 — 系统指令"""
+    """Scenario opening line - system instruction"""
     return (
         "You are starting a role-play speaking practice with an English learner.\n"
         f"SCENARIO: {scenario}\n\n"
@@ -156,7 +156,7 @@ def skill_speaking_scenario_opening(scenario: str, modifiers=None):
 
 
 def skill_speaking_scenario_chat(scenario: str, modifiers=None):
-    """场景对话评估 — 系统指令"""
+    """Scenario conversation evaluation - system instruction"""
     return (
         f"You are engaging in a role-play speaking practice with an English learner.\n"
         f"SCENARIO: {scenario}\n\n"
@@ -178,7 +178,7 @@ def skill_speaking_scenario_chat(scenario: str, modifiers=None):
 
 
 def skill_speaking_random_scenario(history_text: str):
-    """随机场景生成 — 系统指令"""
+    """Random scenario generation - system instruction"""
     return (
         "You are an expert IELTS instructor. "
         "The user needs a random role-play scenario for IELTS Speaking practice. "

@@ -10,7 +10,7 @@ from django.utils.translation import gettext_lazy as _
 
 class User(AbstractUser):
     """
-    全面定制化的用户模型
+    The quantity currently held (no record counts as 0).
     """
 
     class MembershipTier(models.TextChoices):
@@ -54,7 +54,7 @@ class User(AbstractUser):
     wechat_openid = models.CharField(max_length=100, blank=True, null=True, unique=True, verbose_name="微信OpenID")
     github_id = models.CharField(max_length=100, blank=True, null=True, unique=True, verbose_name="Github ID")
 
-    # 用于限制单设备登录的 Token ID
+    #A fully customised user model
     jwt_token_id = models.CharField(max_length=100, blank=True, null=True, verbose_name="当前有效的 Token ID")
 
     is_email_verified = models.BooleanField(default=False, verbose_name="邮箱是否验证")
@@ -63,21 +63,21 @@ class User(AbstractUser):
     last_ip = models.GenericIPAddressField(blank=True, null=True, verbose_name="最后登录IP")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="信息最后更新时间")
 
-    # 外观偏好
+    # The token ID used to enforce single-device login
     bg_color = models.CharField(max_length=200, blank=True, null=True, verbose_name="背景颜色/渐变值")
     # Polymorphic: holds either a relative media key ("bg_images/…") for
     # uploads, or an external http(s):// URL pasted by the user.
     bg_image_url = models.CharField(max_length=1000, blank=True, null=True, verbose_name="背景图片URL")
     bg_blur = models.FloatField(default=2.0, verbose_name="背景模糊度(px)")
 
-    # AI生成相关设置
+    # appearance preferences
     ai_generation_retry_count = models.IntegerField(
         default=0,
         verbose_name="AI生成重试次数(0-10)",
         help_text="当AI生成失败时自动重试的次数，范围0-10次。更多重试次数会增加AT币消耗。"
     )
 
-    # 跨端同步的偏好设置
+    # AI generation settings
     target_vocab_name = models.CharField(max_length=100, blank=True, null=True, verbose_name="首选目标生词本")
     language_preference = models.CharField(max_length=10, default='zh', verbose_name="语言偏好(zh/en)")
     ai_provider = models.CharField(max_length=40, default='deepseek', verbose_name="默认AI提供商")

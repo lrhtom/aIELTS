@@ -1,9 +1,9 @@
 """
 Daily check-in with AT coin rewards.
 
-连续签到（streak）为核心：断签清零重算。里程碑奖励基于**连续**天数，
-连续每满 30 天赠 1 张补签卡。补签卡可补回最近 7 天内的漏签（补发基础奖励，
-不触发里程碑），接续连续记录。
+The consecutive check-in streak is the core concept: breaking it resets the count to zero. Milestone rewards are
+based on **consecutive** days, granting 1 makeup card every 30 days in a row. A makeup card can restore a missed
+day within the last 7 (paying the base reward, with no milestone) and reconnects the streak.
 """
 from datetime import date, timedelta
 
@@ -14,13 +14,13 @@ from rest_framework.permissions import IsAuthenticated
 
 from api.models import UserDailyStats, UserDailyLearningTime, UserItem
 
-MAKEUP_WINDOW_DAYS = 7      # 补签可回溯的天数
-MAKEUP_BONUS = 1000         # 补签发放的基础 AT（不含里程碑）
-STREAK_CARD_EVERY = 30      # 连续每满 N 天赠 1 张补签卡
+MAKEUP_WINDOW_DAYS = 7      # How many days back a makeup can reach
+MAKEUP_BONUS = 1000         # Base AT paid by a makeup (excluding milestones)
+STREAK_CARD_EVERY = 30      # 1 makeup card granted every N consecutive days
 
 
 def _compute_bonus(streak: int) -> int:
-    """基于**连续**签到天数计算奖励；断签后 streak 重置，里程碑随之重来。"""
+    """Compute rewards from the **consecutive** check-in count; breaking the streak resets it and the milestones start over."""
     bonus = 1000  # base
     if streak % 7 == 0:
         bonus += 10_000
@@ -36,13 +36,13 @@ def _compute_bonus(streak: int) -> int:
 
 
 def _streak_ending(user, day: date) -> int:
-    """截至 day（含）的连续签到天数；day 未签到则返回 0。"""
+    """The consecutive check-in count up to and including `day`; returns 0 when `day` itself was missed."""
     s = UserDailyStats.objects.filter(user=user, date=day, is_checked_in=True).first()
     return s.checkin_streak if s else 0
 
 
 def _recompute_streaks_from(user, start_date: date) -> None:
-    """补签后重算 start_date..today 每一天的 checkin_streak（范围很小，≤ 窗口天数）。"""
+    """After a makeup, recompute checkin_streak for every day from start_date to today (a small range, at most the window size)."""
     today = date.today()
     running = _streak_ending(user, start_date - timedelta(days=1))
     stats_map = {
@@ -69,7 +69,7 @@ def _recompute_streaks_from(user, start_date: date) -> None:
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def daily_checkin(request):
-    """执行每日签到并发放 AT 币；连续满 30 天额外赠补签卡。"""
+    """Perform the daily check-in and pay out AT; 30 consecutive days additionally grants a makeup card."""
     today = date.today()
     user = request.user
 
@@ -85,11 +85,11 @@ def daily_checkin(request):
                 'today_bonus': stats.checkin_bonus,
             })
 
-        # 连续签到天数：昨天签到则接续，否则从 1 开始
+        # Consecutive days: continue the streak if yesterday was checked in, otherwise start again at 1
         new_streak = _streak_ending(user, today - timedelta(days=1)) + 1
         bonus = _compute_bonus(new_streak)
 
-        # 累计签到总数（仅用于展示）
+        # Lifetime check-in total (display only)
         prev_total = UserDailyStats.objects.filter(
             user=user, is_checked_in=True
         ).exclude(date=today).count()
@@ -104,13 +104,13 @@ def daily_checkin(request):
         stats.is_makeup = False
         stats.save()
 
-        # 连续每满 30 天赠 1 张补签卡
+        # 1 makeup card granted every 30 consecutive days
         card_awarded = 0
         if new_streak % STREAK_CARD_EVERY == 0:
             UserItem.grant(user, UserItem.ItemType.MAKEUP_CARD, 1)
             card_awarded = 1
 
-        # 发放 AT 币
+        # pay out the AT
         from api.models import TransactionRecord
         TransactionRecord.record(
             user, TransactionRecord.Currency.AT_COIN, bonus,
@@ -135,7 +135,7 @@ def daily_checkin(request):
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def makeup_checkin(request):
-    """使用补签卡补回最近 7 天内的漏签日；补发基础奖励并接续连续记录。"""
+    """Use a makeup card to restore a missed day within the last 7; pays the base reward and reconnects the streak."""
     user = request.user
     today = date.today()
 
@@ -147,7 +147,7 @@ def makeup_checkin(request):
     except ValueError:
         return JsonResponse({'ok': False, 'message': '日期格式无效'}, status=400)
 
-    # 范围校验：过去、且在最近 7 天内、且不早于注册日
+    # Range check: in the past, within the last 7 days, and not before the registration date
     if target >= today:
         return JsonResponse({'ok': False, 'message': '只能补签过去的日期'}, status=400)
     if target < today - timedelta(days=MAKEUP_WINDOW_DAYS):
@@ -161,13 +161,13 @@ def makeup_checkin(request):
         if existing and existing.is_checked_in:
             return JsonResponse({'ok': False, 'message': '这一天已经签到过了'}, status=400)
 
-        # 先扣卡，库存不足直接拒绝
+        # Deduct the card first and refuse outright when there is none in stock
         if not UserItem.consume(user, UserItem.ItemType.MAKEUP_CARD, 1):
             return JsonResponse({'ok': False, 'message': '补签卡不足，去商城购买或连续签到获取吧'}, status=402)
 
         count_upto = UserDailyStats.objects.filter(
             user=user, is_checked_in=True, date__lte=target
-        ).count() + 1  # 含本次补签
+        ).count() + 1  # including this makeup
 
         if existing:
             existing.is_checked_in = True
@@ -184,10 +184,10 @@ def makeup_checkin(request):
                 has_activity=True,
             )
 
-        # 重算受影响区间的连续天数
+        # recompute the streak over the affected range
         _recompute_streaks_from(user, target)
 
-        # 发放补签基础奖励
+        # pay the makeup's base reward
         from api.models import TransactionRecord
         TransactionRecord.record(
             user, TransactionRecord.Currency.AT_COIN, MAKEUP_BONUS,
@@ -216,7 +216,7 @@ def checkin_status(request):
     today_stat = UserDailyStats.objects.filter(user=user, date=today).first()
     today_checked = today_stat is not None and today_stat.is_checked_in
 
-    # 当前连续签到天数：今天已签用今天的；否则用昨天的（今天仍可继续）
+    # Current streak: today's value if today is already checked in, otherwise yesterday's (today can still continue it)
     if today_checked:
         current_streak = today_stat.checkin_streak
     else:
@@ -225,7 +225,7 @@ def checkin_status(request):
     # Total check-ins
     total_checkins = UserDailyStats.objects.filter(user=user, is_checked_in=True).count()
 
-    # 补签卡数量
+    # makeup card count
     makeup_cards = UserItem.count(user, UserItem.ItemType.MAKEUP_CARD)
 
     # Calendar data: all dates from registration to today with activity

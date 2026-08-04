@@ -57,7 +57,7 @@ class SingleDeviceJWTAuthentication(JWTAuthentication):
 
     def get_user(self, validated_token):
         user = super().get_user(validated_token)
-        # 校验 Token 内含的 jwt_token_id 是否与数据库一致（单设备登录）
+        # Check that the jwt_token_id carried in the token matches the database (single-device login)
         token_id_in_jwt = validated_token.get('jwt_token_id')
         if not token_id_in_jwt or str(user.jwt_token_id) != str(token_id_in_jwt):
             raise AuthenticationFailed('该账号已在其他设备登录，请重新登录', code='token_invalidated')

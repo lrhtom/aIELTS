@@ -1,12 +1,12 @@
 """
-AI Skills — 所有 AI 技能提示的集中管理模块
+AI Skills - the central module for every AI skill prompt
 =============================================
-按功能域分区:
-  speaking/  — 口语练习
-  writing/   — 写作练习
-  listening/ — 听力练习
-  assistant/ — 个人 Agent / Router / React Agent
-  creative/  — 创意工坊
+Partitioned by domain:
+  speaking/  - speaking practice
+  writing/   - writing practice
+  listening/ - listening practice
+  assistant/ - the personal agent / router / react agent
+  creative/  - the creative workshop
 """
 
 from .speaking import *  # noqa: F401,F403

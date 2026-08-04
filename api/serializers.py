@@ -11,6 +11,22 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
         model = User
         fields = ('id', 'username', 'email', 'password', 'nickname')
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # ModelSerializer automatically attaches a UniqueValidator to username from the model's unique
+        # constraint. Field-level validation runs before validate(), so on a duplicate username the client
+        # receives {"username": ["A user with that username already exists."]} and the REGISTER_TAKEN in
+        # validate() below is never reached - while the frontend (RegisterPage.tsx) relies on matching
+        # REGISTER_TAKEN to show its 'already taken' message. A duplicate email goes through validate() and
+        # produces REGISTER_TAKEN, but a duplicate username does not, so the two paths disagree.
+        # This surgically removes the UniqueValidator (keeping the username's format and length checks) and
+        # leaves the uniqueness decision entirely to validate(), so the error code is consistent externally.
+        from rest_framework.validators import UniqueValidator
+        self.fields['username'].validators = [
+            v for v in self.fields['username'].validators
+            if not isinstance(v, UniqueValidator)
+        ]
+
     def validate(self, data):
         username = data.get('username')
         email = (data.get('email') or '').strip().lower() or None
@@ -38,14 +54,14 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
         )
         user.set_password(validated_data['password'])
         user.save()
-        # 新用户注册赠送 1 张补签卡
+        # new users are given 1 makeup card on registration
         from api.models import UserItem
         UserItem.grant(user, UserItem.ItemType.MAKEUP_CARD, 1)
         return user
 
 class UserSerializer(serializers.ModelSerializer):
     """
-    用于返回给前端的用户详细信息
+    Detailed user information returned to the frontend
     """
     atBalance = serializers.IntegerField(source='at_balance', read_only=True)
     createdAt = serializers.DateTimeField(source='date_joined', read_only=True)
@@ -58,7 +74,7 @@ class UserSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = User
-        # 除去了密码等敏感字段
+        # sensitive fields such as the password are excluded
         fields = (
             'id', 'username', 'email', 'nickname', 'avatar_url',
             'target_score', 'target_listening', 'target_reading', 'target_writing', 'target_speaking',
@@ -85,13 +101,13 @@ class FeedbackSerializer(serializers.ModelSerializer):
 from .models import SurveyResponse
 
 class SurveySerializer(serializers.ModelSerializer):
-    """问卷提交 + 管理端读取共用。
+    """Shared by survey submission and admin reads.
 
-    Part B 的 8 项评分必填且必须为 1-5；Part A / Part C 可选。username/user 由
-    视图在 perform_create 时注入，前端不可写。
+    Part B's 8 ratings are required and must be 1-5; Parts A and C are optional. username/user are injected
+    by the view in perform_create and cannot be written by the frontend.
     """
 
-    # Part B 评分字段（必须 1-5）
+    # Part B rating fields (must be 1-5)
     RATING_FIELDS = (
         'q_all_skills', 'q_reading_relevant', 'q_listening_clear',
         'q_speaking_anxiety', 'q_writing_feedback', 'q_vocab_memory',
@@ -124,7 +140,7 @@ class SurveySerializer(serializers.ModelSerializer):
         return value
 
     def validate(self, data):
-        # Part B 全部必填、范围 1-5。用 partial 更新（管理端不会走此序列化器写入）也安全。
+        # Part B is entirely required, range 1-5. Safe under a partial update too (the admin side never writes through this serializer).
         for f in self.RATING_FIELDS:
             v = data.get(f)
             if v is None or not (1 <= int(v) <= 5):

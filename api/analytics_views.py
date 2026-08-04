@@ -110,7 +110,7 @@ class VocabAnalyticsView(APIView):
                 .filter(user=request.user)
                 .annotate(word_count=Count('entries'))
                 .values('id', 'name', 'word_count')
-                # 收藏优先：已收藏排最前，后收藏的更靠前；其余按创建时间倒序（与前端下拉框口径一致）。
+                # Favorites first, most recently favorited higher; everything else by descending creation time (matching the frontend dropdowns).
                 .order_by(F('favorited_at').desc(nulls_last=True), '-created_at')
             )
             return Response({'plans': list(plans)})
@@ -130,7 +130,7 @@ class VocabAnalyticsView(APIView):
                 'total_studied': 0,
             })
 
-        # 只统计当前计划中实际存在的单词，排除已从计划删除但 FSRS 记录残留的幽灵卡片
+        # Count only words actually present in the current plan, excluding ghost cards whose FSRS record outlived their removal from the plan
         plan_words = set(plan.entries.values_list('word', flat=True))
         cards = VocabFSRS.objects.filter(
             user=request.user,
@@ -140,8 +140,8 @@ class VocabAnalyticsView(APIView):
 
         total_studied = cards.exclude(state=0).count()
 
-        # 复习间隔分布：距下次复习还剩多少天（due - now）
-        # 负数 = 已过期待复习，0 = 今天，正数 = 未来
+        # Review interval distribution: how many days until the next review (due - now)
+        # negative = overdue, 0 = today, positive = in the future
         import math
         from django.utils import timezone
         now = timezone.now()
@@ -157,16 +157,16 @@ class VocabAnalyticsView(APIView):
             for d, c in sorted(sched.items())
         ]
 
-        # 娴熟度分布：基于 FSRS stability（记忆稳定性天数）分级
-        # stability 表示在当前稳定性下，记忆保留率降到 90% 时需要的天数
+        # Mastery distribution: graded by FSRS stability (memory stability in days)
+        # stability is the number of days it takes for retention to fall to 90% at the current stability
         MASTERY_LEVELS = [
             # (level, label, min_stability, max_stability)
-            (0, 'unlearned',  None, None),   # 未学习（无 FSRS 记录或 state=0）
-            (1, 'beginner',   0,    3),      # 初识：stability < 3天
-            (2, 'familiar',   3,    14),     # 熟悉：3-14天
-            (3, 'solid',      14,   60),     # 巩固：14-60天
-            (4, 'mastered',   60,   150),    # 掌握：60-150天
-            (5, 'expert',     150,  None),   # 精通：>150天
+            (0, 'unlearned',  None, None),   # Not studied (no FSRS record, or state=0)
+            (1, 'beginner',   0,    3),      # Introduced: stability < 3 days
+            (2, 'familiar',   3,    14),     # Familiar: 3-14 days
+            (3, 'solid',      14,   60),     # Consolidated: 14-60 days
+            (4, 'mastered',   60,   150),    # Mastered: 60-150 days
+            (5, 'expert',     150,  None),   # Expert: >150 days
         ]
         mastery = {lvl: 0 for lvl in range(6)}
 
@@ -188,7 +188,7 @@ class VocabAnalyticsView(APIView):
             else:
                 mastery[5] += 1
 
-        # 计划中没有 FSRS 记录的单词视为未学习
+        # Words in the plan with no FSRS record count as not studied
         if total_words > fsrs_word_count:
             mastery[0] += total_words - fsrs_word_count
 
@@ -341,18 +341,18 @@ class WritingAnalyticsView(APIView):
 class SpeakingAnalyticsView(APIView):
     """GET /api/analytics/speaking
 
-    数据源 = AI 题库里的 speaking 会话，且只统计已生成 summary 报告的行
-    （ai_feedback_json 非空）——聊到一半退出、没出总结界面的会话不计入。
+    Data source = the speaking sessions in the AI bank, and only rows that produced a summary report
+    (a non-empty ai_feedback_json) - sessions abandoned mid-conversation, with no summary screen, are excluded.
 
-    ai_feedback_json 由前端报告页写入，schema:
+    ai_feedback_json is written by the frontend report page; schema:
       { "mode": "part1", "overall": 6.5,
         "dims": {"accuracy":6,"pronunciation":6.5,...}, "rounds": 8 }
 
     Response:
     {
-        "trend": [ {id, date, mode, overall, dims{...}} ... ]  # 时间升序
-        "skills_avg": { dim: 均分 },   # 各维度跨会话平均（>0 的才计）
-        "by_mode": { mode: 次数 },
+        "trend": [ {id, date, mode, overall, dims{...}} ... ]  # ascending by time
+        "skills_avg": { dim: average },   # each dimension averaged across sessions (only values > 0 count)
+        "by_mode": { mode: count },
         "total_sessions": N
     }
     """
@@ -420,9 +420,9 @@ class SpeakingAnalyticsView(APIView):
 class PracticeAnalyticsView(APIView):
     """GET /api/analytics/practice
 
-    2026-07-17 起统计口径（用户规格）：听/读只统计**完整 40 题全套卷**
-    （subtype='full'，含全套模拟的子卷），单题型/单篇/单 section 不计入；
-    展示层按雅思 9 分制换算（换算表在前端 utils/ielts_band.ts，后端只给 correct/total）。
+    Scope since 2026-07-17 (user specification): listening and reading count only **complete 40-question papers**
+    (subtype='full', including the children of a full mock); single question types, single passages and single sections are excluded.
+    The display layer converts to the IELTS 9-band scale (the conversion table lives in the frontend's utils/ielts_band.ts; the backend only supplies correct/total).
 
     Aggregates per-skill accuracy from full-set AIQuestion attempts:
       - Overall: total_questions, correct_questions, accuracy, attempts
@@ -515,7 +515,7 @@ class PracticeAnalyticsView(APIView):
             'attempts': combined_attempts,
         }
 
-        # ── 全套模拟总分统计：已 finalize 的成绩单（ai_feedback_json={bands, overall}）──
+        # -- Full mock overall statistics: finalized score reports (ai_feedback_json={bands, overall}) --
         mock_reports = []
         mock_qs = (
             AIQuestion.objects

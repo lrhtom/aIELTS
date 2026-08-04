@@ -49,7 +49,7 @@ def _delete_media_file(key_or_url: str):
 
 class BackgroundSettingsView(APIView):
     """
-    获取 / 更新用户背景偏好设置。
+    Get or update the user's background preferences.
     """
     permission_classes = [IsAuthenticated]
 
@@ -74,7 +74,7 @@ class BackgroundSettingsView(APIView):
             val = data['bg_image_url'] or None
             new_val = val if val != '' else None
             user.bg_image_url = new_val
-            # 仅删除自己上传的文件（URL 含 bg_images/ 标记），外链不处理。
+            # Only delete files we uploaded ourselves (the URL contains the bg_images/ marker); external links are left alone.
             if old_url and 'bg_images/' in old_url and new_val != old_url:
                 _delete_media_file(old_url)
 
@@ -97,7 +97,7 @@ class BackgroundSettingsView(APIView):
 
 class BackgroundImageUploadView(APIView):
     """
-    上传背景图片，返回可持久化 URL。
+    Upload a background image and return a persistable URL.
     """
     permission_classes = [IsAuthenticated]
 
@@ -117,17 +117,17 @@ class BackgroundImageUploadView(APIView):
         file = request.FILES['image']
         user = request.user
 
-        # 验证类型
+        # validate the type
         mime = mimetypes.guess_type(file.name)[0]
         if mime not in self.ALLOWED_TYPES:
             return Response({'error': '不支持的文件类型，仅支持 jpg/png/gif/webp'}, status=status.HTTP_400_BAD_REQUEST)
 
-        # 验证大小
+        # validate the size
         if file.size > self.MAX_SIZE:
             return Response({'error': '图片不能超过 10MB'}, status=status.HTTP_400_BAD_REQUEST)
 
         try:
-            # 处理图片：限制最大分辨率 2560x1440，避免超大图。
+            # Process the image: cap the resolution at 2560x1440 so it cannot be enormous.
             img = Image.open(file)
             img.verify()
             file.seek(0)
@@ -135,8 +135,8 @@ class BackgroundImageUploadView(APIView):
 
             uid = uuid.uuid4().hex[:10]
             if img.format == 'GIF' and getattr(img, 'is_animated', False):
-                # 多帧 GIF 原样保存：JPEG 重编码只保留第一帧，动画丢失。
-                # 体积上限由 MAX_SIZE 控制（10MB），不做分辨率压缩。
+                # Multi-frame GIFs are stored as-is: re-encoding to JPEG would keep only the first frame and lose the animation.
+                # The size cap is enforced by MAX_SIZE (10MB), with no resolution compression.
                 file.seek(0)
                 filename = f'bg_images/user_{user.id}_{uid}.gif'
                 saved_path = default_storage.save(filename, ContentFile(file.read()))
@@ -166,10 +166,10 @@ class BackgroundImageUploadView(APIView):
             # resolve the same row without polluting each other.
             old_key = user.bg_image_url
             user.bg_image_url = saved_path
-            user.bg_color = None  # 图片优先，清除纯色背景
+            user.bg_color = None  # the image wins, so clear any solid-colour background
             user.save(update_fields=['bg_image_url', 'bg_color'])
 
-            # 删除旧背景图文件（仅当上一版是自己上传的，判别标志是含 bg_images/）
+            # Delete the old background file (only when the previous one was our own upload, identified by the bg_images/ marker)
             if old_key and 'bg_images/' in old_key:
                 _delete_media_file(old_key)
 

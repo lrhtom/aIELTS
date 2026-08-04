@@ -33,7 +33,7 @@ class UserShortcut(models.Model):
 
 
 class CreativeWorkshopPage(models.Model):
-    """用户在创意工坊中生成的学习网页。"""
+    """ -- Passage-position style (the real exam's difficulty progression: P1 facts -> P2 structure -> P3 opinion) --"""
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,

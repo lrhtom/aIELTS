@@ -1,7 +1,7 @@
-"""补签卡上线的数据迁移：
-1) 商城上架"补签卡"商品（10000 AT/张）；
-2) 给每位存量用户发 1 张补签卡；
-3) 回填历史 UserDailyStats.checkin_streak（连续签到天数）。
+"""Data migration for the makeup card launch:
+1) list the makeup card in the store (10000 AT each);
+2) give every existing user 1 makeup card;
+3) backfill the historical UserDailyStats.checkin_streak (consecutive check-in days).
 """
 from django.db import migrations
 
@@ -12,7 +12,7 @@ def forwards(apps, schema_editor):
     StoreProduct = apps.get_model('api', 'StoreProduct')
     UserDailyStats = apps.get_model('api', 'UserDailyStats')
 
-    # 1) 商城上架补签卡（按名称幂等）
+    # 1) list the makeup card in the store (idempotent by name)
     StoreProduct.objects.get_or_create(
         name='补签卡',
         defaults={
@@ -25,13 +25,13 @@ def forwards(apps, schema_editor):
         },
     )
 
-    # 2) 给每位存量用户发 1 张补签卡（已有记录则跳过，保证幂等）
+    # 2) give every existing user 1 makeup card (skipped when a record exists, keeping it idempotent)
     for uid in User.objects.values_list('id', flat=True).iterator():
         UserItem.objects.get_or_create(
             user_id=uid, item_type='makeup_card', defaults={'quantity': 1}
         )
 
-    # 3) 回填历史连续签到天数（按用户、日期升序累计；断一天即清零重来）
+    # 3) backfill the historical streak (per user, accumulating in date order; one missed day resets it)
     rows = list(
         UserDailyStats.objects
         .filter(is_checked_in=True)
@@ -60,7 +60,7 @@ def forwards(apps, schema_editor):
 
 
 def backwards(apps, schema_editor):
-    # 数据回填不可逆；仅下架补签卡商品，保留用户已持有的物品与已回填的 streak。
+    # The data backfill is irreversible; this only delists the makeup card, keeping the items users already hold and the backfilled streaks.
     StoreProduct = apps.get_model('api', 'StoreProduct')
     StoreProduct.objects.filter(name='补签卡', reward_type='MAKEUP_CARD').delete()
 

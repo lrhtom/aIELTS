@@ -1,32 +1,32 @@
 """
-Reading Generation Skills — 阅读出题相关 AI 技能模板
+Reading Generation Skills - AI skill templates for reading question generation
 
-覆盖 IELTS Academic Reading 官方 11 种题型 + 综合套题 (3 篇 passage)。
+Covers the 11 official IELTS Academic Reading question types plus the combined paper (3 passages).
 
-所有模板均使用 .format() 插值。共用参数:
-    - difficulty        雅思 Band 目标 (6.0-8.5)
-    - tone_instruction  语气指令 (含 absurd_mode)
-    - vocab_instruction 目标词汇指令 (可为空串)
-    - marker_rule       **word** 标注规则 (可为空串)
-    - topic             题材 (来自 READING_TOPIC_POOL, 或 'random')
-    - topic_instruction 派生自 topic 的具体指令
+Every template is interpolated with .format(). Shared parameters:
+    - difficulty        the target IELTS band (6.0-8.5)
+    - tone_instruction  the tone instruction (including absurd_mode)
+    - vocab_instruction the target-vocabulary instruction (may be an empty string)
+    - marker_rule       the **word** annotation rule (may be an empty string)
+    - topic             the subject matter (from READING_TOPIC_POOL, or 'random')
+    - topic_instruction the concrete instruction derived from topic
 
-题型键 (READING_QUESTION_TYPES):
-    - multiple_choice   4 选 1
-    - true_false        True / False / Not Given (或 easy 二选一)
-    - yes_no            Yes / No / Not Given (观点判断, 区别于 TFNG)
-    - matching_headings 段落配标题 (需要 passage 分段 [A]-[G])
-    - matching_info     信息在哪段
-    - matching_features 分类归属 (人物 / 理论 / 类别)
-    - matching_sentence 句子头尾配对
-    - sentence_completion   句子填空 (from passage)
-    - summary_completion    摘要段落填空
-    - note_completion       笔记 / 表格 / 流程图填空
-    - short_answer          简答题 (from passage, 词数限制)
+Question type keys (READING_QUESTION_TYPES):
+    - multiple_choice   1 of 4
+    - true_false        True / False / Not Given (or 1 of 2 on easy)
+    - yes_no            Yes / No / Not Given (judging opinions, distinct from TFNG)
+    - matching_headings matching headings to paragraphs (needs the passage split into [A]-[G])
+    - matching_info     which paragraph contains the information
+    - matching_features classification (people / theories / categories)
+    - matching_sentence matching sentence beginnings to endings
+    - sentence_completion   sentence gap-fill (from the passage)
+    - summary_completion    summary paragraph gap-fill
+    - note_completion       note / table / flowchart gap-fill
+    - short_answer          short answer (from the passage, with a word limit)
 """
 
-# ── 题材池 ─────────────────────────────────────────────
-# 真雅思 Academic Reading 高频话题, 学术 quasi-academic 风格
+# -- Topic pool ---------------------------------------
+# Frequent real IELTS Academic Reading topics, in a quasi-academic style
 READING_TOPIC_POOL = {
     'archaeology':        'Archaeology and ancient civilisations',
     'marine_biology':     'Marine biology and ocean ecosystems',
@@ -50,15 +50,15 @@ READING_TOPIC_POOL = {
     'psychology_work':    'Workplace psychology and productivity',
 }
 
-# 每种题型的题目数 (真雅思单题型 5 题为 practice unit; 综合模式用大数)
+# Questions per type (5 is the real IELTS practice unit for a single type; combined mode uses a larger number)
 READING_QUESTION_COUNT_DEFAULT = 5
 
-# 综合套题参数 — 真题分布 P1=13, P2=13, P3=14, 全卷 40 题
+# Combined paper parameters - the real distribution is P1=13, P2=13, P3=14, for 40 questions in total
 READING_FULL_PASSAGE_COUNT = 3
 READING_FULL_QUESTIONS_BY_PASSAGE = {1: 13, 2: 13, 3: 14}
 
-# ── 共用 preamble ─────────────────────────────────────
-# 每个题型模板都用它开头 (通过 .format 传入)
+# -- Shared preamble ----------------------------------
+# Every question-type template opens with it (passed in via .format)
 READING_COMMON_PREAMBLE = """You are an IELTS Academic examiner writing authentic Cambridge-style reading material.
 
 TARGET LEVEL: IELTS Band {difficulty}
@@ -78,7 +78,7 @@ PASSAGE REQUIREMENTS:
 - Do NOT invent scholarly references or fake author names. If citing research, use vague attribution like "recent studies", "a 2019 survey".
 """
 
-# 段落规则：普通题型用连续段，特定题型 (headings / matching_info) 要求带 [A]-[G] 标签
+# Paragraph rule: ordinary types use continuous paragraphs, while specific types (headings / matching_info) require [A]-[G] labels
 _PARAGRAPH_RULE_PLAIN = "5-7 paragraphs, separated by blank lines. Do NOT prefix paragraphs with letters."
 _PARAGRAPH_RULE_LABELLED = "EXACTLY 6 paragraphs, each starting on its own line with a label in square brackets on its own line: [A]\\n<paragraph text>\\n\\n[B]\\n<paragraph text>\\n\\n... up to [F]. The label MUST appear before the paragraph text."
 
@@ -142,7 +142,7 @@ Output STRICTLY this JSON:
 """
 )
 
-# ── 3. Yes / No / Not Given (观点判断) ─────────────────
+# -- 3. Yes / No / Not Given (judging opinions) -------
 SKILL_READING_YNNG_TEMPLATE = (
     READING_COMMON_PREAMBLE +
     """
@@ -211,7 +211,7 @@ Output STRICTLY this JSON:
 """
 )
 
-# ── 5. Matching Information (信息在哪段) ───────────────
+# -- 5. Matching Information (which paragraph) --------
 SKILL_READING_MATCHING_INFO_TEMPLATE = (
     READING_COMMON_PREAMBLE +
     """
@@ -240,7 +240,7 @@ Output STRICTLY this JSON:
 """
 )
 
-# ── 6. Matching Features (分类归属) ────────────────────
+# -- 6. Matching Features (classification) ------------
 SKILL_READING_MATCHING_FEATURES_TEMPLATE = (
     READING_COMMON_PREAMBLE +
     """
@@ -445,9 +445,9 @@ Output STRICTLY this JSON:
 )
 
 
-# ── 综合套题 (single passage inside a 3-passage test) ─
-# 综合模式一次调 AI 只生成 1 篇 passage + ~13 题, 混合 2-3 种题型。
-# 上层 view 会并发调 3 次生成 3 篇 passage 拼成完整测试。
+# -- Combined paper (a single passage inside a 3-passage test) --
+# In combined mode one AI call generates 1 passage plus about 13 questions, mixing 2-3 question types.
+# The view layer calls it 3 times concurrently and assembles the 3 passages into a complete test.
 SKILL_READING_FULL_PASSAGE_TEMPLATE = (
     READING_COMMON_PREAMBLE.replace(
         '- Length: 400-550 words (single-type practice mode).',
@@ -493,11 +493,11 @@ Output STRICTLY this JSON:
 )
 
 
-# ── 综合套题·两阶段生成 (2026-07-17) ─────────────────────────────────────────
-# 单次调用要求 900 词文章 + 13 题 + 多套 bank 时，deepseek-v4-pro 的推理输出
-# 会把响应顶破 max_tokens (finish_reason=length)，或者模型偷工减料把 bank 留空。
-# 拆成两阶段：阶段一只生成文章（~1.5K token 输出），阶段二把文章作为输入只生成
-# 题目 JSON（禁止回显文章），单次输出减半，两阶段各自独立重试。
+# -- Combined paper, two-stage generation (2026-07-17) ----------------------
+# Asking for a 900-word passage, 13 questions and several banks in a single call lets deepseek-v4-pro's reasoning
+# output blow past max_tokens (finish_reason=length), or the model cuts corners and leaves the bank empty.
+# Split into two stages: stage one produces only the passage (~1.5K output tokens), and stage two feeds that
+# passage in and produces only the questions JSON (forbidden from echoing the passage). Each call's output is
 
 SKILL_READING_FULL_PASSAGE_TEXT_TEMPLATE = (
     READING_COMMON_PREAMBLE.replace(
@@ -556,10 +556,10 @@ Output STRICTLY this JSON:
 """
 
 
-# ── Full 模式各题型的 payload/questions 具体 schema ──────────────────────────
-# 历史教训 (2026-07-17): full prompt 里只写 "type-specific fields" 这种模糊描述，
-# 模型不知道 bank 字段的确切形状，经常留空 → 空 Categories / 空 Word bank 废卷。
-# 这里给每个题型一段紧凑的具体 schema，_build_full_passage_prompt 按 mix 拼进 prompt。
+# halved and the two stages retry independently.
+# -- The concrete payload/questions schema of each type in full mode ---------
+# Lesson learned (2026-07-17): with only a vague 'type-specific fields' in the full prompt, the model does not
+# know the bank field's exact shape and frequently leaves it empty -> dud papers with empty Categories or word banks.
 READING_FULL_SECTION_SCHEMAS: dict = {
     'multiple_choice': (
         'payload: {} (empty). Each question: {"id": N, "question": "...", '
@@ -618,8 +618,8 @@ READING_FULL_SECTION_SCHEMAS: dict = {
 }
 
 
-# ── 题型注册表 ─────────────────────────────────────────
-# key = subtype 存到 AIQuestion; value = (template, needs_word_limit, needs_labelled_paragraphs)
+# Each type now gets a compact concrete schema here, and _build_full_passage_prompt splices them in by mix.
+# -- Question-type registry ---------------------------
 READING_QUESTION_TYPES = {
     'multiple_choice':     (SKILL_READING_MCQ_TEMPLATE,               False, False),
     'true_false':          (SKILL_READING_TFNG_TEMPLATE,              False, False),
@@ -635,7 +635,7 @@ READING_QUESTION_TYPES = {
 }
 
 
-# ── 篇位风格 (真题难度递进: P1 事实 → P2 结构 → P3 观点) ──
+# key = the subtype stored on AIQuestion; value = (template, needs_word_limit, needs_labelled_paragraphs)
 READING_PASSAGE_FLAVOR = {
     1: (
         "Passage 1 (easiest): accessible, descriptive and FACTUAL — natural history, an invention, "
