@@ -165,7 +165,21 @@ def _plan_dict(plan: LearningPlan, word_count: int | None = None, user=None, det
     
     if user:
         # Use the shared FSRS distribution logic, so the list page and detail page agree.
-        all_cards = list(VocabFSRS.objects.filter(user=user, plan_id=plan.pk).order_by('due'))
+        #
+        # Scoped to words STILL IN THE PLAN. VocabFSRS.plan_id is a plain integer,
+        # not a foreign key, so nothing cascades: both delete endpoints clean the
+        # card up explicitly, but rows orphaned before that cleanup existed are
+        # still in the database (338 of them on 2026-08-04). Counting them
+        # inflated today's progress and could even put a deleted word into the
+        # session preview. PlanStartView and the analytics view already filter
+        # this way; this keeps the plan card in step with what studying actually
+        # serves.
+        plan_words = list(plan.entries.values_list('word', flat=True))
+        all_cards = list(
+            VocabFSRS.objects
+            .filter(user=user, plan_id=plan.pk, word__in=plan_words)
+            .order_by('due')
+        ) if plan_words else []
         studied_cards, session_cards, _ = _build_today_summary(plan, all_cards)
         has_activity_today = _has_activity_today(all_cards, today=today)
 
