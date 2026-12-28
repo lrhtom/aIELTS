@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
-import { mount, unmount, flushSync } from 'svelte';
-import { get } from 'svelte/store';
-import PasswordSection from '../lib/components/settings/PasswordSection.svelte';
+import { mount, unmount, flushSync } from '../lib/react/testing';
+import { get } from '../lib/react/store';
+import PasswordSection from '../lib/components/settings/PasswordSection';
 import { apiClient, ApiClientError } from '../lib/api';
 import type { User } from '../lib/api';
 import { authStore } from '../lib/auth';

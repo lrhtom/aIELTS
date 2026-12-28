@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { mount, unmount, flushSync } from 'svelte';
-import SessionsSection from '../lib/components/settings/SessionsSection.svelte';
+import { mount, unmount, flushSync } from '../lib/react/testing';
+import SessionsSection from '../lib/components/settings/SessionsSection';
 import { apiClient, type SessionsResponse } from '../lib/api';
 import { setLocale } from '../lib/i18n';
 

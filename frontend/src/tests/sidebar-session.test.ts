@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { get } from 'svelte/store';
+import { get } from '../lib/react/store';
 import type { ApiClient, Deck, User } from '../lib/api';
 import { apiClient } from '../lib/api';
 import { authStore, clearSession, login } from '../lib/auth';

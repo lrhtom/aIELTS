@@ -20,7 +20,7 @@ import {
  *
  * The frame document is deliberately tiny: the parent page sends it card content with `postMessage`, the runtime writes that
  * content into `<div id="qa">`, re-executes its scripts, typesets the face, attaches the audio and speech controls and reports
- * height, keys, answers and links back. It renders no Svelte component and reads no cookie: the sandboxed iframe has an opaque
+ * height, keys, answers and links back. It renders no React component and reads no cookie: the sandboxed iframe has an opaque
  * origin, and everything it needs arrives in the messages. That includes the labels of the controls it builds: reading them
  * from the application catalog would pull every locale file into this document, which is several hundred kilobytes the frame
  * does not need to render one face.

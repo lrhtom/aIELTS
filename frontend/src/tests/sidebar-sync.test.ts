@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { get } from 'svelte/store';
+import { get } from '../lib/react/store';
 import { ApiClient, ApiClientError } from '../lib/api';
 import type { DataChangeKind } from '../lib/api';
 import { handleDataChanged, refreshSidebarDecks, resetSidebarDecks, sidebarDecks } from '../lib/components/shell/sidebar';

@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render } from 'svelte/server';
-import DeckSettingsView from '../lib/views/DeckSettingsView.svelte';
+import { render } from '../lib/react/testing';
+import DeckSettingsView from '../lib/views/DeckSettingsView';
 import { ApiClient, ApiClientError } from '../lib/api';
 import type { DeckSettings } from '../lib/api';
 import { setLocale } from '../lib/i18n';

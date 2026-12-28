@@ -1,0 +1,26 @@
+.lesson.view-legacywriting {
+  width: min(100%, 840px);
+  margin: 24px auto;
+}
+.lesson.view-legacywriting > h2:where(.view-legacywriting) {
+  font-size: 22px;
+}
+article.view-legacywriting,
+a.view-legacywriting {
+  overflow-wrap: anywhere;
+}
+.field.view-legacywriting {
+  margin-top: 14px;
+  line-height: 1.75;
+}
+.field.view-legacywriting .field:where(.view-legacywriting) {
+  padding-left: 12px;
+  border-left: 2px solid #e8edf5;
+}
+p.view-legacywriting {
+  white-space: pre-wrap;
+}
+ol.view-legacywriting {
+  padding-left: 22px;
+  list-style: decimal;
+}

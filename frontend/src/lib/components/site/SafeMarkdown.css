@@ -1,0 +1,58 @@
+.safe-md.view-safemarkdown {
+  display: grid;
+  gap: 10px;
+  line-height: 1.75;
+  color: #202124;
+  font-size: 14.5px;
+}
+h1.view-safemarkdown {
+  font-size: 20px;
+  font-weight: 650;
+  margin: 4px 0 2px;
+}
+h2.view-safemarkdown {
+  font-size: 16px;
+  font-weight: 650;
+  margin: 4px 0 2px;
+}
+h3.view-safemarkdown {
+  font-size: 14.5px;
+  font-weight: 600;
+}
+blockquote.view-safemarkdown {
+  border-left: 3px solid #2563d9;
+  padding: 6px 12px;
+  background: #f4f7fc;
+  color: #344054;
+  border-radius: 0 6px 6px 0;
+}
+ul.view-safemarkdown {
+  padding-left: 20px;
+  list-style: disc;
+  display: grid;
+  gap: 4px;
+}
+pre.view-safemarkdown {
+  background: #f4f5f7;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 10px 12px;
+  overflow-x: auto;
+  font-size: 13px;
+}
+code.view-safemarkdown {
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  background: #f2f4f7;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 0.92em;
+}
+pre.view-safemarkdown code:where(.view-safemarkdown) {
+  background: transparent;
+  padding: 0;
+}
+hr.view-safemarkdown {
+  border: none;
+  border-top: 1px solid #e7e8eb;
+  margin: 6px 0;
+}

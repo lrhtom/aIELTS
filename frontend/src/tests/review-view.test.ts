@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { render } from 'svelte/server';
-import ReviewView from '../lib/views/ReviewView.svelte';
+import { render } from '../lib/react/testing';
+import ReviewView from '../lib/views/ReviewView';
 import type { DueCard, GradedFeedback } from '../lib/api';
 import { setLocale } from '../lib/i18n';
 import { face } from './card-face-fixture';
@@ -187,7 +187,7 @@ describe('ReviewView face HTML in the frame, edit, and bury parity', () => {
     });
     // The question frame stays mounted for the next card, but hidden; the answer area exists without a divider above it and
     // takes its frame once the question face is on screen.
-    expect(html).toMatch(/class="hidden" data-testid="review-front"/);
+    expect(html).toMatch(/data-testid="review-front" class="hidden"/);
     expect(html).toMatch(/<div data-testid="review-answer"/);
     expect((html.match(/data-card-frame/g) ?? [])).toHaveLength(1);
   });
@@ -205,8 +205,8 @@ describe('ReviewView face HTML in the frame, edit, and bury parity', () => {
     });
     // The question block carries no height of its own: the frame reports the height of the face it shows, and the answer
     // divider's padding is the whole breathing room between the question's last line and the answer's first one.
-    expect(html).toMatch(/class="relative" data-testid="review-front"/);
-    expect(html).toMatch(/class="border-t border-input pt-4" data-testid="review-answer"/);
+    expect(html).toMatch(/data-testid="review-front" class="relative"/);
+    expect(html).toMatch(/data-testid="review-answer" class="border-t border-input pt-4"/);
   });
 
   it('keeps both frames mounted and prints no field text while the faces are loading', () => {
@@ -218,7 +218,7 @@ describe('ReviewView face HTML in the frame, edit, and bury parity', () => {
     // With no face to measure yet, the question block holds a floor height, so the card does not start at zero height
     // and grow when the face arrives.
     expect(html).toContain('data-testid="review-face-loading"');
-    expect(html).toMatch(/class="relative min-h-24" data-testid="review-front"/);
+    expect(html).toMatch(/data-testid="review-front" class="relative min-h-24"/);
     expect(html).not.toContain('Loading front');
     expect(html).not.toContain('Loading back');
     expect(html).not.toContain('data-testid="review-answer"');

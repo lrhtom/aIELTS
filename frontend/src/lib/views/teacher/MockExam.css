@@ -1,0 +1,100 @@
+h2.view-mockexam {
+  font-size: 19px;
+  font-weight: 650;
+  margin: 26px 0 12px;
+}
+form.view-mockexam {
+  border: 1px solid var(--line);
+  padding: clamp(16px, 4vw, 30px);
+  border-radius: 18px;
+}
+.heading.view-mockexam,
+.finish.view-mockexam,
+.entry.view-mockexam,
+.time.view-mockexam,
+.time.view-mockexam span:where(.view-mockexam),
+.exam-title.view-mockexam {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.heading.view-mockexam {
+  font-size: 19px;
+  font-weight: 650;
+  color: var(--blue);
+}
+p.view-mockexam {
+  margin: 12px 0 18px;
+  line-height: 1.8;
+}
+small.view-mockexam {
+  color: var(--sub);
+  display: block;
+}
+.durations.view-mockexam {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 20px;
+  margin-bottom: 24px;
+  background: #f4f7fc;
+  border-radius: 12px;
+  gap: 14px;
+}
+.durations.view-mockexam strong:where(.view-mockexam) {
+  display: block;
+}
+.exam-title.view-mockexam {
+  color: var(--sub);
+  margin-bottom: 20px;
+}
+.exam-title.view-mockexam a:where(.view-mockexam) {
+  flex: none;
+  color: var(--blue);
+}
+.entry.view-mockexam,
+.finish.view-mockexam {
+  border-top: 1px solid var(--line);
+  padding: 16px 0;
+}
+.entry.view-mockexam div:where(.view-mockexam) {
+  flex: 1;
+}
+.entry.view-mockexam span:where(.view-mockexam) {
+  font-size: 14px;
+  color: var(--sub);
+}
+.step.view-mockexam {
+  padding: 5px 11px;
+  background: #f3f5f8;
+  border-radius: 10px;
+}
+.time.view-mockexam {
+  font-size: 22px;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+.time.view-mockexam span:where(.view-mockexam) {
+  color: var(--blue);
+}
+.finish.view-mockexam {
+  margin-top: 24px;
+  justify-content: space-between;
+}
+article.view-mockexam {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 17px;
+  margin-bottom: 18px;
+}
+@media (max-width: 550px) {
+  .durations.view-mockexam {
+    grid-template-columns: 1fr 1fr;
+  }
+  .entry.view-mockexam {
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .entry.view-mockexam span:where(.view-mockexam) {
+    max-width: 45%;
+  }
+}

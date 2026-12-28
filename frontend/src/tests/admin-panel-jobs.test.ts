@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render } from 'svelte/server';
-import AdminJobsView from '../lib/views/admin/AdminJobsView.svelte';
-import AdminI18nView from '../lib/views/admin/AdminI18nView.svelte';
+import { render } from '../lib/react/testing';
+import AdminJobsView from '../lib/views/admin/AdminJobsView';
+import AdminI18nView from '../lib/views/admin/AdminI18nView';
 import { ApiClient } from '../lib/api';
 import type { AdminJobsResponse, AdminI18nResponse, AdminTasksResponse } from '../lib/api';
 import { setLocale } from '../lib/i18n';

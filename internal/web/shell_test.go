@@ -7,6 +7,14 @@ import (
 	"testing/fstest"
 )
 
+func TestAssetLibraryPage(t *testing.T) {
+	srv := newRenderServer(t, nil)
+	rec := get(t, srv, "/assets", nil)
+	if rec.Code != http.StatusOK || !strings.HasPrefix(rec.Header().Get("Content-Type"), "text/html") {
+		t.Fatalf("asset library should load the app shell, got %d %q", rec.Code, rec.Header().Get("Content-Type"))
+	}
+}
+
 // TestServesAssetsWithImmutableCache asserts the embedded Vite build assets (/assets/*)
 // are served correctly, with long-lived immutable caching, an ETag and the correct MIME type.
 func TestServesAssetsWithImmutableCache(t *testing.T) {

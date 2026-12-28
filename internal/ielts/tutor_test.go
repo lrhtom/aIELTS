@@ -14,10 +14,11 @@ import (
 func TestIELTSTutorStream(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
-			Stream bool
-			Tools  []any
+			Stream    bool
+			Tools     []any
+			MaxTokens int `json:"max_tokens"`
 		}
-		if json.NewDecoder(r.Body).Decode(&req) != nil || !req.Stream || len(req.Tools) != 2 {
+		if json.NewDecoder(r.Body).Decode(&req) != nil || !req.Stream || len(req.Tools) != 4 || req.MaxTokens != 10_000 {
 			t.Error("missing tool definitions or streaming")
 		}
 		w.Header().Set("Content-Type", "text/event-stream")
@@ -48,7 +49,8 @@ func TestIELTSTutorRejectsIncompleteOrUnsafeStream(t *testing.T) {
 		`data: {"choices":[{"delta":{"content":"partial"}}]}`,
 		`data: {"choices":[{"delta":{"tool_calls":[{"function":{"name":"run_command","arguments":"{\"text\":\"no\"}"}}]},"finish_reason":"tool_calls"}]}
 data: [DONE]`,
-		`data: {"choices":[{"delta":{"content":"partial"},"finish_reason":"length"}]}
+		`data: {"choices":[{"delta":{"content":"partial"},"finish_reason":"length"}]}`,
+		`data: {"choices":[{"delta":{"content":"partial","tool_calls":[{"function":{"name":"save_note"}}]},"finish_reason":"length"}]}
 data: [DONE]`,
 	} {
 		if _, err := m.readTutor(strings.NewReader(data), func(string) error { return nil }); err == nil {

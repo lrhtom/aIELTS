@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { flushSync, mount, unmount } from 'svelte';
-import VocabSystemPage from '../lib/views/site/VocabSystemPage.svelte';
+import { flushSync, mount, unmount } from '../lib/react/testing';
+import VocabSystemPage from '../lib/views/site/VocabSystemPage';
 import { routeStore, matchRoute } from '../lib/router';
 import { blankStudy } from '../lib/views/teacher/study';
 import { createInitialExtendedState } from '../lib/site/seed';
@@ -12,7 +12,7 @@ vi.mock('../lib/router/routes', async () => {
   const { EXTRA_SITE_ALIASES } = await import('../lib/site/navigation');
   return { routes: EXTRA_SITE_ALIASES.map((path) => ({ path })) };
 });
-vi.mock('@lucide/svelte', () => {
+vi.mock('lucide-react', () => {
   const icons = [
     'BookMarked', 'Layers', 'Plus', 'RotateCcw', 'Star', 'Trash2', 'Volume2', 'WandSparkles',
     'ArrowLeft', 'ChevronLeft', 'ChevronRight', 'PanelLeft', 'CheckCircle2', 'Circle', 'LoaderCircle', 'MinusCircle', 'XCircle',

@@ -1,0 +1,15 @@
+.upload.view-writingimage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+p.view-writingimage {
+  width: 100%;
+}
+img.view-writingimage {
+  max-width: 100%;
+  max-height: 340px;
+  object-fit: contain;
+  border-radius: 8px;
+}

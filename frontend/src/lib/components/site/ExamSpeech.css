@@ -1,0 +1,27 @@
+.controls.view-examspeech {
+  font-size: 12px;
+  gap: 6px;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.controls.compact.view-examspeech {
+  flex-basis: 240px;
+}
+label.view-examspeech {
+  min-width: 138px;
+  flex: 1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+input.view-examspeech {
+  flex: 1;
+  width: 72px;
+  accent-color: #2563d9;
+}
+select.view-examspeech {
+  padding: 5px;
+  border: 1px solid #d9dce2;
+  border-radius: 7px;
+}

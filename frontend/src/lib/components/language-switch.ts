@@ -1,4 +1,4 @@
-import { get } from 'svelte/store';
+import { get } from '../react/store';
 import { authStore } from '../auth';
 import { apiClient } from '../api';
 import { ensureCatalog, isSupportedLocale, localeStore, setLocale } from '../i18n';

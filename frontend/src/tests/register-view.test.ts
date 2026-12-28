@@ -1,12 +1,12 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render } from 'svelte/server';
-import RegisterView from '../lib/views/RegisterView.svelte';
-import SetupView from '../lib/views/SetupView.svelte';
+import { render } from '../lib/react/testing';
+import RegisterView from '../lib/views/RegisterView';
+import SetupView from '../lib/views/SetupView';
 import { setLocale } from '../lib/i18n';
 
 // Isolate the form from the rest of the application and the icon library.
 vi.mock('../lib/router/routes', () => ({ routes: [] }));
-vi.mock('@lucide/svelte', () => ({ Eye: () => {}, EyeOff: () => {}, LoaderCircle: () => {} }));
+vi.mock('lucide-react', () => ({ Eye: () => {}, EyeOff: () => {}, LoaderCircle: () => {} }));
 
 // The register view's two first-paint shapes and the confirm-password field.
 // The policy probe itself (GET /api/v1/auth/registration) is covered separately by register.test.ts's client contract and

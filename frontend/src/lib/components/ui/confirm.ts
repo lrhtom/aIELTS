@@ -1,11 +1,11 @@
-import { writable } from 'svelte/store';
+import { writable } from '../../react/store';
 
 /**
  * Site-wide second confirmation: replaces the browser's native window.confirm.
  *
  * The native confirm box's styling and button text are decided by the browser and system language, inconsistent with the app's dialogs, and it has no enter/exit animation.
  * Calling askConfirm returns a Promise: true when the user confirms, false when they cancel or close.
- * Only one confirm box exists at a time; the mount point is ConfirmHost in App.svelte.
+ * Only one confirm box exists at a time; the mount point is ConfirmHost in App.tsx.
  */
 export interface ConfirmOptions {
   title: string;

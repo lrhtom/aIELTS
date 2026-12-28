@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { mount, unmount, flushSync } from 'svelte';
-import AdminJobsView from '../lib/views/admin/AdminJobsView.svelte';
+import { mount, unmount, flushSync } from '../lib/react/testing';
+import AdminJobsView from '../lib/views/admin/AdminJobsView';
 import { apiClient, ApiClientError, type AdminJobsResponse, type AdminTask, type AdminTasksResponse } from '../lib/api';
 import { setLocale } from '../lib/i18n';
 import { toast } from '../lib/components/ui/toast';
@@ -162,8 +162,8 @@ describe('AdminJobsView history filter', () => {
     await flush();
     const option = Array.from(document.body.querySelectorAll('[role="option"]')).find((entry) => entry.textContent?.trim() === '未引用媒体清理');
     expect(option, 'media_gc option').toBeTruthy();
-    // The select commits on pointerup; a plain click is ignored by the component.
-    option!.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'mouse' }));
+    // Commit the active Radix option using the keyboard.
+    option!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     await flush();
 
     expect(jobs).toHaveBeenLastCalledWith({ page: 1, kind: 'media_gc' });

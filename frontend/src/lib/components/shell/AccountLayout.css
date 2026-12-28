@@ -1,0 +1,85 @@
+.entry.view-accountlayout {
+  color-scheme: light;
+  --background: white;
+  --foreground: #18202c;
+  --muted-foreground: #687489;
+  --border: #dbe1ea;
+  --input: #dbe1ea;
+  --primary: #205cdb;
+  --primary-foreground: white;
+  min-height: 100dvh;
+  background: #fff;
+  color: #18202c;
+}
+header.view-accountlayout {
+  height: 74px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-inline: clamp(20px, 4vw, 68px);
+}
+.wordmark.view-accountlayout {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 23px;
+  font-weight: 750;
+  letter-spacing: -1px;
+  color: #121c2a;
+}
+main.view-accountlayout {
+  max-width: 452px;
+  margin: clamp(0px, 6vh, 76px) auto 0;
+  padding: 0 10px 40px;
+}
+main.view-accountlayout .max-w-md {
+  padding-block: 18px;
+}
+main.view-accountlayout h1 {
+  font-size: 28px;
+  line-height: 1.25;
+  letter-spacing: -0.7px;
+  color: #142034;
+}
+main.view-accountlayout label {
+  font-size: 14px;
+  color: #334155;
+  font-weight: 550;
+}
+main.view-accountlayout input.field-input {
+  background: white;
+  border: 1px solid #d6deea;
+  border-radius: 10px;
+  min-height: 44px;
+  padding-inline: 13px;
+  color: #142034;
+  font-size: 16px;
+}
+main.view-accountlayout input.field-input:focus {
+  border-color: #2460d8;
+  outline: 3px solid #2460d81a;
+}
+main.view-accountlayout a {
+  color: #215bcd;
+}
+main.view-accountlayout a:hover {
+  text-decoration: underline;
+}
+main.view-accountlayout button[type='submit'] {
+  background: #215edd;
+  color: white;
+  border-radius: 10px;
+  min-height: 46px;
+  font-size: 15px;
+}
+main.view-accountlayout button[type='submit']:hover:not(:disabled) {
+  background: #154cbf;
+}
+@media (max-height: 850px) {
+  main.view-accountlayout {
+    margin-top: 0;
+  }
+  header.view-accountlayout {
+    height: 60px;
+  }
+}

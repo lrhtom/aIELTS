@@ -1,8 +1,8 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { mount, unmount, flushSync } from 'svelte';
-import APIKeysView from '../lib/views/APIKeysView.svelte';
+import { mount, unmount, flushSync } from '../lib/react/testing';
+import APIKeysView from '../lib/views/APIKeysView';
 import { apiClient, type APIKeyRecord } from '../lib/api';
-import ConfirmHost from '../lib/components/ui/ConfirmHost.svelte';
+import ConfirmHost from '../lib/components/ui/ConfirmHost';
 import { setLocale } from '../lib/i18n';
 import { authStore } from '../lib/auth';
 
@@ -66,8 +66,8 @@ describe('API & MCP settings page', () => {
     await flush();
     const option = Array.from(document.body.querySelectorAll('[role="option"]')).find((el) => el.textContent?.trim() === label);
     expect(option, `option ${label}`).toBeTruthy();
-    // The select commits on pointerup (a click alone is ignored by the component), so the test dispatches the same event a mouse release sends.
-    option!.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'mouse' }));
+    // Commit the active Radix option using the keyboard.
+    option!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     await flush();
   }
 

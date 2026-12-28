@@ -1,0 +1,31 @@
+.chart-wrap.view-chartsvg {
+  border: 1px solid #e7e8eb;
+  border-radius: 10px;
+  background: #fff;
+  padding: 12px;
+  margin: 12px 0;
+}
+svg.view-chartsvg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.legend.view-chartsvg {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 12px;
+  color: #475467;
+  padding-top: 8px;
+}
+.legend.view-chartsvg span:where(.view-chartsvg) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.legend.view-chartsvg i:where(.view-chartsvg) {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  display: inline-block;
+}

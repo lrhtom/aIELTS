@@ -1,6 +1,7 @@
 import './app.css';
-import { mount } from 'svelte';
-import App from './App.svelte';
+import { createElement } from 'react';
+import { createRoot } from 'react-dom/client';
+import App from './App';
 import { applyTheme, storedTheme } from './lib/theme';
 import { ensureCatalog, formatMessage, getLocale } from './lib/i18n';
 import { setShortcodeTranslator } from './lib/shortcodes';
@@ -20,8 +21,6 @@ if (!target) {
   throw new Error('Root element #app was not found');
 }
 
-const app = mount(App, {
-  target,
-});
-
-export default app;
+const root = createRoot(target);
+root.render(createElement(App));
+export default root;

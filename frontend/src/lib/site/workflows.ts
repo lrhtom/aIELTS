@@ -1,7 +1,7 @@
 import { sessionFetch } from '../api/session-fetch';
 import type { Exercise, Skill } from '../views/teacher/study';
 import { allowModelRequest } from './consent';
-import { get } from 'svelte/store';
+import { get } from '../react/store';
 import { authStore } from '../auth';
 import type { WorkflowRunMeta, WorkflowStage, WorkflowStageId } from './types';
 

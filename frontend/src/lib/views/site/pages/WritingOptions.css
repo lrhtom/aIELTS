@@ -1,0 +1,6 @@
+.options.view-writingoptions {
+  display: grid;
+  gap: 12px;
+  margin: 12px 0 18px;
+  max-width: 720px;
+}

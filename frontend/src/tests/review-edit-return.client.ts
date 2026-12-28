@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { mount, unmount, flushSync } from 'svelte';
-import { get } from 'svelte/store';
-import ReviewView from '../lib/views/ReviewView.svelte';
+import { mount, unmount, flushSync } from '../lib/react/testing';
+import { get } from '../lib/react/store';
+import ReviewView from '../lib/views/ReviewView';
 import { routeStore } from '../lib/router';
 import type { ApiClient, DueCard } from '../lib/api';
 import { setLocale } from '../lib/i18n';

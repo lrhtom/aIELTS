@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { mount, unmount, flushSync } from 'svelte';
-import { get } from 'svelte/store';
-import DeckDetailView from '../lib/views/DeckDetailView.svelte';
+import { mount, unmount, flushSync } from '../lib/react/testing';
+import { get } from '../lib/react/store';
+import DeckDetailView from '../lib/views/DeckDetailView';
 import { apiClient } from '../lib/api';
 import type { Deck, Note } from '../lib/api';
 import { routeStore, matchRoute } from '../lib/router';

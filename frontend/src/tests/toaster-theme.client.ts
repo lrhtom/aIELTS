@@ -1,6 +1,6 @@
-import { describe, it, expect, afterEach, beforeEach } from 'vitest';
-import { mount, unmount, flushSync } from 'svelte';
-import Toaster from '../lib/components/ui/Toaster.svelte';
+import { vi, describe, it, expect, afterEach, beforeEach } from 'vitest';
+import { mount, unmount, flushSync } from '../lib/react/testing';
+import Toaster from '../lib/components/ui/Toaster';
 import { toast } from '../lib/components/ui/toast';
 
 /**
@@ -35,7 +35,11 @@ describe('Toaster follows the app theme', () => {
   async function showToastAndTheme(): Promise<string | null> {
     toast('probe');
     await flush();
-    const el = document.body.querySelector('[data-sonner-toaster]');
+    const el = await vi.waitFor(() => {
+      const current = document.body.querySelector('[data-sonner-toaster]');
+      expect(current?.getAttribute('data-sonner-theme')).toBe(document.documentElement.classList.contains('dark') ? 'dark' : 'light');
+      return current;
+    });
     expect(el).not.toBeNull();
     return el!.getAttribute('data-sonner-theme');
   }

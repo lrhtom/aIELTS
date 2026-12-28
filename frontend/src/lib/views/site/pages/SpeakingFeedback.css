@@ -1,0 +1,19 @@
+.metrics.view-speakingfeedback {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 12px;
+}
+.metrics.view-speakingfeedback > div:where(.view-speakingfeedback) {
+  display: grid;
+  gap: 6px;
+  padding: 10px;
+  background: #f7f9fc;
+  border-radius: 10px;
+}
+meter.view-speakingfeedback {
+  width: 100%;
+}
+p.view-speakingfeedback {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

@@ -378,6 +378,8 @@ func New(addr string, deps Deps) (*Server, error) {
 	// hash, so the whole MathJax tree is also served at this stable path (configured as MathJax's fontURL).
 	router.GET("/static/mathjax/*filepath", s.assets.ServeTree("js/mathjax/"))
 	router.HEAD("/static/mathjax/*filepath", s.assets.ServeTree("js/mathjax/"))
+	// The asset library is an application page. Only its child paths serve bundles.
+	router.GET("/assets", s.shell.ServeIndex)
 	router.GET("/assets/*filepath", s.shell.ServeAsset)
 	router.HEAD("/assets/*filepath", s.shell.ServeAsset)
 	// The review iframe page: a separate, minimal document owned by the frame runtime, not the SPA shell. Its version segment only

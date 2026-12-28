@@ -1,8 +1,8 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { mount, unmount, flushSync } from 'svelte';
-import ImageOcclusionEditor from '../lib/components/ImageOcclusionEditor.svelte';
+import { mount, unmount, flushSync } from '../lib/react/testing';
+import ImageOcclusionEditor from '../lib/components/ImageOcclusionEditor';
 import {
   Ellipse,
   Polygon,

@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import { flushSync } from 'svelte';
+import { flushSync } from '../lib/react/testing';
 import { createRuntime } from '../cardframe/runtime';
 
 /**

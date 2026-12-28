@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { render } from 'svelte/server';
-import HomeView from '../lib/views/HomeView.svelte';
-import StatsView from '../lib/views/StatsView.svelte';
+import { render } from '../lib/react/testing';
+import HomeView from '../lib/views/HomeView';
+import StatsView from '../lib/views/StatsView';
 import { ApiClientError } from '../lib/api';
 import type { StatsSummary, StatsDetail, Deck } from '../lib/api';
 import { setLocale } from '../lib/i18n';
@@ -138,7 +138,7 @@ describe('HomeView component response states and truthful rendering', () => {
     expect(html).toContain('href="/review?deck=10"');
     // The home page's deck rows show today's queue count, not the daily cap; the cap only shows in the /decks list.
     expect(html).not.toContain('20 / 100');
-    expect(html).toContain('&lt;安全测试>');
+    expect(html).toContain('&lt;安全测试&gt;');
     expect(html).toContain('卡组描述 &amp; 详情');
     expect(html).not.toContain('<安全测试>');
   });

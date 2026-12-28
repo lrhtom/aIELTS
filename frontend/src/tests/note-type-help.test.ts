@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { render } from 'svelte/server';
-import NoteTypeHelpView from '../lib/views/NoteTypeHelpView.svelte';
+import { render } from '../lib/react/testing';
+import NoteTypeHelpView from '../lib/views/NoteTypeHelpView';
 import { routeStore, matchRoute } from '../lib/router';
 import { setLocale } from '../lib/i18n';
 
@@ -41,7 +41,7 @@ describe('NoteTypeHelpView', () => {
     // Template code is printed literally, markup included, and never interpreted.
     expect(html).toContain('{{cloze:Text}}');
     expect(html).toContain('{{#Add Reverse}}{{Back}}{{/Add Reverse}}');
-    expect(html).toContain('&lt;hr id=answer>');
+    expect(html).toContain('&lt;hr id=answer&gt;');
     expect(html).not.toContain('<hr id=answer>');
     expect(html).toContain('.card.nightMode');
     // The answer control example names the control and the field each role is bound to.
@@ -53,7 +53,7 @@ describe('NoteTypeHelpView', () => {
     routeStore.set(matchRoute('/decks/d1/note-types/help'));
     const { html } = render(NoteTypeHelpView);
     const sample = (id: string) => {
-      const match = html.match(new RegExp(`data-testid="note-type-help-sample-${id}"><code>([\\s\\S]*?)</code>`));
+      const match = html.match(new RegExp(`data-testid="note-type-help-sample-${id}"[^>]*><code[^>]*>([\\s\\S]*?)</code>`));
       return match?.[1] ?? '';
     };
     expect(sample('basic')).toBe('Front: 法国的首都是哪里？\nBack: 巴黎');

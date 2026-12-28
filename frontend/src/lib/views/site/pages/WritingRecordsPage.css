@@ -1,0 +1,12 @@
+input.view-writingrecordspage,
+select.view-writingrecordspage {
+  min-height: 32px;
+  border-radius: 8px;
+  border: 1px solid #d9dce2;
+  padding: 5px 9px;
+  font-size: 13px;
+  background: white;
+}
+.site-list-row.view-writingrecordspage a:where(.view-writingrecordspage) {
+  overflow-wrap: anywhere;
+}

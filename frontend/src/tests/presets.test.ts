@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render } from 'svelte/server';
-import PresetsView from '../lib/views/PresetsView.svelte';
+import { render } from '../lib/react/testing';
+import PresetsView from '../lib/views/PresetsView';
 import { ApiClient, ApiClientError } from '../lib/api';
 import type { PresetsResponse, PresetRecord } from '../lib/api';
 import { setLocale } from '../lib/i18n';

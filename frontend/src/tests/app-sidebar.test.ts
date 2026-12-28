@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { render } from 'svelte/server';
-import AppSidebar from '../lib/components/shell/AppSidebar.svelte';
+import { render } from '../lib/react/testing';
+import AppSidebar from '../lib/components/shell/AppSidebar';
 import { authStore } from '../lib/auth';
 import { routeStore, matchRoute } from '../lib/router';
 import { setLocale } from '../lib/i18n';

@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { mount, unmount, flushSync } from 'svelte';
-import InlineEdit from '../lib/components/InlineEdit.svelte';
+import { mount, unmount, flushSync } from '../lib/react/testing';
+import InlineEdit from '../lib/components/InlineEdit';
 
 /**
  * In-place editing's interaction contract: a click enters edit mode; Enter saves, Esc

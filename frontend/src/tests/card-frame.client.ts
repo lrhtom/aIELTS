@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
-import { mount, unmount, flushSync } from 'svelte';
-import CardFrame from '../lib/components/CardFrame.svelte';
-import Harness from './card-frame-harness.svelte';
+import { mount, unmount, flushSync } from '../lib/react/testing';
+import CardFrame from '../lib/components/CardFrame';
+import Harness from './card-frame-harness';
 
 /**
  * The parent side of the frame protocol.

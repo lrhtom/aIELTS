@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render } from 'svelte/server';
-import TOTPView from '../lib/views/TOTPView.svelte';
+import { render } from '../lib/react/testing';
+import TOTPView from '../lib/views/TOTPView';
 import { ApiClient, ApiClientError } from '../lib/api';
 import type { TOTPStatus } from '../lib/api';
 import { setLocale } from '../lib/i18n';

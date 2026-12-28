@@ -1,9 +1,9 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { mount, unmount, flushSync, tick } from 'svelte';
-import ExamSpeech from '../lib/components/site/ExamSpeech.svelte';
+import { mount, unmount, flushSync, tick } from '../lib/react/testing';
+import ExamSpeech from '../lib/components/site/ExamSpeech';
 
 vi.mock('../lib/auth', async () => {
-  const { readable } = await import('svelte/store');
+  const { readable } = await import('../lib/react/store');
   return { authStore: readable({ user: { id: 'sample' } }) };
 });
 vi.mock('../lib/api', () => ({ apiClient: { getCsrfToken: () => 'token' } }));

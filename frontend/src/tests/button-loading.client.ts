@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { mount, unmount, flushSync, createRawSnippet } from 'svelte';
-import Button from '../lib/components/ui/Button.svelte';
+import { mount, unmount, flushSync, createRawSnippet } from '../lib/react/testing';
+import Button from '../lib/components/ui/Button';
 
 /**
  * The sole indication that a request is in flight: the button is disabled and spins, the text does not change and does not vanish from screen readers;

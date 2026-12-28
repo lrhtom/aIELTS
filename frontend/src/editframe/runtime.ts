@@ -27,7 +27,7 @@ import {
  * the toolbar's commands with `command`, and the theme with `theme`; the runtime edits its own
  * document and posts the resulting HTML back with `change`. Every applied theme is answered with
  * `themed`, because the parent keeps the frame hidden until then: a frame whose color-scheme differs
- * from the page's is painted with an opaque canvas, so a dark page would first show a white box. It renders no Svelte component and
+ * from the page's is painted with an opaque canvas, so a dark page would first show a white box. It renders no React component and
  * reads no cookie, exactly like the card frame. Untrusted field HTML is only ever parsed inside
  * this sandboxed, opaque-origin document.
  *

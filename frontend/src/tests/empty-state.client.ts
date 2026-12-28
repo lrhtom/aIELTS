@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { mount, unmount, flushSync, createRawSnippet } from 'svelte';
-import { Layers } from '@lucide/svelte';
-import EmptyState from '../lib/components/ui/EmptyState.svelte';
+import { mount, unmount, flushSync, createRawSnippet } from '../lib/react/testing';
+import { Layers } from 'lucide-react';
+import EmptyState from '../lib/components/ui/EmptyState';
 
 /**
  * EmptyState: the icon names what is missing but is decorative, so the text alone is what a

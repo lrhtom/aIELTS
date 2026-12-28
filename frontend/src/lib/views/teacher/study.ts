@@ -6,7 +6,7 @@ export type Skill = typeof skills[number];
 export type Tool = 'words' | 'tasks' | 'notes';
 export type Word = { term: string; meaning: string };
 export type Message = { role: 'user' | 'assistant'; content: string };
-export type TutorContext = { messages: number; limit: number; totalTokens: number };
+export type TutorContext = { messages: number; limit: number; totalTokens: number; estimated?: boolean; truncated?: boolean };
 export type Thread = { id: string; messages: Message[]; sample?: number; remoteId?: string; context?: TutorContext };
 export type Exercise = {
   table?: string[][];

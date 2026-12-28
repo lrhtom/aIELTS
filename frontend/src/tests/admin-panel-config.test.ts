@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render } from 'svelte/server';
-import AdminSettingsView from '../lib/views/admin/AdminSettingsView.svelte';
-import AdminSMTPView from '../lib/views/admin/AdminSMTPView.svelte';
-import AdminOIDCView from '../lib/views/admin/AdminOIDCView.svelte';
+import { render } from '../lib/react/testing';
+import AdminSettingsView from '../lib/views/admin/AdminSettingsView';
+import AdminSMTPView from '../lib/views/admin/AdminSMTPView';
+import AdminOIDCView from '../lib/views/admin/AdminOIDCView';
 import { ApiClient } from '../lib/api';
 import type { AdminSettingsResponse, AdminSMTPResponse, AdminOIDCResponse } from '../lib/api';
 import { setLocale } from '../lib/i18n';

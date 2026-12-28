@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { mount, unmount, flushSync } from 'svelte';
-import RichTextField from '../lib/components/RichTextField.svelte';
-import Harness from './rich-text-field-harness.svelte';
+import { mount, unmount, flushSync } from '../lib/react/testing';
+import RichTextField from '../lib/components/RichTextField';
+import Harness from './rich-text-field-harness';
 import { apiClient } from '../lib/api';
 import { toast } from '../lib/components/ui/toast';
 

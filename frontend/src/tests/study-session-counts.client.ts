@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { flushSync, mount, unmount } from 'svelte';
-import ReviewView from '../lib/views/ReviewView.svelte';
+import { flushSync, mount, unmount } from '../lib/react/testing';
+import ReviewView from '../lib/views/ReviewView';
 import type { ApiClient, DueCard } from '../lib/api';
 import { setLocale } from '../lib/i18n';
 import { faces } from './card-face-fixture';

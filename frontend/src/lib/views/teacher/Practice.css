@@ -1,0 +1,45 @@
+table.view-practice {
+  width: 100%;
+  margin-bottom: 20px;
+  text-align: left;
+}
+td.view-practice,
+th.view-practice {
+  padding: 6px 12px;
+  border: 1px solid #dfe4ec;
+}
+th.view-practice {
+  background: #f4f7fb;
+}
+article.view-practice {
+  margin-top: 26px;
+  line-height: 1.85;
+  font-size: 16px;
+}
+h2.view-practice {
+  margin: 24px 0 16px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.passage.view-practice {
+  padding: 18px 22px;
+  border-left: 3px solid #4577ce;
+  background: #f5f8ff;
+}
+.choice.view-practice {
+  display: flex;
+  gap: 12px;
+  margin: 8px 0;
+  cursor: pointer;
+}
+details.view-practice,
+article.view-practice p:where(.view-practice),
+audio.view-practice {
+  margin: 16px 0;
+}
+audio.view-practice {
+  max-width: 100%;
+}
+summary.view-practice {
+  cursor: pointer;
+}

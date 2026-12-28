@@ -1,0 +1,18 @@
+nav.view-mockanalysispage {
+  margin-bottom: 12px;
+}
+article.view-mockanalysispage {
+  margin-block: 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+p.view-mockanalysispage {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.75;
+}
+button.view-mockanalysispage {
+  justify-self: start;
+}

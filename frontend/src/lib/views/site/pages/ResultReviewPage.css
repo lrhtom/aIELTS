@@ -1,0 +1,56 @@
+.resize.view-resultreviewpage {
+  width: 86px;
+  accent-color: #2563d9;
+}
+@media (min-width: 901px) {
+  .site-page.view-resultreviewpage .analysis-layout:where(.view-resultreviewpage) {
+    grid-template-columns: minmax(0, var(--question-width)) minmax(0, var(--text-width));
+  }
+  .site-page.view-resultreviewpage .analysis-layout.wide:where(.view-resultreviewpage) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 900px) {
+  .resize.view-resultreviewpage {
+    display: none;
+  }
+}
+.summary.view-resultreviewpage {
+  margin: 0 0 16px;
+  font-size: 13px;
+}
+.choices.view-resultreviewpage {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+}
+.choices.view-resultreviewpage span:where(.view-resultreviewpage) {
+  border-radius: 6px;
+  padding: 4px 8px;
+}
+.locate.view-resultreviewpage {
+  justify-self: start;
+}
+.focused.view-resultreviewpage {
+  border-color: #99bef8;
+}
+.source-panel.view-resultreviewpage p:where(.view-resultreviewpage) {
+  white-space: pre-line;
+}
+.choices.view-resultreviewpage .correct:where(.view-resultreviewpage),
+.site-btn.correct.view-resultreviewpage {
+  color: #067647;
+  background: #ecfdf3;
+  border-color: #bce8d0;
+}
+.choices.view-resultreviewpage .incorrect:where(.view-resultreviewpage),
+.site-btn.incorrect.view-resultreviewpage {
+  color: #b42318;
+  background: #fff5f4;
+  border-color: #ffcdc7;
+}
+.source-panel.view-resultreviewpage h2:where(.view-resultreviewpage) {
+  font-size: 19px;
+  font-weight: 650;
+  margin-bottom: 14px;
+}

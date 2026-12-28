@@ -1,0 +1,25 @@
+.vocab-session {
+  width:min(100%,800px);
+  margin:24px auto;
+  display:grid;
+  gap:18px;
+  align-content:start;
+  overflow-wrap:anywhere;
+  line-height:1.7;
+}
+.vocab-session h2 { font-size:23px; font-weight:640; }
+.vocab-session progress { width:100%; height:7px; accent-color:#2563d9; }
+.vocab-session :is(input:not([type=checkbox]),textarea) {
+  background:#fff; color:#182132; padding:10px 12px; border:1px solid #ced7e6; border-radius:8px;
+}
+.vocab-answer { display:grid; gap:16px; justify-items:center; }
+.vocab-session .letter-row { display:flex; flex-wrap:wrap; align-items:center; gap:5px; font-size:22px; }
+.vocab-session .letter-row input:not([type=checkbox]) { width:36px; padding:5px; text-align:center; }
+.vocab-session .letter-row span { white-space:pre; }
+.vocab-session .card-face { white-space:pre-wrap; font-size:21px; }
+.vocab-session .site-list-row > * { min-width:0; }
+@media (max-width:640px) {
+  .vocab-session .site-list-row { flex-wrap:wrap; gap:8px; }
+  .vocab-session .site-row { flex-wrap:wrap; }
+  .vocab-session .letter-row { gap:3px; }
+}

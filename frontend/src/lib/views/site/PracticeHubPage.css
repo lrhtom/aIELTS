@@ -1,0 +1,82 @@
+.mock-banner.view-practicehubpage {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 20px;
+  border: 1px solid #d2e1fb;
+  background: #f4f8ff;
+  color: #1b4b9c;
+  border-radius: 14px;
+  text-align: left;
+  margin-bottom: 12px;
+}
+.mock-banner.view-practicehubpage:hover {
+  background: #eaf2ff;
+}
+.emblem.view-practicehubpage {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+  background: #2563d9;
+  color: #fff;
+  flex: none;
+}
+.mock-copy.view-practicehubpage {
+  flex: 1;
+  min-width: 0;
+}
+.mock-copy.view-practicehubpage strong:where(.view-practicehubpage) {
+  display: block;
+  font-size: 16px;
+  font-weight: 650;
+}
+.mock-copy.view-practicehubpage small:where(.view-practicehubpage) {
+  display: block;
+  font-size: 13px;
+  color: #47669b;
+}
+.subject-card.view-practicehubpage {
+  display: grid;
+  gap: 10px;
+  text-align: left;
+  padding: 16px 18px;
+  border: 1px solid #e7e8eb;
+  border-radius: 12px;
+  background: #fff;
+}
+.subject-card.view-practicehubpage:hover {
+  background: #f8fafc;
+  border-color: #cbd7ed;
+}
+.subject-card.view-practicehubpage strong:where(.view-practicehubpage) {
+  font-size: 15px;
+}
+.subject-card.view-practicehubpage p:where(.view-practicehubpage) {
+  font-size: 13px;
+  color: #667085;
+  display: -webkit-box;
+  line-clamp: 2;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.subject-card.view-practicehubpage .blue-ic {
+  color: #2563d9;
+}
+.row-btn.view-practicehubpage {
+  width: 100%;
+  text-align: left;
+}
+.row-btn.view-practicehubpage:hover {
+  background: #fafbfc;
+}
+.prompt-clip.view-practicehubpage {
+  max-width: 60ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+}

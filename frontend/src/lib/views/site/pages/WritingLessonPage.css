@@ -1,0 +1,68 @@
+.lesson-body.view-writinglessonpage {
+  max-width: 840px;
+  margin: 36px auto;
+  display: grid;
+  gap: 18px;
+  line-height: 1.9;
+}
+.lesson-body.wide.view-writinglessonpage {
+  max-width: 1120px;
+}
+.lesson-body.view-writinglessonpage,
+.lesson-body.view-writinglessonpage > section:where(.view-writinglessonpage) {
+  width: 100%;
+  min-width: 0;
+}
+.columns.view-writinglessonpage {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 28px;
+}
+.term.view-writinglessonpage {
+  padding: 10px 0;
+  border-bottom: 1px solid #e8edf5;
+}
+.introduction.view-writinglessonpage {
+  padding: 14px 16px;
+  border-left: 3px solid #2563d9;
+  background: #f4f8ff;
+  margin-bottom: 20px;
+}
+h2.view-writinglessonpage,
+h3.view-writinglessonpage {
+  margin-bottom: 14px;
+}
+h3.view-writinglessonpage {
+  font-size: 17px;
+  font-weight: 600;
+}
+@media (max-width: 720px) {
+  .columns.view-writinglessonpage {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+}
+section.inactive.view-writinglessonpage {
+  display: none;
+}
+@media print {
+  section.inactive.view-writinglessonpage {
+    display: block;
+  }
+  .site-row.view-writinglessonpage,
+  .site-btn.view-writinglessonpage {
+    display: none;
+  }
+}
+img.view-writinglessonpage {
+  max-width: 100%;
+  max-height: 520px;
+}
+h2.view-writinglessonpage {
+  font-size: 22px;
+  font-weight: 650;
+}
+p.view-writinglessonpage {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

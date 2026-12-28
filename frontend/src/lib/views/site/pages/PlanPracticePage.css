@@ -1,0 +1,136 @@
+.workspace.view-planpracticepage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+.workspace.sidebar.view-planpracticepage {
+  grid-template-columns: var(--sidebar) minmax(0, 1fr);
+}
+.workspace.view-planpracticepage > :where(.view-planpracticepage) {
+  min-width: 0;
+}
+.heading.view-planpracticepage {
+  justify-content: space-between;
+}
+.stats.view-planpracticepage {
+  margin: 10px 0 18px;
+  font-size: 14px;
+  gap: 20px;
+  font-variant-numeric: tabular-nums;
+}
+progress.view-planpracticepage {
+  flex: 1;
+  min-width: 120px;
+  height: 8px;
+  accent-color: #2563d9;
+}
+h2.view-planpracticepage {
+  font-size: 20px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+aside.view-planpracticepage {
+  max-height: 72dvh;
+  overflow: auto;
+}
+.width-control.view-planpracticepage {
+  width: 100%;
+  height: 6px;
+  margin: 8px 0 14px;
+  accent-color: #bdccec;
+}
+.entry.view-planpracticepage {
+  display: grid;
+  gap: 4px;
+  padding: 10px 4px;
+  border-bottom: 1px solid #edf0f4;
+}
+.entry.view-planpracticepage small:where(.view-planpracticepage) {
+  color: #606b7d;
+}
+.collected.view-planpracticepage strong:where(.view-planpracticepage) {
+  color: #067651;
+}
+.collected.view-planpracticepage strong:where(.view-planpracticepage)::before {
+  content: '✓ ';
+}
+p.view-planpracticepage,
+.entry.view-planpracticepage,
+.source.view-planpracticepage,
+textarea.view-planpracticepage {
+  white-space: pre-wrap;
+  line-height: 1.85;
+  overflow-wrap: anywhere;
+}
+.source.view-planpracticepage {
+  margin: 18px 0;
+  line-height: 2.25;
+  font-size: 18px;
+}
+.copy.view-planpracticepage,
+textarea.view-planpracticepage {
+  font:
+    16px/1.95 ui-monospace,
+    monospace;
+}
+.copy.view-planpracticepage {
+  color: #606b7d;
+}
+textarea.view-planpracticepage {
+  width: 100%;
+  padding: 14px;
+  border: 1px solid #cad3e2;
+  border-radius: 10px;
+  resize: vertical;
+}
+.target.view-planpracticepage {
+  text-decoration: underline;
+  text-decoration-color: #6194e9;
+  text-underline-offset: 4px;
+}
+.correct.view-planpracticepage {
+  color: #08704e;
+}
+.wrong.view-planpracticepage {
+  color: #b42318;
+  background: #ffe2dd;
+}
+.cursor.view-planpracticepage {
+  box-shadow: inset 2px 0 #2563d9;
+  background: #e7f0ff;
+}
+.chip.view-planpracticepage {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  line-height: 1.6;
+  font-weight: 550;
+  border-radius: 6px;
+  padding: 0 6px;
+  background: #eaf2ff;
+  color: #174c9d;
+}
+.chip[aria-pressed='true'].view-planpracticepage {
+  background: #e0f7ed;
+  color: #066444;
+}
+.draft.view-planpracticepage {
+  border-left: 3px solid #a4bde9;
+  padding-left: 12px;
+  margin-top: 16px;
+}
+@media (max-width: 800px) {
+  .workspace.sidebar.view-planpracticepage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  aside.view-planpracticepage {
+    max-height: 26dvh;
+  }
+  .width-control.view-planpracticepage {
+    display: none;
+  }
+  .stats.view-planpracticepage {
+    gap: 8px 14px;
+  }
+}

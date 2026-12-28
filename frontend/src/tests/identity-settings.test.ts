@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { render } from 'svelte/server';
-import IdentitySection from '../lib/components/settings/IdentitySection.svelte';
+import { render } from '../lib/react/testing';
+import IdentitySection from '../lib/components/settings/IdentitySection';
 import { authStore } from '../lib/auth';
 import { setLocale } from '../lib/i18n';
 import type { IdentitiesResponse, User } from '../lib/api';

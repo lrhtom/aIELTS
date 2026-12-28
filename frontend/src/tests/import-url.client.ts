@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { mount, unmount, flushSync } from 'svelte';
-import ImportView from '../lib/views/ImportView.svelte';
+import { mount, unmount, flushSync } from '../lib/react/testing';
+import ImportView from '../lib/views/ImportView';
 import { ApiClient, apiClient, ApiClientError, type PackageImportReport } from '../lib/api';
 import { authStore } from '../lib/auth';
 import { setLocale, formatMessage } from '../lib/i18n';
@@ -73,13 +73,13 @@ function mountView(): void {
   mountedInstances.push(mount(ImportView, { target }));
 }
 
-/** Flush microtasks and apply Svelte's pending state synchronously so assertions see the real DOM. */
+/** Flush microtasks and apply React's pending state synchronously so assertions see the real DOM. */
 async function flush(times = 24): Promise<void> {
   for (let i = 0; i < times; i++) await Promise.resolve();
   flushSync();
 }
 
-/** bits-ui's Select: focus + Enter opens, and options commit the selection on pointerdown/pointerup. */
+/** Radix UI's Select: focus + Enter opens, and options commit the selection on Enter. */
 async function selectOption(testid: string, label: string): Promise<void> {
   const trigger = target.querySelector(`[data-testid="${testid}"]`) as HTMLElement;
   trigger.focus();
@@ -89,11 +89,11 @@ async function selectOption(testid: string, label: string): Promise<void> {
     (el) => el.textContent?.trim() === label
   ) as HTMLElement;
   option.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
-  option.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true }));
+  option.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
   await flush();
 }
 
-/** Segmented switch (bits-ui ToggleGroup): click the segment that carries that label. */
+/** Segmented switch (Radix UI ToggleGroup): click the segment that carries that label. */
 async function chooseSegment(testid: string, label: string): Promise<void> {
   const group = target.querySelector(`[data-testid="${testid}"]`) as HTMLElement;
   const item = Array.from(group.querySelectorAll('button')).find((el) => el.textContent?.trim() === label) as HTMLElement;

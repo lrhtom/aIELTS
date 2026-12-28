@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { mount, unmount, flushSync } from 'svelte';
-import DeckPreviewView from '../lib/views/DeckPreviewView.svelte';
+import { mount, unmount, flushSync } from '../lib/react/testing';
+import DeckPreviewView from '../lib/views/DeckPreviewView';
 import { apiClient } from '../lib/api';
 import type { CardFace, DeckPreviewCard, DeckPreviewNoteTypeSection, DeckPreviewSort } from '../lib/api';
 import { routeStore, matchRoute } from '../lib/router';
@@ -136,7 +136,7 @@ describe('deck preview page', () => {
     await flush();
   }
 
-  /** Selects one option of an open test-id select; the component commits on pointerup. */
+  /** Selects one option of an open test-id select; commit via Enter. */
   async function chooseOption(selectTestId: string, label: string): Promise<void> {
     (el(selectTestId) as HTMLElement).click();
     await flush();
@@ -144,7 +144,7 @@ describe('deck preview page', () => {
       (entry) => entry.textContent?.trim() === label,
     );
     expect(option, `option ${label}`).toBeTruthy();
-    option!.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerType: 'mouse' }));
+    option!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     await flush();
   }
 

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { render } from 'svelte/server';
-import DeckDetailView from '../lib/views/DeckDetailView.svelte';
+import { render } from '../lib/react/testing';
+import DeckDetailView from '../lib/views/DeckDetailView';
 import { routeStore, matchRoute } from '../lib/router';
 import { setLocale } from '../lib/i18n';
 import type { Deck, Note } from '../lib/api';
@@ -73,7 +73,7 @@ describe('DeckDetailView notes table', () => {
     const html = renderView([note('n1', { fields: { front: '<p><ruby>赓<rt>gēng</rt></ruby>续</p>', back: '<p>继续、延续。</p>' } })]);
     expect(html).toMatch(/data-testid="note-fields-n1"[\s\S]*?>赓续</);
     expect(html).toContain('>继续、延续。<');
-    expect(html).not.toContain('&lt;p>');
+    expect(html).not.toContain('&lt;p&gt;');
     expect(html).not.toContain('gēng');
   });
 
@@ -111,7 +111,7 @@ describe('DeckDetailView notes table', () => {
         initialLoading: false,
       },
     }).html;
-    expect(html).toContain('&lt;b>N2&lt;/b> 核心词汇');
+    expect(html).toContain('&lt;b&gt;N2&lt;/b&gt; 核心词汇');
     expect(html).not.toContain('<b>N2</b>');
     expect(html).not.toContain('data-card-frame');
   });

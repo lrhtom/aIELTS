@@ -2,7 +2,7 @@
    Design tokens (colors, radii, sidebar width) are defined centrally here; components only reference semantic names (bg-background,
    text-muted-foreground, border-border...), and no longer write zinc-* and dark:zinc-* in pairs:
    the light and dark values are written once each, in this file only, so switching a component's theme needs no dark: variant.
-   Token naming follows the shadcn-svelte conventions, making it easy to port its component recipes directly. */
+   Token naming follows the shadcn/ui conventions, making it easy to port its component recipes directly. */
 @import "tailwindcss";
 /* Enter/exit animations for popovers, dropdowns and drawers (animate-in / fade-in / zoom-in / slide-in-from-*).
    bits-ui components toggle data-state on open/close; combined with these utility classes that yields a transition without hand-written keyframes. */

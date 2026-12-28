@@ -1,0 +1,40 @@
+.mode-switch.view-modeswitch {
+  display: flex;
+  gap: 3px;
+  flex: none;
+  padding: 4px;
+  margin: 12px 0 max(14px, env(safe-area-inset-bottom));
+  border: 1px solid #e3e6eb;
+  border-radius: 13px;
+  background: #edeff2;
+}
+a.view-modeswitch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex: 1;
+  min-height: 36px;
+  color: #565f6b;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+a.view-modeswitch:hover {
+  background: #f7f8fb;
+  color: #16191e;
+}
+.chosen.view-modeswitch,
+.chosen.view-modeswitch:hover {
+  background: white;
+  color: #1f57c8;
+  box-shadow: 0 1px 4px #10182816;
+}
+.compact.view-modeswitch {
+  flex-direction: column;
+  width: 43px;
+}
+.compact.view-modeswitch span:where(.view-modeswitch) {
+  display: none;
+}

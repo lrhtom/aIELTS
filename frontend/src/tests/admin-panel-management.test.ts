@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render } from 'svelte/server';
-import AdminUsersView from '../lib/views/admin/AdminUsersView.svelte';
-import AdminRegistrationView from '../lib/views/admin/AdminRegistrationView.svelte';
-import AdminAPIKeysView from '../lib/views/admin/AdminAPIKeysView.svelte';
+import { render } from '../lib/react/testing';
+import AdminUsersView from '../lib/views/admin/AdminUsersView';
+import AdminRegistrationView from '../lib/views/admin/AdminRegistrationView';
+import AdminAPIKeysView from '../lib/views/admin/AdminAPIKeysView';
 import { ApiClient } from '../lib/api';
 import type { AdminUsersResponse, AdminRegistrationResponse, AdminAPIKeysResponse } from '../lib/api';
 import { setLocale } from '../lib/i18n';

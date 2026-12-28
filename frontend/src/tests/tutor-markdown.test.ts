@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { render } from 'svelte/server';
-import TutorMarkdown from '../lib/views/teacher/TutorMarkdown.svelte';
+import { render } from '../lib/react/testing';
+import TutorMarkdown from '../lib/views/teacher/TutorMarkdown';
 
 function markdown(content: string, streaming = false) {
   return render(TutorMarkdown, { props: { content, streaming } }).body;

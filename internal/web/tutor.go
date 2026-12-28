@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/subtle"
 	"encoding/json"
+	"io"
 	"net/url"
 	"os"
 	"strings"
@@ -20,22 +21,28 @@ import (
 	"git.nite07.com/nite/engram/internal/store"
 )
 
-// Keep complete user/assistant pairs when sliding the conversation window.
-const tutorHistoryLimit = 20
-
 type tutorFrame struct {
 	Result struct {
-		Approved bool `json:"approved"`
+		Approved   bool   `json:"approved"`
+		TurnID     string `json:"turnId"`
+		ThreadID   string `json:"threadId"`
+		ApprovalID string `json:"approvalId"`
 	} `json:"result"`
 	ID     int    `json:"id"`
 	Method string `json:"method"`
 	Params struct {
-		Token    string `json:"csrfToken"`
-		ThreadID string `json:"threadId"`
-		ModelID  string `json:"modelId"`
-		Input    []struct {
-			Type string `json:"type"`
-			Text string `json:"text"`
+		Token          string                                `json:"csrfToken"`
+		ThreadID       string                                `json:"threadId"`
+		ModelID        string                                `json:"modelId"`
+		RequestID      string                                `json:"requestId"`
+		TurnID         string                                `json:"turnId"`
+		ClientInfo     struct{ Name, Title, Version string } `json:"clientInfo"`
+		Sandbox        string                                `json:"sandbox"`
+		ApprovalPolicy string                                `json:"approvalPolicy"`
+		Input          []struct {
+			Type     string     `json:"type"`
+			Text     string     `json:"text"`
+			Elements []struct{} `json:"text_elements"`
 		} `json:"input"`
 	} `json:"params"`
 }
@@ -46,8 +53,9 @@ func (s *Server) agentSocket(c *gin.Context) {
 		return
 	}
 	session, ok := auth.CurrentSession(c)
+	walletTools, active, bound := s.bindTutor(c)
 	origin, err := url.Parse(c.GetHeader("Origin"))
-	if !ok || err != nil || origin.User != nil || origin.Host == "" || !strings.EqualFold(origin.Host, c.Request.Host) ||
+	if !ok || !bound || err != nil || origin.User != nil || origin.Host == "" || !strings.EqualFold(origin.Host, c.Request.Host) ||
 		(origin.Scheme != "https" && (origin.Scheme != "http" || s.secureCookies())) {
 		studyError(c, 403, api.CodeForbidden)
 		return
@@ -56,19 +64,23 @@ func (s *Server) agentSocket(c *gin.Context) {
 		return
 	}
 	handler := websocket.Handler(func(ws *websocket.Conn) {
-		ws.MaxPayloadBytes = 64 << 10
+		// A browser can fragment a large JSON message across multiple frames.
+		// Bound the entire inbound turn, including handshake and approval.
+		decoder := json.NewDecoder(io.LimitReader(ws, 1<<20))
+		decoder.DisallowUnknownFields()
 		deadline := time.Now().Add(4 * time.Minute)
 		if session.ExpiresAt.Before(deadline) {
 			deadline = session.ExpiresAt
 		}
 		ctx, cancel := context.WithDeadline(c.Request.Context(), deadline)
 		defer cancel()
+		stillActive := func() bool { return active(ctx) }
 		if ws.SetDeadline(time.Now().Add(time.Minute)) != nil {
 			return
 		}
 		read := func() (tutorFrame, error) {
 			var f tutorFrame
-			err := websocket.JSON.Receive(ws, &f)
+			err := decoder.Decode(&f)
 			return f, err
 		}
 		send := func(message gin.H) bool { return websocket.JSON.Send(ws, message) == nil }
@@ -84,21 +96,21 @@ func (s *Server) agentSocket(c *gin.Context) {
 			return
 		}
 		thread, err := read()
-		if err != nil || thread.ID != 2 {
+		if err != nil || thread.ID != 2 || !stillActive() {
 			return
 		}
 		id := uuid.NewString()
-		var history []ielts.Message
+		var window ielts.TutorWindow
 		var rev uint64
 		switch thread.Method {
 		case "thread/start":
 		case "thread/resume":
 			id = thread.Params.ThreadID
-			if _, err := uuid.Parse(id); err != nil {
+			if parsed, err := uuid.Parse(id); err != nil || parsed.String() != id {
 				return
 			}
 			doc, err := store.LoadStudy(ctx, s.db, s.secrets, user.ID, "tutor:"+id)
-			if err != nil || doc.Revision == 0 || json.Unmarshal(doc.Data, &history) != nil {
+			if err != nil || doc.Revision == 0 || window.Load(doc.Data) != nil {
 				return
 			}
 			rev = doc.Revision
@@ -113,7 +125,11 @@ func (s *Server) agentSocket(c *gin.Context) {
 			return
 		}
 		input := f.Params.Input[0]
-		if input.Type != "text" || len(input.Text) > 12000 || strings.TrimSpace(input.Text) == "" {
+		if input.Type != "text" || len(input.Elements) != 0 || strings.TrimSpace(input.Text) == "" || !stillActive() {
+			return
+		}
+		if len(input.Text) > ielts.TutorInputBytes {
+			send(gin.H{"id": 3, "error": gin.H{"code": -32002, "message": "Tutor input too long"}})
 			return
 		}
 		settings, _, err := s.readModels(ctx, user.ID)
@@ -126,8 +142,20 @@ func (s *Server) agentSocket(c *gin.Context) {
 			send(gin.H{"id": 3, "error": gin.H{"code": -32001, "message": "Model selection unavailable"}})
 			return
 		}
+		promptTokens, err := window.Prepare(model.Name, input.Text)
+		if err != nil {
+			send(gin.H{"id": 3, "error": gin.H{"code": -32002, "message": "Tutor input too long"}})
+			return
+		}
+		settle, err := s.reserveTutor(ctx, c, f.Params.RequestID, promptTokens)
+		if err != nil {
+			s.logger.Warn("tutor request rejected", "user_id", user.ID)
+			send(gin.H{"id": 3, "error": gin.H{"code": -32003, "message": "Tutor request not authorized"}})
+			return
+		}
 		turn := uuid.NewString()
-		if !send(gin.H{"id": 3, "result": gin.H{"turn": gin.H{"id": turn}}}) {
+		approvalID := uuid.NewString()
+		if !send(gin.H{"id": 3, "result": gin.H{"turn": gin.H{"id": turn, "promptTokens": promptTokens}}}) {
 			return
 		}
 		// One reader handles both interruption and the optional education tool approval.
@@ -138,7 +166,7 @@ func (s *Server) agentSocket(c *gin.Context) {
 			defer cancel()
 			for {
 				reply, err := read()
-				if err != nil || reply.Method != "" || reply.ID != 10 {
+				if err != nil || reply.Method != "" || reply.ID != 10 || reply.Result.ThreadID != id || reply.Result.TurnID != turn || reply.Result.ApprovalID != approvalID {
 					return
 				}
 				awaiting.Lock()
@@ -151,25 +179,16 @@ func (s *Server) agentSocket(c *gin.Context) {
 				approvals <- reply.Result.Approved
 			}
 		}()
-		if len(history) > tutorHistoryLimit {
-			history = history[len(history)-tutorHistoryLimit:]
-		}
-		history = append(history, ielts.Message{Role: "user", Content: input.Text})
 		track := s.measureModel(c, user.ID, "tutor", &model)
 		itemID := uuid.NewString()
-		stillActive := func() bool {
-			active, err := store.NewSessionStore(s.db).ByID(ctx, session.ID)
-			return err == nil && active.RevokedAt == nil && active.ExpiresAt.After(time.Now())
-		}
 		if !stillActive() {
 			return
 		}
 		var delta func(string) error
+		if err := ws.SetDeadline(deadline); err != nil {
+			return
+		}
 		if os.Getenv("AIELTS_AGENT_STREAM") != "0" {
-			// The initial handshake has a shorter deadline than an active generation.
-			if err := ws.SetDeadline(deadline); err != nil {
-				return
-			}
 			lastCheck := time.Now()
 			delta = func(text string) error {
 				if time.Since(lastCheck) > time.Second {
@@ -184,7 +203,8 @@ func (s *Server) agentSocket(c *gin.Context) {
 				return nil
 			}
 		}
-		proposal, err := model.Tutor(ctx, history, delta)
+		proposal, err := model.Tutor(ctx, window.Messages, delta)
+		settle(*model.Tokens)
 		if err != ielts.ErrUnavailable {
 			track(err)
 		}
@@ -195,7 +215,16 @@ func (s *Server) agentSocket(c *gin.Context) {
 		if !stillActive() {
 			return
 		}
-		if (proposal.Action == "study.save_note" || proposal.Action == "study.create_todo") && strings.TrimSpace(proposal.Text) != "" && len(proposal.Text) <= 2048 {
+		var card *tutorWalletCard
+		switch proposal.Action {
+		case "":
+		case ielts.TutorBalance, ielts.TutorTransactions:
+			card, err = walletTools.run(ctx, proposal.Action)
+			if err != nil || !stillActive() {
+				return
+			}
+			s.logger.Info("private tutor query", "user_id", user.ID, "turn", turn, "tool", proposal.Action)
+		case ielts.TutorSaveNote, ielts.TutorCreateTodo:
 			awaiting.Lock()
 			pending = true
 			awaiting.Unlock()
@@ -206,7 +235,7 @@ func (s *Server) agentSocket(c *gin.Context) {
 			if err := ws.SetDeadline(maxWait); err != nil {
 				return
 			}
-			if !send(gin.H{"id": 10, "method": "item/approval/request", "params": gin.H{"action": proposal.Action, "summary": proposal.Text, "params": gin.H{"text": proposal.Text}}}) {
+			if !send(gin.H{"id": 10, "method": "item/approval/request", "params": gin.H{"threadId": id, "turnId": turn, "approvalId": approvalID, "action": proposal.Action, "summary": proposal.Text, "params": gin.H{"text": proposal.Text}}}) {
 				return
 			}
 			select {
@@ -214,6 +243,7 @@ func (s *Server) agentSocket(c *gin.Context) {
 				if !stillActive() {
 					return
 				}
+				s.logger.Info("tutor proposal decision", "user_id", user.ID, "turn", turn, "tool", proposal.Action, "approved", approved)
 				if approved {
 					path := "/notebook"
 					if proposal.Action == "study.create_todo" {
@@ -226,23 +256,26 @@ func (s *Server) agentSocket(c *gin.Context) {
 			case <-ctx.Done():
 				return
 			}
+		default:
+			return
 		}
-		history = append(history, ielts.Message{Role: "assistant", Content: answer})
-		data, err := json.Marshal(history)
+		usedTokens := window.Finish(answer, promptTokens, *model.Tokens)
+		data, err := json.Marshal(window)
 		if err != nil {
 			return
 		}
 		if err := store.SaveStudy(ctx, s.db, s.secrets, store.StudyValue{UserID: user.ID, Name: "tutor:" + id, Revision: rev, Data: data}); err != nil {
 			return
 		}
-		if !send(gin.H{"method": "item/completed", "params": gin.H{"threadId": id, "turnId": turn, "item": gin.H{"type": "agentMessage", "id": itemID, "text": answer}}}) {
+		if !stillActive() || !send(gin.H{"method": "item/completed", "params": gin.H{"threadId": id, "turnId": turn, "item": gin.H{"type": "agentMessage", "id": itemID, "text": answer}}}) {
 			return
 		}
 		send(gin.H{"method": "turn/completed", "params": gin.H{
 			"threadId": id, "turn": gin.H{"id": turn, "status": "completed"},
+			"privateWallet": card,
 			"context": gin.H{
-				"messages": min(len(history), tutorHistoryLimit), "limit": tutorHistoryLimit,
-				"totalTokens": *model.Tokens,
+				"messages": len(window.Messages), "limit": ielts.TutorContextLimit,
+				"totalTokens": usedTokens, "estimated": window.Reported == 0, "truncated": proposal.Truncated,
 			},
 		}})
 	})

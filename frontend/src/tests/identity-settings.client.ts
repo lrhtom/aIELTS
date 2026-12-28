@@ -1,8 +1,8 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import type { Mock } from 'vitest';
-import { mount, unmount, flushSync } from 'svelte';
-import { get } from 'svelte/store';
-import IdentitySection from '../lib/components/settings/IdentitySection.svelte';
+import { mount, unmount, flushSync } from '../lib/react/testing';
+import { get } from '../lib/react/store';
+import IdentitySection from '../lib/components/settings/IdentitySection';
 import { apiClient } from '../lib/api';
 import type { IdentitiesResponse, User } from '../lib/api';
 import { authStore } from '../lib/auth';

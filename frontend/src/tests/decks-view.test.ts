@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { render } from 'svelte/server';
-import DecksView from '../lib/views/DecksView.svelte';
+import { render } from '../lib/react/testing';
+import DecksView from '../lib/views/DecksView';
 import { setLocale } from '../lib/i18n';
 
 /**

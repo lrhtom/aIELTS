@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { mount, unmount, flushSync } from 'svelte';
-import ConfirmHost from '../lib/components/ui/ConfirmHost.svelte';
+import { mount, unmount, flushSync } from '../lib/react/testing';
+import ConfirmHost from '../lib/components/ui/ConfirmHost';
 import { askConfirm } from '../lib/components/ui/confirm';
 import { setLocale } from '../lib/i18n';
 

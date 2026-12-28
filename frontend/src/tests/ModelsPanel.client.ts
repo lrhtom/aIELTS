@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mount, unmount, flushSync, tick } from 'svelte';
+import { mount, unmount, flushSync, tick } from '../lib/react/testing';
 import { createInitialExtendedState } from '../lib/site/seed';
-import ModelsPanel from '../lib/components/site/ModelsPanel.svelte';
+import ModelsPanel from '../lib/components/site/ModelsPanel';
 
 const { account, api, timezone } = await vi.hoisted(async () => {
-  const { writable } = await import('svelte/store');
+  const { writable } = await import('../lib/react/store');
   const account = writable<{ authenticated: boolean; user: { id: string } | null }>({
     authenticated: true, user: { id: 'tester' },
   });

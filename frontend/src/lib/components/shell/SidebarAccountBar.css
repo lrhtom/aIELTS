@@ -1,0 +1,107 @@
+.account-bar.view-sidebaraccountbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 4px 2px;
+  margin-top: 6px;
+  border-top: 1px solid #e7e8eb;
+  min-width: 0;
+}
+
+.profile-link.view-sidebaraccountbar {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+  padding: 4px 6px;
+  border-radius: 9px;
+  color: #202124;
+  text-decoration: none;
+}
+
+.profile-link.view-sidebaraccountbar:hover {
+  background: #eef0f3;
+}
+
+.avatar-dot.view-sidebaraccountbar {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  background: #2563d9;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.avatar-dot.teacher.view-sidebaraccountbar {
+  background: #0f766e;
+}
+
+.avatar-dot.admin.view-sidebaraccountbar {
+  background: #334155;
+}
+
+.user-name.view-sidebaraccountbar {
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meta-right.view-sidebaraccountbar {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+.role-badge.view-sidebaraccountbar,
+.balance-chip.view-sidebaraccountbar {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  line-height: 1;
+}
+
+.role-badge.view-sidebaraccountbar {
+  background: #eef4ff;
+  color: #1d4ed8;
+  border: 1px solid #d2e0fc;
+}
+
+.role-badge.teacher.view-sidebaraccountbar {
+  background: #ecfdf5;
+  color: #0f766e;
+  border-color: #b7e6d6;
+}
+
+.role-badge.admin.view-sidebaraccountbar {
+  background: #f1f5f9;
+  color: #334155;
+  border-color: #cbd5e1;
+}
+
+.balance-chip.view-sidebaraccountbar {
+  background: #fffbeb;
+  color: #b45309;
+  border: 1px solid #fde68a;
+  text-decoration: none;
+}
+
+.balance-chip.view-sidebaraccountbar:hover {
+  background: #fef3c7;
+}

@@ -1,0 +1,67 @@
+.tools.view-writingoutline {
+  flex-wrap: wrap;
+}
+.tools.view-writingoutline span:where(.view-writingoutline) {
+  min-width: 4ch;
+  text-align: center;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.site-note.view-writingoutline {
+  margin: 8px 0;
+}
+.viewport.view-writingoutline {
+  display: block;
+  padding: 0;
+  text-align: left;
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  height: clamp(275px, 52dvh, 620px);
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+  border: 1px solid #dae3ef;
+  border-radius: 14px;
+  background:
+    radial-gradient(circle at 1px 1px, #dbe6f6 1px, transparent 1px) 0 0 / 18px 18px,
+    #fafcff;
+}
+.viewport.view-writingoutline:focus-visible {
+  outline: 2px solid #2563d9;
+  outline-offset: 3px;
+}
+.dragging.view-writingoutline {
+  cursor: grabbing;
+}
+.plane.view-writingoutline {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  width: max-content;
+  transform-origin: top left;
+  pointer-events: none;
+}
+svg.view-writingoutline {
+  display: block;
+  max-width: none;
+}
+ol.view-writingoutline {
+  display: none;
+}
+@media print {
+  .tools.view-writingoutline,
+  .site-note.view-writingoutline,
+  .viewport.view-writingoutline {
+    display: none;
+  }
+  ol.view-writingoutline {
+    display: block;
+    padding-left: 24px;
+    list-style: decimal;
+  }
+  li.view-writingoutline {
+    break-inside: avoid;
+  }
+}

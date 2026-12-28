@@ -1,5 +1,6 @@
 import { apiClient } from '../../api';
-import { recheckSession } from '../../auth';
+import { authStore, recheckSession } from '../../auth';
+import { get } from '../../react/store';
 import type { TutorContext } from './study';
 
 // Codex App Server v2 protocol adapter, restricted to a same-origin tutoring gateway.
@@ -7,6 +8,22 @@ import type { TutorContext } from './study';
 // Resume, Retry and Error Recovery. Shell execution and arbitrary file mutations are refused.
 
 export type ToolStatus = 'started' | 'completed' | 'failed';
+
+export type PrivateWallet =
+  | { kind: 'balance'; balance: number }
+  | { kind: 'transactions'; transactions: { createdAt: number; delta: number; kind: 'checkin' | 'store' | 'makeup' | 'other' }[] };
+
+function walletCard(raw: unknown): PrivateWallet {
+  const value = raw as Partial<Extract<PrivateWallet, { kind: 'balance' }>> | Partial<Extract<PrivateWallet, { kind: 'transactions' }>>;
+  if (value.kind === 'balance' && Number.isSafeInteger(value.balance)) return { kind: 'balance', balance: value.balance! };
+  if (value.kind !== 'transactions') throw new Error('Unknown private result');
+  const rows = value.transactions ?? [];
+  if (!Array.isArray(rows) || rows.length > 20) throw new Error('Invalid ledger size');
+  return { kind: 'transactions', transactions: rows.map(({ createdAt, delta, kind }) => {
+    if (!Number.isSafeInteger(createdAt) || !Number.isSafeInteger(delta) || !['checkin','makeup','store','other'].includes(kind)) throw new Error('Invalid ledger entry');
+    return { createdAt, delta, kind };
+  }) };
+}
 
 export interface TutorToolItem {
   id: string;
@@ -33,6 +50,8 @@ type TurnOptions = {
   threadId?: string;
   modelId: string;
   onContext: (usage: TutorContext) => void;
+  onWallet: (card: PrivateWallet) => void;
+  onPromptTokens: (tokens: number) => void;
   text: string;
   signal: AbortSignal;
   onThread: (id: string) => void;
@@ -47,13 +66,8 @@ type TurnOptions = {
 
 // Only education-scoped actions are allowed to be surfaced for explicit user confirmation.
 const ALLOWED_APPROVAL_ACTIONS = new Set([
-  'study.create_cards',
-  'study.update_plan',
-  'study.add_words',
   'study.save_note',
   'study.create_todo',
-  'classroom.submit_assignment',
-  'classroom.publish_grade',
 ]);
 
 export function isAllowedNavigationHref(href: unknown): href is string {
@@ -65,6 +79,10 @@ export function isAllowedNavigationHref(href: unknown): href is string {
 export function runTutorTurn(options: TurnOptions): Promise<string> {
   return new Promise((resolve, reject) => {
     options.signal.throwIfAborted();
+    const owner = get(authStore).user?.id;
+    if (!owner) throw new Error('Missing signed-in user');
+    const requestId = crypto.randomUUID();
+    let approvalSeen = false;
     const url = new URL('/api/v1/agent/ws', location.origin);
     url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
     const socket = new WebSocket(url);
@@ -80,19 +98,19 @@ export function runTutorTurn(options: TurnOptions): Promise<string> {
 
     options.onTurnStatus?.('starting');
 
-    function finish(answer?: string) {
+    function finish(answer?: string, failure?: Error) {
       if (ended) return;
       ended = true;
       clearTimeout(timer);
       options.signal.removeEventListener('abort', stop);
       socket.close();
-      if (answer?.trim() && !stopping) {
+      if (answer?.trim() && !stopping && get(authStore).user?.id === owner) {
         if (approvedWrite) options.onApproved?.(approvedWrite.action, approvedWrite.text);
         options.onTurnStatus?.('completed', turnId);
         resolve(answer);
       } else {
         options.onTurnStatus?.(stopping ? 'interrupted' : 'failed', turnId);
-        reject(new Error(stopping ? 'Interrupted' : 'Agent unavailable'));
+        reject(failure ?? new Error(stopping ? 'Interrupted' : 'Agent unavailable'));
       }
     }
 
@@ -123,6 +141,7 @@ export function runTutorTurn(options: TurnOptions): Promise<string> {
 
     socket.onmessage = ({ data }) => {
       if (ended) return;
+      if (get(authStore).user?.id !== owner) return fail();
       try {
         const { method, id, result, params, error } = JSON.parse(data);
 
@@ -130,6 +149,10 @@ export function runTutorTurn(options: TurnOptions): Promise<string> {
         // and gate allowed education write actions behind explicit user confirmation.
         if (method && id != null) {
           if (method === 'item/approval/request' && options.onApproval) {
+            if (approvalSeen || !turnId || stopping || params?.threadId !== threadId || params.turnId !== turnId ||
+                typeof params.approvalId !== 'string' || !params.approvalId) return fail();
+            approvalSeen = true;
+            const proof = { threadId, turnId, approvalId: params.approvalId };
             const action = typeof params?.action === 'string' ? params.action : '';
             if (!ALLOWED_APPROVAL_ACTIONS.has(action)) {
               socket.send(JSON.stringify({ id, error: { code: -32601, message: 'Forbidden action' } }));
@@ -137,6 +160,8 @@ export function runTutorTurn(options: TurnOptions): Promise<string> {
             }
             const summary = typeof params?.summary === 'string' ? params.summary : action;
             const payload = params?.params && typeof params.params === 'object' ? params.params : {};
+            if (Object.keys(payload).length !== 1 || payload.text !== summary || !summary.trim() ||
+                new TextEncoder().encode(summary).length > 2048) return fail();
             options.onTurnStatus?.('awaiting_approval', turnId);
             clearTimeout(timer);
             timer = setTimeout(stop, 180_000);
@@ -149,11 +174,11 @@ export function runTutorTurn(options: TurnOptions): Promise<string> {
                   approvedWrite = { action, text: summary };
                 }
                 options.onTurnStatus?.('streaming', turnId);
-                socket.send(JSON.stringify({ id, result: { approved } }));
+                socket.send(JSON.stringify({ id, result: { ...proof, approved } }));
               })
               .catch(() => {
                 if (ended || socket.readyState !== WebSocket.OPEN) return;
-                socket.send(JSON.stringify({ id, result: { approved: false } }));
+                socket.send(JSON.stringify({ id, result: { ...proof, approved: false } }));
               });
             return;
           }
@@ -163,6 +188,10 @@ export function runTutorTurn(options: TurnOptions): Promise<string> {
 
         if (id != null) {
           if (id !== expected) return;
+          if (error?.code === -32002) {
+            return finish(undefined, new RangeError('Tutor input too long'));
+          }
+          if (error?.code === -32003) return finish(undefined, new Error('Tutor budget'));
           if (error) return fail();
           if (id === 1) {
             socket.send(JSON.stringify({ method: 'initialized', params: {} }));
@@ -173,12 +202,13 @@ export function runTutorTurn(options: TurnOptions): Promise<string> {
             if (!result?.thread?.id || (threadId && result.thread.id !== threadId)) return fail();
             threadId = String(result.thread.id);
             options.onThread(threadId);
-            request(3, 'turn/start', { threadId, modelId: options.modelId, input: [{ type: 'text', text: options.text, text_elements: [] }] });
+            request(3, 'turn/start', { threadId, requestId, modelId: options.modelId, input: [{ type: 'text', text: options.text, text_elements: [] }] });
           } else if (id === 3) {
             if (!result?.turn?.id || (turnId && turnId !== result.turn.id)) return fail();
             turnId = result.turn.id;
             clearTimeout(timer);
-            timer = setTimeout(stop, 125_000);
+            timer = setTimeout(stop, 185_000);
+            if (Number.isSafeInteger(result.turn.promptTokens)) options.onPromptTokens(result.turn.promptTokens);
             options.onTurnStatus?.('streaming', turnId);
           }
           return;
@@ -192,9 +222,10 @@ export function runTutorTurn(options: TurnOptions): Promise<string> {
         if (!turnId || (params.turnId ?? params.turn?.id) !== turnId) return;
         if (method === 'turn/completed') {
           if (params.turn?.status !== 'completed') return fail();
+          if (!stopping && params.privateWallet) options.onWallet(walletCard(params.privateWallet));
           const usage = params.context;
           if (!stopping && Number.isSafeInteger(usage?.limit) && usage.limit > 0 &&
-              Number.isSafeInteger(usage.messages) && usage.messages >= 0 && usage.messages <= usage.limit &&
+              Number.isSafeInteger(usage.messages) && usage.messages >= 0 &&
               Number.isSafeInteger(usage.totalTokens) && usage.totalTokens >= 0) {
             options.onContext(usage);
           }
@@ -224,7 +255,8 @@ export function runTutorTurn(options: TurnOptions): Promise<string> {
             summary: typeof item.summary === 'string' ? item.summary : undefined,
           });
           return;
-        } else if (method === 'item/action' && item?.label && isAllowedNavigationHref(item.href)) {
+        } else if (method === 'item/action' && approvedWrite && item?.label === approvedWrite.text &&
+                   item.href === (approvedWrite.action === 'study.save_note' ? '/notebook' : '/tasks')) {
           options.onAction?.({ label: String(item.label), href: item.href });
           return;
         } else {

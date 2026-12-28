@@ -260,5 +260,5 @@ func (s *Server) models(c *gin.Context) {
 			}
 		}
 	}
-	c.JSON(200, gin.H{"models": set.Routes, "selectedModelId": set.Selected, "aiRetryLimit": set.Retries, "allowedEndpoints": allowedEndpoints(), "testStatus": testStatus, "tutorContextLimit": tutorHistoryLimit})
+	c.JSON(200, gin.H{"models": set.Routes, "selectedModelId": set.Selected, "aiRetryLimit": set.Retries, "allowedEndpoints": allowedEndpoints(), "testStatus": testStatus, "tutorContextLimit": ielts.TutorContextLimit})
 }

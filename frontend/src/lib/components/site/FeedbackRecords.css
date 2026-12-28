@@ -1,0 +1,40 @@
+.heading.view-feedbackrecords {
+  justify-content: space-between;
+  margin: 20px 0 12px;
+}
+.heading.view-feedbackrecords h2:where(.view-feedbackrecords) {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 650;
+}
+.body.view-feedbackrecords {
+  min-width: 0;
+  flex: 1;
+}
+p.view-feedbackrecords {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  margin-top: 8px;
+  font-size: 14px;
+}
+select.view-feedbackrecords {
+  padding: 6px 9px;
+  background: white;
+  border: 1px solid #d9dce2;
+  border-radius: 8px;
+  font-size: 13px;
+}
+summary.view-feedbackrecords {
+  cursor: pointer;
+  font-size: 14px;
+}
+summary.view-feedbackrecords span:where(.view-feedbackrecords) {
+  display: inline-block;
+  margin-right: 14px;
+}
+@media (max-width: 700px) {
+  .site-list-row.view-feedbackrecords {
+    display: grid;
+    gap: 10px;
+  }
+}

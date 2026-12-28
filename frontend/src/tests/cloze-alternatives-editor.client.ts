@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { mount, unmount, flushSync } from 'svelte';
-import ClozeAlternativesEditor from '../lib/components/ClozeAlternativesEditor.svelte';
-import ClozeAlternativesHarness from './cloze-alternatives-harness.svelte';
+import { mount, unmount, flushSync } from '../lib/react/testing';
+import ClozeAlternativesEditor from '../lib/components/ClozeAlternativesEditor';
+import ClozeAlternativesHarness from './cloze-alternatives-harness';
 import { setLocale } from '../lib/i18n';
 import { extractPhysicalBlanks, htmlToPlain, parseClozeOpen } from '../lib/cloze-alternatives';
 import { en } from '../lib/i18n/locales/en';
@@ -257,7 +257,7 @@ describe('ClozeAlternativesEditor client interactions', () => {
     const option = Array.from(document.body.querySelectorAll('[role="option"]')).find(el => el.textContent?.trim() === 'c1: Paris') as HTMLElement;
     expect(option).toBeTruthy();
     option.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
-    option.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true }));
+    option.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     await flush();
     expect(target.querySelector('[role="alert"]')?.textContent).toContain('此未关联条目包含损坏数据');
     expect(onchange).not.toHaveBeenCalled();
@@ -395,7 +395,7 @@ describe('ClozeAlternativesEditor client interactions', () => {
     ) as HTMLElement;
     expect(option, 'reassociate option c1: Paris').not.toBeNull();
     option.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
-    option.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true }));
+    option.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     await flush();
 
     expect(onchange).toHaveBeenCalled();

@@ -1,6 +1,5 @@
 import { defineConfig } from 'vitest/config';
 import { fileURLToPath } from 'node:url';
-import { svelte } from '@sveltejs/vite-plugin-svelte';
 import tailwindcss from '@tailwindcss/vite';
 
 /**
@@ -8,10 +7,7 @@ import tailwindcss from '@tailwindcss/vite';
  * Configures the pure client-side SPA build and the Vitest test suite.
  */
 export default defineConfig({
-  plugins: [
-    tailwindcss(),
-    svelte(),
-  ],
+  plugins: [tailwindcss()],
   server: {
     port: 5173,
     strictPort: true,

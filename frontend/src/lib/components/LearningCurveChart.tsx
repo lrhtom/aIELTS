@@ -1,0 +1,189 @@
+import * as View from '../react/view';
+import { BarController, BarElement, CategoryScale, Chart, Legend, LinearScale, Tooltip } from 'chart.js';
+import { t, localeStore } from '../i18n';
+import { formatNumber } from '../format';
+import type { StatsCurvePoint } from '../api';
+
+interface Props {
+  points: StatsCurvePoint[];
+  from: string;
+  to: string;
+}
+type ViewProps = Props;
+const LearningCurveChart = View.component<ViewProps>(function LearningCurveChart(__input) {
+  /**
+   * Learning curve: daily review volume in the window, stacked into bars by "reviews / new" (Chart.js, registering only the modules the bar chart uses).
+   *
+   * The server returns only days with reviews, so here they are padded into a continuous date axis over from..to (missing days as 0),
+   * otherwise blank days would be squeezed out and the distance between bars would no longer represent time. Colors come from --chart-1 / --chart-2 in app.css
+   * (already checked for color-vision deficiency); the legend is always shown, tooltips name the series, and a data table is provided for screen readers.
+   */
+  Chart.register(BarController, BarElement, CategoryScale, LinearScale, Legend, Tooltip);
+  const points = View.prop(__input, 'points');
+  const from = View.prop(__input, 'from');
+  const to = View.prop(__input, 'to');
+  const canvas = View.state<HTMLCanvasElement | null>(null);
+
+  const DAY = 86_400_000;
+  const toMs = (day: string) => Date.parse(`${day}T00:00:00Z`);
+
+  // Continuous date axis: one slot per day from from to to; when a bound is missing it falls back to the data's own first and last day.
+  const days = View.computed(() => {
+    const byDay = new Map(points.value.map((p) => [p.day, p]));
+    const start = from.value || points.value[0]?.day;
+    const end = to.value || points.value[points.value.length - 1]?.day;
+    if (!start || !end) return [] as StatsCurvePoint[];
+    const out: StatsCurvePoint[] = [];
+    for (let ms = toMs(start); ms <= toMs(end); ms += DAY) {
+      const day = new Date(ms).toISOString().slice(0, 10);
+      out.push(byDay.get(day) ?? { day, new: 0, review: 0 });
+    }
+    return out;
+  });
+
+  const token = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+  function render(): Chart {
+    const muted = token('--muted-foreground');
+    const bar = { borderSkipped: 'start' as const, maxBarThickness: 24, categoryPercentage: 0.7 };
+    return new Chart(canvas.value!, {
+      type: 'bar',
+      data: {
+        labels: days.value.map((d) => d.day.slice(5)),
+        datasets: [
+          {
+            ...bar,
+            label: t.value('stats.curve.review'),
+            data: days.value.map((d) => d.review),
+            backgroundColor: token('--chart-1'),
+          },
+          // The top segment has 4px rounded corners and the bottom one is square: the bar grows out of the baseline with only its top rounded.
+          {
+            ...bar,
+            label: t.value('stats.curve.new'),
+            data: days.value.map((d) => d.new),
+            backgroundColor: token('--chart-2'),
+            borderRadius: { topLeft: 4, topRight: 4 },
+          },
+        ],
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
+        interaction: { mode: 'index', intersect: false },
+        scales: {
+          x: {
+            stacked: true,
+            grid: { display: false },
+            border: { display: false },
+            ticks: { color: muted, maxTicksLimit: 8, maxRotation: 0 },
+          },
+          y: {
+            stacked: true,
+            beginAtZero: true,
+            grid: { color: token('--border') },
+            border: { display: false },
+            ticks: { color: muted, precision: 0, maxTicksLimit: 4 },
+          },
+        },
+        plugins: {
+          legend: {
+            position: 'top',
+            align: 'end',
+            labels: {
+              color: token('--foreground'),
+              boxWidth: 10,
+              boxHeight: 10,
+              useBorderRadius: true,
+              borderRadius: 2,
+            },
+          },
+          tooltip: {
+            backgroundColor: token('--popover'),
+            borderColor: token('--border'),
+            borderWidth: 1,
+            titleColor: token('--foreground'),
+            bodyColor: token('--foreground'),
+            footerColor: muted,
+            callbacks: {
+              title: (items) => days.value[items[0]?.dataIndex ?? 0]?.day ?? '',
+              footer: (items) =>
+                t.value('stats.curve.total', {
+                  count: formatNumber(
+                    items.reduce((sum, i) => sum + Number(i.raw), 0),
+                    localeStore.value,
+                  ),
+                }),
+            },
+          },
+        },
+      },
+    });
+  }
+
+  // render() reads days and $t: when the data or UI language changes the effect re-runs, destroying the old chart and building a new one.
+  View.watch(() => {
+    if (!canvas.value) return;
+    let chart = render();
+    // Switching light/dark changes the color tokens and the canvas does not follow automatically, so it is rebuilt once whenever the html class changes.
+    const observer = new MutationObserver(() => {
+      chart.destroy();
+      chart = render();
+    });
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    return () => {
+      observer.disconnect();
+      chart.destroy();
+    };
+  });
+  return () => (
+    <div data-testid="stats-curve-chart" className="space-y-2">
+      <p data-testid="stats-curve-summary" className="text-xs text-muted-foreground">
+        {t.value('stats.curve.summary', {
+          new: formatNumber(
+            points.value.reduce((sum, p) => sum + p.new, 0),
+            localeStore.value,
+          ),
+          review: formatNumber(
+            points.value.reduce((sum, p) => sum + p.review, 0),
+            localeStore.value,
+          ),
+        })}
+      </p>
+      <div className="relative h-56">
+        {' '}
+        <canvas
+          aria-hidden="true"
+          ref={View.refFor(__input, 'canvas', (__node) => {
+            canvas.value = __node;
+          })}
+        />
+      </div>{' '}
+      <table data-testid="stats-curve-table" className="sr-only">
+        <caption>{t.value('stats.curve.table')}</caption>
+        <thead>
+          <tr>
+            <th scope="col">{t.value('stats.curve.col_day')}</th>
+            <th scope="col">{t.value('stats.curve.review')}</th>
+            <th scope="col">{t.value('stats.curve.new')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {View.items(points.value).map((p, __index) => (
+            <View.Fragment key={View.keyFor(p.day)}>
+              {
+                <tr>
+                  <th scope="row">{p.day}</th>
+                  <td>{p.review}</td>
+                  <td>{p.new}</td>
+                </tr>
+              }
+            </View.Fragment>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+});
+export default LearningCurveChart;

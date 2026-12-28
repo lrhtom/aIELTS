@@ -1,0 +1,36 @@
+form.view-library {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 32px;
+}
+article.view-library {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 0;
+  border-top: 1px solid #ececef;
+  line-height: 1.8;
+}
+label.view-library {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+.done.view-library {
+  text-decoration: line-through;
+  color: #737373;
+}
+.flash.view-library {
+  display: grid;
+  place-items: center;
+  gap: 26px;
+  width: 100%;
+  padding: 54px 20px;
+  border: 1px solid #ddd;
+  border-radius: 18px;
+}
+.flash.view-library strong:where(.view-library) {
+  font-size: 30px;
+}

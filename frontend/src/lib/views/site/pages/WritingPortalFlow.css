@@ -1,0 +1,42 @@
+.entry-card.view-writingportalflow {
+  display: grid;
+  gap: 6px;
+  text-align: left;
+  padding: 16px 18px;
+  border: 1px solid #e7e8eb;
+  border-radius: 12px;
+  background: #fff;
+  color: #18181b;
+}
+.entry-card.view-writingportalflow:hover {
+  background: #f7f9fc;
+  border-color: #c9d6ef;
+}
+.entry-card.chosen.view-writingportalflow {
+  border-color: #2563d9;
+  background: #eff4ff;
+}
+.entry-card.view-writingportalflow small:where(.view-writingportalflow) {
+  color: #667085;
+  font-size: 12.5px;
+}
+.entry-card.view-writingportalflow .blue-ic {
+  color: #2563d9;
+}
+.editor.view-writingportalflow {
+  border: 1px solid #d9dce2;
+  border-radius: 9px;
+  padding: 10px 12px;
+  font-size: 14.5px;
+  line-height: 1.75;
+  width: 100%;
+  resize: vertical;
+}
+.essay-split.view-writingportalflow > :where(.view-writingportalflow) {
+  min-width: 0;
+}
+.essay-split.view-writingportalflow article:where(.view-writingportalflow) {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+}

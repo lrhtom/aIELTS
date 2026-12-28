@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { render } from 'svelte/server';
-import NoteFieldsForm from '../lib/components/NoteFieldsForm.svelte';
+import { render } from '../lib/react/testing';
+import NoteFieldsForm from '../lib/components/NoteFieldsForm';
 import { emptyFields, type FieldSpec } from '../lib/card-fields';
 import { setLocale } from '../lib/i18n';
 

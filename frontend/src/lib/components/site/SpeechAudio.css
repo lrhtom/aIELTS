@@ -1,0 +1,15 @@
+select.view-speechaudio {
+  padding: 5px;
+  border: 1px solid #d9dce2;
+  border-radius: 7px;
+  background: white;
+}
+audio.view-speechaudio {
+  height: 36px;
+  max-width: 100%;
+  flex: 1 1 260px;
+  min-width: 0;
+}
+p.view-speechaudio {
+  flex-basis: 100%;
+}

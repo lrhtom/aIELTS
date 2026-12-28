@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
-import { mount, unmount, flushSync } from 'svelte';
-import NoteTypeHelpView from '../lib/views/NoteTypeHelpView.svelte';
-import NoteTypeExamplePreview from '../lib/components/NoteTypeExamplePreview.svelte';
+import { mount, unmount, flushSync } from '../lib/react/testing';
+import NoteTypeHelpView from '../lib/views/NoteTypeHelpView';
+import NoteTypeExamplePreview from '../lib/components/NoteTypeExamplePreview';
 import { ApiClientError, type ApiClient, type NotePreviewCard, type NoteTypeConfig } from '../lib/api';
 import { routeStore, matchRoute } from '../lib/router';
 import { setLocale } from '../lib/i18n';

@@ -1,0 +1,26 @@
+.label.view-speakingsummarypage {
+  font-size: 16px;
+}
+.report.view-speakingsummarypage {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.report.view-speakingsummarypage p:where(.view-speakingsummarypage) {
+  white-space: pre-wrap;
+  line-height: 1.75;
+}
+summary.view-speakingsummarypage {
+  cursor: pointer;
+}
+@media (max-width: 600px) {
+  .site-stat-bar.view-speakingsummarypage {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .site-head.view-speakingsummarypage {
+    flex-wrap: wrap;
+  }
+}

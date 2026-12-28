@@ -1,0 +1,100 @@
+dialog.view-writingvisual {
+  width: min(1100px, 94vw);
+  max-height: 92dvh;
+  margin: auto;
+  padding: 20px;
+  border-radius: 14px;
+  border: 1px solid #dce2eb;
+  color: #182132;
+  background: white;
+}
+dialog.view-writingvisual::backdrop {
+  background: rgb(15 23 42 / 36%);
+}
+dialog.view-writingvisual > button:where(.view-writingvisual) {
+  position: sticky;
+  top: 0;
+  margin: 0 0 10px auto;
+  display: flex;
+  z-index: 1;
+}
+.maps.view-writingvisual {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: 12px;
+}
+.plan.view-writingvisual {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 8px;
+  gap: 3px;
+  border: 1px solid #dbe2ec;
+  border-radius: 8px;
+}
+.plan.view-writingvisual > strong:where(.view-writingvisual) {
+  grid-column: span 2;
+}
+.north.view-writingvisual {
+  text-align: right;
+  color: #50627b;
+}
+.lot.view-writingvisual {
+  padding: 6px;
+  min-height: 60px;
+  overflow-wrap: anywhere;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  border-radius: 4px;
+  font-size: 13px;
+  color: #304b76;
+  background: #e8eeff;
+}
+.lot.park.view-writingvisual {
+  color: #135e4b;
+  background: #d7f6e5;
+}
+.lot.water.view-writingvisual {
+  color: #075b86;
+  background: #d4effd;
+}
+.lot.road.view-writingvisual {
+  color: #475366;
+  background: #e7ebf2;
+}
+dialog.view-writingvisual .lot:where(.view-writingvisual) {
+  min-height: 110px;
+  font-size: 16px;
+}
+summary.view-writingvisual {
+  color: #2563d9;
+  font-size: 13px;
+  cursor: pointer;
+  margin: 10px 0;
+}
+ol.view-writingvisual {
+  display: grid;
+  justify-items: center;
+}
+li.view-writingvisual {
+  display: grid;
+  width: 90%;
+  text-align: center;
+  justify-items: center;
+  gap: 5px;
+  padding: 8px;
+  border-radius: 9px;
+  background: #f0f6ff;
+  color: #1f427b;
+}
+li.view-writingvisual + li:where(.view-writingvisual) {
+  margin-top: 26px;
+}
+li.view-writingvisual + li:where(.view-writingvisual)::before {
+  content: '↓';
+  margin-top: -34px;
+  font-size: 17px;
+}
+p.view-writingvisual {
+  white-space: pre-wrap;
+}

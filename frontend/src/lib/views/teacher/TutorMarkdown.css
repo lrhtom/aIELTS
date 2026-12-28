@@ -1,0 +1,121 @@
+.tutor-visual {
+  overflow: hidden;
+  border: 1px solid #dbe3ec;
+  border-radius: 14px;
+  background: white;
+}
+.tutor-visual figcaption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 14px;
+  font-size: 13px;
+  background: #f7f9fc;
+  color: #475569;
+}
+.tutor-visual button { cursor: pointer; color: #245bc0; padding: 4px; }
+.tutor-visual iframe { display: block; width: 100%; border: 0; }
+.tutor-markdown.view-tutormarkdown {
+  min-width: 0;
+  color: #24292f;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
+}
+.plain.view-tutormarkdown {
+  white-space: pre-wrap;
+}
+.tutor-markdown.view-tutormarkdown > * + * {
+  margin-top: 0.8em;
+}
+.heading.view-tutormarkdown {
+  color: #181e29;
+  line-height: 1.42;
+  font-weight: 650;
+  font-size: 1.07em;
+}
+.tutor-markdown.view-tutormarkdown h1 {
+  font-size: 1.35em;
+}
+.tutor-markdown.view-tutormarkdown h2 {
+  font-size: 1.2em;
+}
+strong.view-tutormarkdown {
+  font-weight: 650;
+}
+a.view-tutormarkdown {
+  color: #205bc7;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+ul.view-tutormarkdown,
+ol.view-tutormarkdown {
+  padding-left: 1.55em;
+}
+ul.view-tutormarkdown {
+  list-style: disc;
+}
+ol.view-tutormarkdown {
+  list-style: decimal;
+}
+li.view-tutormarkdown + li:where(.view-tutormarkdown),
+li.view-tutormarkdown > p + p {
+  margin-top: 0.3em;
+}
+blockquote.view-tutormarkdown {
+  border-left: 3px solid #b7c8de;
+  padding-left: 1em;
+  color: #475569;
+}
+hr.view-tutormarkdown {
+  border: none;
+  border-top: 1px solid #e2e6eb;
+}
+code.view-tutormarkdown {
+  font:
+    0.9em/1.6 ui-monospace,
+    Consolas,
+    monospace;
+  background: #f0f2f5;
+  border-radius: 5px;
+  padding: 0.12em 0.32em;
+}
+pre.view-tutormarkdown,
+.table-wrap.view-tutormarkdown {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid #e0e5ed;
+  border-radius: 10px;
+}
+pre.view-tutormarkdown {
+  white-space: pre;
+  background: #f7f8fa;
+  padding: 14px 16px;
+  line-height: 1.5;
+}
+pre.view-tutormarkdown code:where(.view-tutormarkdown) {
+  background: transparent;
+  padding: 0;
+}
+table.view-tutormarkdown {
+  width: 100%;
+  font-size: 0.94em;
+  border-collapse: collapse;
+  text-align: left;
+}
+th.view-tutormarkdown {
+  background: #f5f7fa;
+  font-weight: 600;
+}
+th.view-tutormarkdown,
+td.view-tutormarkdown {
+  padding: 9px 14px;
+  min-width: 7em;
+  vertical-align: top;
+}
+td.view-tutormarkdown {
+  border-top: 1px solid #e0e5ed;
+}
+th.view-tutormarkdown + th:where(.view-tutormarkdown),
+td.view-tutormarkdown + td:where(.view-tutormarkdown) {
+  border-left: 1px solid #e0e5ed;
+}

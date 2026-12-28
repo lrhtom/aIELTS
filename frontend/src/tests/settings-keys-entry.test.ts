@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { render } from 'svelte/server';
-import AppSidebar from '../lib/components/shell/AppSidebar.svelte';
-import SettingsView from '../lib/views/SettingsView.svelte';
-import SecurityView from '../lib/views/SecurityView.svelte';
-import EmailSettingsView from '../lib/views/EmailSettingsView.svelte';
+import { render } from '../lib/react/testing';
+import AppSidebar from '../lib/components/shell/AppSidebar';
+import SettingsView from '../lib/views/SettingsView';
+import SecurityView from '../lib/views/SecurityView';
+import EmailSettingsView from '../lib/views/EmailSettingsView';
 import { setLocale } from '../lib/i18n';
 import { zhCN } from '../lib/i18n/locales/zh-CN';
 import { en } from '../lib/i18n/locales/en';

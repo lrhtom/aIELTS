@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
-import { mount, unmount, flushSync } from 'svelte';
-import { get } from 'svelte/store';
-import AdminOIDCView from '../lib/views/admin/AdminOIDCView.svelte';
+import { mount, unmount, flushSync } from '../lib/react/testing';
+import { get } from '../lib/react/store';
+import AdminOIDCView from '../lib/views/admin/AdminOIDCView';
 import { apiClient, ApiClientError } from '../lib/api';
 import type { AdminOIDCResponse } from '../lib/api';
 import { setLocale, formatMessage } from '../lib/i18n';

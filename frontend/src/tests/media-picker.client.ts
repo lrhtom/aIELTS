@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vitest';
-import { mount, unmount, flushSync } from 'svelte';
-import MediaPicker from '../lib/components/MediaPicker.svelte';
-import Harness from './media-picker-harness.svelte';
+import { mount, unmount, flushSync } from '../lib/react/testing';
+import MediaPicker from '../lib/components/MediaPicker';
+import Harness from './media-picker-harness';
 import { apiClient } from '../lib/api';
 import type { MediaItem } from '../lib/api';
 import { setLocale } from '../lib/i18n';
@@ -34,7 +34,7 @@ let instance: ReturnType<typeof mount> | null = null;
 let onchoose: Mock<(item: MediaItem) => Promise<void>>;
 let listMedia: ReturnType<typeof vi.spyOn>;
 
-/** Flush microtasks and apply Svelte's pending state synchronously so assertions see the real DOM. */
+/** Flush microtasks and apply React's pending state synchronously so assertions see the real DOM. */
 async function flush(times = 24): Promise<void> {
   for (let i = 0; i < times; i += 1) await Promise.resolve();
   flushSync();
@@ -63,7 +63,7 @@ function element<T extends HTMLElement>(testid: string): T | null {
   return document.body.querySelector(`[data-testid="${testid}"]`) as T | null;
 }
 
-/** Opens a bits-ui Select and commits one option by its visible label, the way a pointer click does. */
+/** Opens a Radix UI Select and commits one option by its visible label, the way a pointer click does. */
 async function chooseOption(testId: string, label: string): Promise<void> {
   const trigger = element<HTMLElement>(testId);
   if (!trigger) throw new Error(`missing select ${testId}`);
@@ -75,7 +75,7 @@ async function chooseOption(testId: string, label: string): Promise<void> {
   ) as HTMLElement | undefined;
   if (!option) throw new Error(`missing option ${label}`);
   option.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
-  option.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true }));
+  option.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
   await flush();
 }
 

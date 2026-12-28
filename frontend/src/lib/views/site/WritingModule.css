@@ -1,0 +1,53 @@
+.sel.view-writingmodule {
+  border: 1px solid #d9dce2;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 13.5px;
+  background: #fff;
+}
+.layout-2.view-writingmodule {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.draft-item.view-writingmodule {
+  display: grid;
+  gap: 4px;
+  text-align: left;
+  padding: 10px 12px;
+  border: 1px solid #e7e8eb;
+  border-radius: 9px;
+  margin-bottom: 8px;
+  background: #fff;
+}
+.draft-item.selected.view-writingmodule {
+  border-color: #2563d9;
+  background: #f4f8ff;
+}
+.draft-item.view-writingmodule small:where(.view-writingmodule) {
+  color: #667085;
+  font-size: 12px;
+}
+.editor.view-writingmodule {
+  border: 1px solid #d9dce2;
+  border-radius: 9px;
+  padding: 10px 12px;
+  font-size: 14.5px;
+  line-height: 1.75;
+  width: 100%;
+  resize: vertical;
+}
+.sample-p.view-writingmodule {
+  background: #f5f8ff;
+  border-left: 3px solid #2563d9;
+  padding: 10px 12px;
+  border-radius: 0 8px 8px 0;
+  font-size: 13.5px;
+  line-height: 1.7;
+}
+@media (max-width: 760px) {
+  .layout-2.view-writingmodule {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { mount, unmount, flushSync } from 'svelte';
-import NoteTypesView from '../lib/views/NoteTypesView.svelte';
+import { mount, unmount, flushSync } from '../lib/react/testing';
+import NoteTypesView from '../lib/views/NoteTypesView';
 import { routeStore, matchRoute } from '../lib/router';
 import { apiClient, ApiClientError, type NoteType, type NoteTypeTemplate, type UpdateNoteTypeResponse } from '../lib/api';
 import { setLocale } from '../lib/i18n';
@@ -198,8 +198,9 @@ describe('NoteTypesView editor', () => {
     update.mockResolvedValueOnce({ ...impactResponse(0, 0, 0), dry_run: false, version: 5 });
 
     const name = document.body.querySelector('[data-testid="notetype-field-name-f-front"]') as HTMLInputElement | null;
-    name!.value = 'Prompt';
-    name!.dispatchEvent(new Event('change', { bubbles: true }));
+    // Simulate browser input without React's programmatic value tracker.
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(name, 'Prompt');
+    name!.dispatchEvent(new Event('input', { bubbles: true }));
     await flush();
 
     (document.body.querySelector('[data-testid="notetype-save"]') as HTMLButtonElement).click();

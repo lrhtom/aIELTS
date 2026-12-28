@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render } from 'svelte/server';
-import AdminHealthView from '../lib/views/admin/AdminHealthView.svelte';
-import AdminAuditView from '../lib/views/admin/AdminAuditView.svelte';
+import { render } from '../lib/react/testing';
+import AdminHealthView from '../lib/views/admin/AdminHealthView';
+import AdminAuditView from '../lib/views/admin/AdminAuditView';
 import { ApiClient, ApiClientError } from '../lib/api';
 import type { AdminSummary, AdminHealth, AdminAuditResponse } from '../lib/api';
 import { setLocale } from '../lib/i18n';

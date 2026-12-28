@@ -1,4 +1,4 @@
-import { derived } from 'svelte/store';
+import { derived } from '../react/store';
 import { localeStore } from './index';
 
 const zh = {
@@ -881,7 +881,7 @@ const en: typeof zh = {
   workshopDesc: 'Description',
   workshopGenerate: 'Workflow generate',
   sandboxNotice: 'Security: Preview runs inside sandbox="allow-scripts" with no access to parent cookies or storage.',
-  notesSubtitle: 'Local Markdown notes rendered safely via pure Svelte components (zero HTML injection).',
+  notesSubtitle: 'Local Markdown notes rendered safely via pure React components (zero HTML injection).',
   newNote: 'New note',
   noteTitle: 'Note title',
   noteTags: 'Tags (comma-separated)',

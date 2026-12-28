@@ -1,11 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render } from 'svelte/server';
-import LoginView from '../lib/views/LoginView.svelte';
+import { render } from '../lib/react/testing';
+import LoginView from '../lib/views/LoginView';
 import { setLocale } from '../lib/i18n';
 
 // Isolate the form from the rest of the application and the icon library.
 vi.mock('../lib/router/routes', () => ({ routes: [] }));
-vi.mock('@lucide/svelte', () => ({ Eye: () => {}, EyeOff: () => {}, LoaderCircle: () => {} }));
+vi.mock('lucide-react', () => ({ Eye: () => {}, EyeOff: () => {}, LoaderCircle: () => {} }));
 
 // The login page's entry point to self-service registration, decided by the site policy.
 // The policy probe itself (GET /api/v1/auth/registration) is covered by register.test.ts and the Go handler tests;

@@ -1,0 +1,11 @@
+.site-list-row.view-speakingmodule,
+.site-list-row.view-speakingmodule a:where(.view-speakingmodule) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .site-list-row.view-speakingmodule {
+    flex-direction: column;
+    align-items: start;
+  }
+}

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, beforeEach } from 'vitest';
-import { get } from 'svelte/store';
+import { get } from '../lib/react/store';
 import { navigate, routeStore } from '../lib/router';
 import { authStore, type AuthState } from '../lib/auth';
 import { readLanguageFromURL, setLanguageInURL, clearLanguageInURL } from '../lib/i18n/url';

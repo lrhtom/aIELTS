@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render } from 'svelte/server';
+import { render } from '../lib/react/testing';
 import { ApiClient } from '../lib/api';
-import OIDCLoginEntry from '../lib/components/OIDCLoginEntry.svelte';
+import OIDCLoginEntry from '../lib/components/OIDCLoginEntry';
 import { setLocale } from '../lib/i18n';
 import { en } from '../lib/i18n/locales/en';
 import { zhCN } from '../lib/i18n/locales/zh-CN';

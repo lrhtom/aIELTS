@@ -1,0 +1,40 @@
+.top.view-platformconsole,
+.ban.view-platformconsole {
+  margin: 0 0 16px;
+  justify-content: space-between;
+}
+.foot.view-platformconsole {
+  margin: 15px 0;
+  font-size: 13px;
+}
+.credit.view-platformconsole {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0 0 16px;
+}
+.credit.view-platformconsole label:where(.view-platformconsole),
+.ban.view-platformconsole input:where(.view-platformconsole) {
+  flex: 1 1 180px;
+}
+input.view-platformconsole,
+select.view-platformconsole {
+  border: 1px solid #d9dce2;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 13.5px;
+  background: #fff;
+  max-width: 100%;
+}
+.number.view-platformconsole {
+  width: 74px;
+}
+h2.view-platformconsole {
+  font-size: 17px;
+  font-weight: 650;
+  margin-bottom: 12px;
+}
+.site-list-row.view-platformconsole {
+  overflow-wrap: anywhere;
+}

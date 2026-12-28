@@ -1,0 +1,40 @@
+.refresh.view-feedbackpanel {
+  justify-content: flex-end;
+  margin-bottom: 12px;
+}
+fieldset.view-feedbackpanel {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+legend.view-feedbackpanel,
+.records.view-feedbackpanel {
+  font-size: 16px;
+  font-weight: 650;
+  margin-bottom: 14px;
+}
+.records.view-feedbackpanel {
+  margin-top: 24px;
+}
+summary.view-feedbackpanel {
+  cursor: pointer;
+  font-size: 14px;
+  color: #184da7;
+}
+details.view-feedbackpanel label:where(.view-feedbackpanel) {
+  margin-top: 10px;
+}
+.score.view-feedbackpanel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 14px;
+}
+.score.view-feedbackpanel select:where(.view-feedbackpanel) {
+  border: 1px solid #d9dce2;
+  border-radius: 8px;
+  background: #fff;
+  min-width: 78px;
+  padding: 6px;
+}

@@ -1,0 +1,18 @@
+.sync-status.view-studentworkspace {
+  position: fixed;
+  inset: 12px auto auto 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: 95vw;
+  padding: 10px 16px;
+  z-index: 200;
+  color: #593c0d;
+  background: #fff9eb;
+  border-radius: 12px;
+  font-size: 14px;
+}
+button.view-studentworkspace {
+  padding-left: 8px;
+  color: #1556ae;
+  text-decoration: underline;
+}

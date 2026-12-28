@@ -62,7 +62,7 @@ func TestIELTSOfficialModels(t *testing.T) {
 		TutorContextLimit int
 	}
 	decodeJSON(t, rec, &result)
-	if result.TutorContextLimit != 20 {
+	if result.TutorContextLimit != 100_000 {
 		t.Fatal("incorrect tutor history limit")
 	}
 	if len(result.Models) != 3 || result.SelectedModelID != personal || result.Models[2].ID != personal {

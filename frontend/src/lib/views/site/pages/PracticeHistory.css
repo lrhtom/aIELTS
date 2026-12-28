@@ -1,0 +1,40 @@
+details.view-practicehistory,
+header.view-practicehistory {
+  margin: 16px 0;
+}
+summary.view-practicehistory {
+  cursor: pointer;
+  color: #365982;
+  font-weight: 600;
+}
+.history-body.view-practicehistory {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  overflow-wrap: anywhere;
+}
+article.view-practicehistory {
+  border: 1px solid #e0e6ec;
+  padding: 20px;
+  border-radius: 14px;
+}
+h2.view-practicehistory {
+  font-weight: 650;
+  margin: 12px 0;
+}
+small.view-practicehistory {
+  color: #667085;
+}
+p.view-practicehistory {
+  white-space: pre-wrap;
+  line-height: 1.75;
+}
+.part.view-practicehistory {
+  border-top: 1px solid #edf0f4;
+  padding: 12px 0;
+}
+@media (max-width: 760px) {
+  .history-body.view-practicehistory {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

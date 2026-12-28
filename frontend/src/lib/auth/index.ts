@@ -1,4 +1,4 @@
-import { derived, get, writable } from 'svelte/store';
+import { derived, get, writable } from '../react/store';
 import { apiClient } from '../api';
 import { resetSidebarDecks } from '../components/shell/sidebar';
 import type {

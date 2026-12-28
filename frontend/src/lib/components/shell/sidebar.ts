@@ -1,4 +1,4 @@
-import { writable } from 'svelte/store';
+import { writable } from '../../react/store';
 import type { ApiClient, DataChangeKind, Deck, DeckQueueCountsResponse } from '../../api';
 
 /** Storage key for the sidebar's collapsed state. It is only a local display preference and does not go into account settings. */

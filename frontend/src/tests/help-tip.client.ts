@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { mount, unmount, flushSync } from 'svelte';
-import HelpTip from '../lib/components/ui/HelpTip.svelte';
+import { mount, unmount, flushSync } from '../lib/react/testing';
+import HelpTip from '../lib/components/ui/HelpTip';
 import { setLocale } from '../lib/i18n';
 
 /**

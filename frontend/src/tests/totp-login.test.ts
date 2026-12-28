@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { render } from 'svelte/server';
-import TOTPLoginView from '../lib/views/TOTPLoginView.svelte';
+import { render } from '../lib/react/testing';
+import TOTPLoginView from '../lib/views/TOTPLoginView';
 import { setLocale } from '../lib/i18n';
 import { matchRoute } from '../lib/router';
 import { routes } from '../lib/router/routes';

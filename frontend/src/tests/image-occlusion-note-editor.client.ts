@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { mount, unmount, flushSync } from 'svelte';
-import NoteEditView from '../lib/views/NoteEditView.svelte';
+import { mount, unmount, flushSync } from '../lib/react/testing';
+import NoteEditView from '../lib/views/NoteEditView';
 import { routeStore } from '../lib/router';
 import {
   apiClient,

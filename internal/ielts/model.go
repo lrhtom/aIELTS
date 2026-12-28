@@ -39,11 +39,20 @@ func (m Model) Complete(ctx context.Context, messages []Message, structured bool
 }
 
 func (m Model) request(ctx context.Context, messages any, structured bool) (string, error) {
+	return m.requestWithLimit(ctx, messages, structured, 0)
+}
+
+func (m Model) requestWithLimit(ctx context.Context, messages any, structured bool, limit int) (string, error) {
 	payload := map[string]any{"model": m.Name, "messages": messages, "stream": false}
+	timeout := 30 * time.Second
+	if limit > 0 {
+		payload["max_tokens"] = limit
+		timeout = 3 * time.Minute
+	}
 	if structured {
 		payload["response_format"] = map[string]string{"type": "json_object"}
 	}
-	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	body, err := m.post(ctx, payload)
 	if err != nil {

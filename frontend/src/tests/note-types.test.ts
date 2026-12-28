@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { render } from 'svelte/server';
-import NoteTypesView from '../lib/views/NoteTypesView.svelte';
+import { render } from '../lib/react/testing';
+import NoteTypesView from '../lib/views/NoteTypesView';
 import { routeStore, matchRoute } from '../lib/router';
 import { setLocale } from '../lib/i18n';
 import type { AnswerControl, NoteType, NoteTypeStock } from '../lib/api';

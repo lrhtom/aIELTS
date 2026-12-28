@@ -103,7 +103,7 @@ func (s *Server) studyGet(c *gin.Context) {
 		studyError(c, 500, api.CodeInternal)
 		return
 	}
-	wallet, err := store.AccountWallet(c.Request.Context(), s.db, s.secrets, u.ID, nil)
+	wallet, err := store.ReadWallet(c.Request.Context(), s.db, s.secrets, u.ID)
 	if err != nil {
 		studyError(c, 500, api.CodeInternal)
 		return

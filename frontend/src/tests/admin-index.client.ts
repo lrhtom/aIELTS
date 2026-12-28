@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { mount, unmount, flushSync } from 'svelte';
-import { get } from 'svelte/store';
-import AdminIndexView from '../lib/views/admin/AdminIndexView.svelte';
+import { mount, unmount, flushSync } from '../lib/react/testing';
+import { get } from '../lib/react/store';
+import AdminIndexView from '../lib/views/admin/AdminIndexView';
 import { routeStore, navigate } from '../lib/router';
 
 /**

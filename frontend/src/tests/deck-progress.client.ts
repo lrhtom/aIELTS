@@ -1,9 +1,9 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { mount, unmount, flushSync } from 'svelte';
-import DecksView from '../lib/views/DecksView.svelte';
-import DeckDetailView from '../lib/views/DeckDetailView.svelte';
-import HomeView from '../lib/views/HomeView.svelte';
-import DeckProgressBar from '../lib/components/DeckProgressBar.svelte';
+import { mount, unmount, flushSync } from '../lib/react/testing';
+import DecksView from '../lib/views/DecksView';
+import DeckDetailView from '../lib/views/DeckDetailView';
+import HomeView from '../lib/views/HomeView';
+import DeckProgressBar from '../lib/components/DeckProgressBar';
 import { apiClient } from '../lib/api';
 import type { Deck, DeckQueueCountsResponse, StatsSummary } from '../lib/api';
 import { routeStore, matchRoute } from '../lib/router';

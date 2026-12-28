@@ -1,6 +1,6 @@
 import { sessionFetch } from '../api/session-fetch';
 import { apiClient } from '../api';
-import { get } from 'svelte/store';
+import { get } from '../react/store';
 import { authStore } from '../auth';
 import type { Classroom, ExtendedSiteState } from './types';
 

@@ -127,6 +127,8 @@ const standalone = new Set([
 ]);
 
 export function isPracticePage(path: string, query: Record<string, string> = {}): boolean {
+  if (/^\/vocabulary\/practice\/[^/]+\/doing$/.test(path)) return true;
+  if (path === '/vocabulary/custom-cards/study' || path === '/vocabulary/custom-cards/result') return true;
   if (/^\/vocabulary\/plans\/[^/]+\/(article-copy|story)$/.test(path)) return true;
   if (path === '/vocabulary/flashcard/doing' && query.planId) return true;
   if (path === '/practice/ai/bank' && query.history !== undefined) return true;

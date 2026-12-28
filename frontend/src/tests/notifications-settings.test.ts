@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render } from 'svelte/server';
-import NotificationPrefsView from '../lib/views/NotificationPrefsView.svelte';
+import { render } from '../lib/react/testing';
+import NotificationPrefsView from '../lib/views/NotificationPrefsView';
 import { ApiClient } from '../lib/api';
 import type { NotificationPrefsResponse } from '../lib/api';
 import { setLocale } from '../lib/i18n';

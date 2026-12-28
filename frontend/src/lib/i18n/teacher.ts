@@ -1,4 +1,4 @@
-import { derived } from 'svelte/store';
+import { derived } from '../react/store';
 import { localeStore } from './index';
 
 const zh = {
@@ -27,11 +27,16 @@ const zh = {
   language: 'English', save: '保存到笔记', saved: '已保存', copy: '复制', copied: '已复制', remove: '删除',
   play: '朗读', stop: '停止', translate: '中文释义', original: '收起中文', failed: '当前浏览器无法完成此操作',
   welcome: '今天想练点什么？', hint: '向小A老师提问，或用左下角的加号开始练习',
-  ask: '发消息给小A老师…', send: '发送', add: '添加内容', upload: '插入文本文件', fileError: '请选择小于 32 KB 的 TXT 或 Markdown 文件。',
+  ask: '发消息给小A老师…', send: '发送', add: '添加内容', upload: '插入文本文件', fileError: '请选择不超过 512 KB 的 TXT 或 Markdown 文件。',
   mode: '全局模型', waiting: '正在回答…',
+  walletShown: '已查询你的 AT 账户。', walletBalance: '我的 AT 余额', walletLedger: '最近 20 笔 AT 交易',
+  privateCard: '仅在当前对话中临时显示，明细不会发送给模型。', emptyLedger: '暂无 AT 交易',
+  transaction: { checkin: '签到', makeup: '补签', store: '商城购买', other: '其他' },
+  requestDenied: '本次请求重复或超出使用额度，请稍后再试。',
   chooseModel: '选择模型', modelLoading: '正在加载…', modelFailed: '无法更新模型，请重试。',
   modelHint: '同步用于小 A 老师、出题和批改', modelDisabled: '不可用',
-  context: '上下文', contextHint: '条历史消息，超出后自动保留最近的对话。', lastTokens: '上轮用量',
+  context: '上下文', contextHint: '含系统提示与对话，每次回复最多 10K tokens。', estimated: '约',
+  tooLong: '这条消息超过可用上下文，请缩短后再发送。', replyLimit: '已达到模型回复上限，可发送“继续”接着阅读。',
   unavailable: 'Agent 暂时无法回答，问题已保留。', retry: '重试', interrupted: '已停止接收回复。',
   workflowError: 'Workflow 暂不可用，原题和草稿已保留。', confirm: '删除这条记录？', storageError: '浏览器存储不可用，本次修改仅在当前页面有效。',
   tips: '表达拆解', addWords: '加入生词本', added: '已加入生词本', try: '练一题', answer: '参考表达',
@@ -83,11 +88,16 @@ const en: typeof zh = {
   language: '简体中文', save: 'Save to notes', saved: 'Saved', copy: 'Copy', copied: 'Copied', remove: 'Delete',
   play: 'Read aloud', stop: 'Stop', translate: 'Chinese translation', original: 'Hide translation', failed: 'Unavailable in this browser',
   welcome: 'What shall we practise?', hint: 'Ask Tutor A or use the plus button to start a practice session.',
-  ask: 'Message Tutor A…', send: 'Send', add: 'Add content', upload: 'Insert text file', fileError: 'Choose a TXT or Markdown file under 32 KB.',
+  ask: 'Message Tutor A…', send: 'Send', add: 'Add content', upload: 'Insert text file', fileError: 'Choose a TXT or Markdown file up to 512 KB.',
   mode: 'Global model', waiting: 'Replying…',
+  walletShown: 'Your AT account was checked.', walletBalance: 'My AT balance', walletLedger: 'Last 20 AT transactions',
+  privateCard: 'Shown temporarily in this chat. Details are never sent to the model.', emptyLedger: 'No AT transactions yet',
+  transaction: { checkin: 'Check-in', makeup: 'Makeup check-in', store: 'Store purchase', other: 'Other' },
+  requestDenied: 'Duplicate request or usage limit reached. Please try again later.',
   chooseModel: 'Select model', modelLoading: 'Loading…', modelFailed: 'Could not update the model. Try again.',
   modelHint: 'Used for Little A, generation and marking', modelDisabled: 'Unavailable',
-  context: 'Context', contextHint: 'previous messages. The latest exchanges are kept as the conversation grows.', lastTokens: 'Last turn',
+  context: 'Context', contextHint: 'Includes instructions and conversation. Each reply can use up to 10K tokens.', estimated: '~',
+  tooLong: 'Shorten your message to fit the available context.', replyLimit: 'The model reached its reply limit. Send “Continue” to read more.',
   unavailable: 'Agent is unavailable. Your question is saved.', retry: 'Retry', interrupted: 'Stopped receiving the reply.',
   workflowError: 'Workflow unavailable. Your question and draft are unchanged.', confirm: 'Delete this entry?', storageError: 'Browser storage is unavailable. Changes will last only while this page stays open.',
   tips: 'Key phrases', addWords: 'Save phrases', added: 'Phrases saved', try: 'Practise', answer: 'Suggested wording',

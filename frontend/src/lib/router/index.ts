@@ -1,5 +1,5 @@
-import { tick } from 'svelte';
-import { writable, get } from 'svelte/store';
+import { tick } from '../react/view';
+import { writable, get } from '../react/store';
 import type { RouteDefinition, RouteMatch } from './types';
 import { routes } from './routes';
 import { authStore } from '../auth';
@@ -179,7 +179,7 @@ export function replaceAddress(to: string): void {
  *
  * Browsers without support, non-browser environments (tests) and users who prefer reduced motion all write
  * synchronously, matching the behavior before the rework.
- * The transition callback awaits tick(): Svelte only flushes store changes to the DOM in a microtask, and without
+ * The transition callback awaits tick(): React can defer committing state to the DOM, and without
  * waiting the new snapshot still captures the old page.
  * When scrollTop is true it scrolls back to the top: pushState does not scroll, so entering a new page would stay at
  * the previous page's scroll offset and look like landing in the middle of the page.

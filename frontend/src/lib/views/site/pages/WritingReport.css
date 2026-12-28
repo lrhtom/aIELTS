@@ -1,0 +1,102 @@
+.site-panel.view-writingreport {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.site-tabs.view-writingreport {
+  flex-wrap: wrap;
+}
+.site-tab.view-writingreport {
+  font-size: 12px;
+  padding: 6px 10px;
+}
+.band.view-writingreport {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid #dde3ed;
+  padding-bottom: 10px;
+}
+.band.view-writingreport b:where(.view-writingreport) {
+  color: #215fc3;
+  font-size: 28px;
+  font-variant-numeric: tabular-nums;
+}
+.criterion.view-writingreport .site-list-row:where(.view-writingreport) {
+  padding: 2px 0;
+  font-size: 13px;
+}
+.change.view-writingreport {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid #e4e7ec;
+  border-radius: 10px;
+}
+.mark.view-writingreport {
+  display: inline;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: #fff4d0;
+  border-bottom: 1px solid #dfae44;
+}
+.focus.view-writingreport {
+  background: #ebf3ff;
+  border-color: #5487d8;
+}
+del.view-writingreport {
+  color: #b23b37;
+}
+ins.view-writingreport {
+  color: #127452;
+  text-decoration: none;
+}
+p.view-writingreport,
+ul.view-writingreport,
+.change.view-writingreport {
+  white-space: pre-wrap;
+  font-size: 14px;
+  line-height: 1.75;
+}
+ul.view-writingreport {
+  padding-left: 18px;
+  list-style: disc;
+}
+img.view-writingreport {
+  max-width: 100%;
+}
+.essay-box.view-writingreport {
+  border: 1px solid #e4e7ec;
+  background: #fafbfc;
+  border-radius: 9px;
+  padding: 12px 14px;
+  min-height: 220px;
+  white-space: pre-wrap;
+  line-height: 1.8;
+  font-size: 14.5px;
+}
+.stat-grid.view-writingreport {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 8px;
+}
+.stat-cell.view-writingreport {
+  border: 1px solid #eef0f3;
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: grid;
+  gap: 4px;
+}
+.stat-cell.view-writingreport span:where(.view-writingreport) {
+  font-size: 12px;
+  color: #667085;
+}
+.stat-cell.view-writingreport strong:where(.view-writingreport) {
+  font-size: 18px;
+  color: #18181b;
+  font-variant-numeric: tabular-nums;
+}

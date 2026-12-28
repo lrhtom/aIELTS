@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { mount, unmount, flushSync } from 'svelte';
-import SettingsView from '../lib/views/SettingsView.svelte';
+import { mount, unmount, flushSync } from '../lib/react/testing';
+import SettingsView from '../lib/views/SettingsView';
 import { apiClient, ApiClientError } from '../lib/api';
 import type { UserProfile } from '../lib/api';
 import { setLocale, formatMessage } from '../lib/i18n';

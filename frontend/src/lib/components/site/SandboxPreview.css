@@ -1,0 +1,7 @@
+.sandbox-frame.view-sandboxpreview {
+  width: 100%;
+  min-height: 360px;
+  border: 1px solid #e4e7ec;
+  border-radius: 10px;
+  background: #ffffff;
+}

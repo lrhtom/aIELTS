@@ -1,0 +1,14 @@
+.results.view-mockresultpage {
+  margin: 20px auto;
+  max-width: 980px;
+}
+.results.view-mockresultpage a:where(.view-mockresultpage) {
+  padding: 20px;
+  flex-wrap: wrap;
+}
+.results.view-mockresultpage .site-note:where(.view-mockresultpage) {
+  margin-top: 8px;
+}
+.site-head.view-mockresultpage {
+  flex-wrap: wrap;
+}

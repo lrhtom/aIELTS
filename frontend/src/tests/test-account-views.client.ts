@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { mount, unmount, flushSync } from 'svelte';
-import AdminUsersView from '../lib/views/admin/AdminUsersView.svelte';
-import EmailSettingsView from '../lib/views/EmailSettingsView.svelte';
+import { mount, unmount, flushSync } from '../lib/react/testing';
+import AdminUsersView from '../lib/views/admin/AdminUsersView';
+import EmailSettingsView from '../lib/views/EmailSettingsView';
 import { apiClient, type AdminUsersResponse, type AdminUser } from '../lib/api';
 import { setLocale } from '../lib/i18n';
 

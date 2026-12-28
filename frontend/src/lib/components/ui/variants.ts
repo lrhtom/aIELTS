@@ -44,7 +44,7 @@ export const badgeVariants = tv({
 });
 
 /**
- * Styling of the parts of a dropdown menu (bits-ui DropdownMenu). The account menu and list-row "more" menus both use this set,
+ * Styling of the parts of a dropdown menu (Radix UI DropdownMenu). The account menu and list-row "more" menus both use this set,
  * so the overlay's background, shadow and enter/exit animation are consistent site-wide.
  */
 export const menuClasses = {

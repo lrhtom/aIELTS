@@ -133,19 +133,33 @@ func (w *Wallet) apply(cmd WalletCommand, now time.Time) (bool, error) {
 	return true, nil
 }
 
+// ReadWallet never initializes or modifies a document, even on first access.
+func ReadWallet(ctx context.Context, db *gorm.DB, codec *SecretCodec, uid uint64) (Wallet, error) {
+	w, _, err := loadWallet(ctx, db, codec, uid)
+	return w, err
+}
+
+func loadWallet(ctx context.Context, db *gorm.DB, codec *SecretCodec, uid uint64) (Wallet, StudyValue, error) {
+	doc, err := LoadStudy(ctx, db, codec, uid, "wallet")
+	if err != nil {
+		return Wallet{}, doc, err
+	}
+	w := Wallet{Balance: 10000, Backpack: []Stock{}, Transactions: []Movement{}, Checkins: []Checkin{}}
+	if doc.Revision > 0 {
+		if err := json.Unmarshal(doc.Data, &w); err != nil {
+			return Wallet{}, doc, err
+		}
+	}
+	return w, doc, nil
+}
+
 // The encrypted balance, inventory and ledger share one conditional write.
 // Replaying the same operation never repeats a debit or reward.
 func AccountWallet(ctx context.Context, db *gorm.DB, codec *SecretCodec, uid uint64, cmd *WalletCommand) (Wallet, error) {
 	for range 4 {
-		doc, err := LoadStudy(ctx, db, codec, uid, "wallet")
+		w, doc, err := loadWallet(ctx, db, codec, uid)
 		if err != nil {
 			return Wallet{}, err
-		}
-		w := Wallet{Balance: 10000, Backpack: []Stock{}, Transactions: []Movement{}, Checkins: []Checkin{}}
-		if doc.Revision > 0 {
-			if err := json.Unmarshal(doc.Data, &w); err != nil {
-				return Wallet{}, err
-			}
 		}
 		if cmd == nil {
 			return w, nil

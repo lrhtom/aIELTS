@@ -1,12 +1,12 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
-import { mount, unmount, flushSync } from 'svelte';
-import LoginView from '../lib/views/LoginView.svelte';
+import { mount, unmount, flushSync } from '../lib/react/testing';
+import LoginView from '../lib/views/LoginView';
 import { apiClient } from '../lib/api';
 import { setLocale } from '../lib/i18n';
 
 // Isolate the form from the rest of the application and the icon library.
 vi.mock('../lib/router/routes', () => ({ routes: [] }));
-vi.mock('@lucide/svelte', () => ({ Eye: () => {}, EyeOff: () => {}, LoaderCircle: () => {} }));
+vi.mock('lucide-react', () => ({ Eye: () => {}, EyeOff: () => {}, LoaderCircle: () => {} }));
 
 /** Let pending promise callbacks and the render effect scheduled after them run. */
 function settle(): Promise<void> {

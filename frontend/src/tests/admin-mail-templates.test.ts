@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { render } from 'svelte/server';
-import AdminMailTemplatesView from '../lib/views/admin/AdminMailTemplatesView.svelte';
+import { render } from '../lib/react/testing';
+import AdminMailTemplatesView from '../lib/views/admin/AdminMailTemplatesView';
 import { setLocale } from '../lib/i18n';
 import { zhCN } from '../lib/i18n/locales/zh-CN';
 import { en } from '../lib/i18n/locales/en';

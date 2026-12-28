@@ -1,0 +1,43 @@
+.dot-btn.view-matchinglettergrid {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 1px solid #d0d5dd;
+  background: #fff;
+}
+.dot-btn.view-matchinglettergrid:hover:enabled {
+  border-color: #2563d9;
+}
+.dot.view-matchinglettergrid {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: transparent;
+}
+.dot-btn.checked.view-matchinglettergrid {
+  border-color: #2563d9;
+  background: #eff4ff;
+}
+.dot-btn.checked.view-matchinglettergrid .dot:where(.view-matchinglettergrid) {
+  background: #2563d9;
+}
+.dot-btn.right.view-matchinglettergrid {
+  border-color: #067647;
+  background: #ecfdf3;
+}
+.dot-btn.right.view-matchinglettergrid .dot:where(.view-matchinglettergrid) {
+  background: #067647;
+}
+.dot-btn.wrong.view-matchinglettergrid {
+  border-color: #b42318;
+  background: #fef3f2;
+}
+.dot-btn.wrong.view-matchinglettergrid .dot:where(.view-matchinglettergrid) {
+  background: #b42318;
+}
+.dot-btn.answer.view-matchinglettergrid {
+  border-color: #067647;
+  border-style: dashed;
+}

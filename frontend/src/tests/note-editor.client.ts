@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { mount, unmount, flushSync } from 'svelte';
-import { get } from 'svelte/store';
-import NoteEditView from '../lib/views/NoteEditView.svelte';
+import { mount, unmount, flushSync } from '../lib/react/testing';
+import { get } from '../lib/react/store';
+import NoteEditView from '../lib/views/NoteEditView';
 import { routeStore } from '../lib/router';
 import { routes } from '../lib/router/routes';
 import { apiClient, ApiClientError, type Note, type NotePreviewResponse, type NoteType, type NoteTypeConfig, type NoteTypeField } from '../lib/api';
@@ -183,7 +183,7 @@ function mountEditor(
   mountedInstances.push(mount(NoteEditView, { target }));
 }
 
-/** Flush microtasks and apply Svelte's pending state synchronously so assertions see the real DOM. */
+/** Flush microtasks and apply React's pending state synchronously so assertions see the real DOM. */
 async function flush(times = 24): Promise<void> {
   for (let i = 0; i < times; i++) await Promise.resolve();
   flushSync();
@@ -260,9 +260,9 @@ async function selectNoteType(label: string): Promise<void> {
   const option = Array.from(document.body.querySelectorAll('[role="option"]')).find(
     (el) => el.textContent?.trim() === label
   ) as HTMLElement;
-  // bits-ui options commit the selection on pointerdown/pointerup (dispatching click alone does not select).
+  // Commit the active Radix option using the keyboard.
   option.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
-  option.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, cancelable: true }));
+  option.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
   await flush();
 }
 
