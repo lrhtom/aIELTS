@@ -1,0 +1,308 @@
+// Package ielts owns model requests shared by the tutoring and workflow transports.
+package ielts
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"os"
+	"strings"
+	"time"
+)
+
+var ErrUnavailable = errors.New("model not configured")
+var ErrInput = errors.New("invalid workflow input")
+
+type Model struct {
+	Tokens   *int64
+	Endpoint string
+	Name     string
+	Key      string
+}
+
+func ConfiguredModel() Model {
+	return Model{Endpoint: os.Getenv("AIELTS_MODEL_URL"), Name: os.Getenv("AIELTS_MODEL_NAME"), Key: os.Getenv("AIELTS_MODEL_KEY")}
+}
+
+type Message struct {
+	Role    string `json:"role"`
+	Content string `json:"content"`
+}
+
+func (m Model) Complete(ctx context.Context, messages []Message, structured bool) (string, error) {
+	return m.request(ctx, messages, structured)
+}
+
+func (m Model) request(ctx context.Context, messages any, structured bool) (string, error) {
+	payload := map[string]any{"model": m.Name, "messages": messages, "stream": false}
+	if structured {
+		payload["response_format"] = map[string]string{"type": "json_object"}
+	}
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	body, err := m.post(ctx, payload)
+	if err != nil {
+		return "", err
+	}
+	defer body.Close()
+	var result struct {
+		Usage struct {
+			Total int64 `json:"total_tokens"`
+		} `json:"usage"`
+		Choices []struct {
+			Message Message `json:"message"`
+		} `json:"choices"`
+	}
+	if json.NewDecoder(io.LimitReader(body, 2<<20)).Decode(&result) != nil || len(result.Choices) == 0 {
+		return "", errors.New("malformed model response")
+	}
+	if m.Tokens != nil && result.Usage.Total > 0 && result.Usage.Total < 1_000_000_000 {
+		*m.Tokens = result.Usage.Total
+	}
+	text := strings.TrimSpace(result.Choices[0].Message.Content)
+	if text == "" {
+		return "", errors.New("empty model response")
+	}
+	return text, nil
+}
+
+type WorkflowInput struct {
+	Skill       string         `json:"skill"`
+	Mode        string         `json:"mode,omitempty"`
+	Prompt      string         `json:"prompt,omitempty"`
+	Topic       string         `json:"topic,omitempty"`
+	Answer      string         `json:"answer,omitempty"`
+	Passage     string         `json:"passage,omitempty"`
+	Table       [][]string     `json:"table,omitempty"`
+	Config      map[string]any `json:"config,omitempty"`
+	Title       string         `json:"title,omitempty"`
+	Description string         `json:"description,omitempty"`
+	Text        string         `json:"text,omitempty"`
+}
+
+type Word struct {
+	Word    string `json:"word"`
+	Meaning string `json:"meaning"`
+}
+type Output struct {
+	WritingContent
+	Parts       []PaperPart `json:"parts,omitempty"`
+	Prompt      string      `json:"prompt,omitempty"`
+	Passage     string      `json:"passage,omitempty"`
+	Choices     []string    `json:"choices,omitempty"`
+	Correct     *int        `json:"correct,omitempty"`
+	Explanation string      `json:"explanation,omitempty"`
+	Words       []Word      `json:"words,omitempty"`
+	HTML        string      `json:"html,omitempty"`
+	Feedback    string      `json:"feedback,omitempty"`
+}
+
+func instruction(operation string, in WorkflowInput) (string, error) {
+	skill := in.Skill
+	if operation == "assess" {
+		if strings.TrimSpace(in.Answer) == "" || strings.TrimSpace(in.Prompt) == "" {
+			return "", ErrInput
+		}
+		switch skill {
+		case "mock", "vocab":
+			if in.Mode != "teacher_draft" {
+				return "", ErrInput
+			}
+		case "speaking", "writing", "reading", "listening":
+		default:
+			return "", ErrInput
+		}
+		if skill == "writing" && in.Mode == "essay" {
+			return essayRule, nil
+		}
+		if skill == "speaking" && in.Mode == "oral" {
+			return "Rate the spoken answer transcript. Return a JSON object with numeric bands from 0 to 9 named grammar, vocab, relevance, coherence, depth and a nonempty string advice. Never infer pronunciation, pace or accent from text.", nil
+		}
+		return "Assess the answer against the prompt. Return a feedback string with specific evidence, revisions and concise advice. For writing cover the four IELTS criteria. Never infer pronunciation from text. Teacher drafts require human review.", nil
+	}
+	if operation != "generate" {
+		return "", ErrInput
+	}
+	switch skill {
+	case "article", "story":
+		words, ok := in.Config["words"].([]any)
+		if !ok || len(words) == 0 || len(words) > 500 {
+			return "", ErrInput
+		}
+		for _, word := range words {
+			s, ok := word.(string)
+			if !ok || blank(s) || len(s) > 500 {
+				return "", ErrInput
+			}
+		}
+		return "Create an original English " + skill + " for IELTS learners including every supplied target word verbatim in natural English. Return a short title in prompt, the complete English text in passage and a Chinese translation in explanation.", nil
+	case "reading", "listening":
+		if in.Mode == "paper" {
+			return paperRule(in)
+		}
+		return "Generate an original IELTS exercise according to config. Return passage (or audio script), prompt, choices (2-6 nonempty strings), correct (zero-based integer), and explanation.", nil
+	case "speaking":
+		return "Return an original IELTS speaking question in prompt. For scenario mode stay in character. For chat mode ask a natural follow-up based on the supplied history. Where appropriate elicit targetWords without revealing sample answers.", nil
+	case "writing":
+		if in.Config["mode"] == "opinion_drill" {
+			n, ok := in.Config["questionCount"].(float64)
+			if !ok || n < 1 || n > 10 || float64(int(n)) != n {
+				return "", ErrInput
+			}
+			return fmt.Sprintf("Write %d original IELTS opinion questions spanning the chosen categories. Return prompt as a brief instruction and passage as a JSON-encoded string containing an array of exactly %d nonempty question strings.", int(n), int(n)), nil
+		}
+		if in.Config["mode"] == "exercise" {
+			return exerciseRule, nil
+		}
+		if in.Config["mode"] == "lesson" {
+			if in.Config["layout"] == "legacy" {
+				return lessonRule + " Also include lessonSections as an array of detailed teaching paragraphs. For task1 exactly 5 sections: prompt analysis, organization, introduction and overview, main body, sentence patterns. For task2 exactly 6 sections: prompt analysis, organization, introduction, argument development, conclusion, sentence patterns. Explain in Chinese with English examples.", nil
+			}
+			return lessonRule, nil
+		}
+		if strings.HasPrefix(in.Topic, "lesson:") {
+			return "Create a writing lesson for this IELTS task. Put analysis and an outline in prompt and the worked example in passage.", nil
+		}
+		return "Generate an original IELTS writing task in prompt. Provide optional context in passage.", nil
+	case "vocab_parse":
+		if strings.TrimSpace(in.Text) != "" {
+			return "Extract vocabulary as words, an array of objects with word and meaning strings.", nil
+		}
+	case "workshop":
+		if strings.TrimSpace(in.Title) != "" {
+			return "Generate self-contained educational HTML without external resources in the html string.", nil
+		}
+	}
+	return "", ErrInput
+}
+
+func (m Model) Run(ctx context.Context, operation string, in WorkflowInput) (Output, error) {
+	rule, err := instruction(operation, in)
+	if err != nil {
+		return Output{}, err
+	}
+	messages, err := promptMessages(in, rule)
+	if err != nil {
+		return Output{}, ErrInput
+	}
+	text, err := m.request(ctx, messages, true)
+	if err != nil {
+		return Output{}, err
+	}
+	var out Output
+	invalid := errors.New("model response failed workflow validation")
+	if operation == "assess" && in.Skill == "speaking" && in.Mode == "oral" {
+		var speech map[string]any
+		if json.Unmarshal([]byte(text), &speech) != nil {
+			return Output{}, invalid
+		}
+		advice, ok := speech["advice"].(string)
+		if !ok || blank(advice) {
+			return Output{}, invalid
+		}
+		for _, key := range []string{"grammar", "vocab", "relevance", "coherence", "depth"} {
+			n, ok := speech[key].(float64)
+			if !ok || n < 0 || n > 9 {
+				return Output{}, invalid
+			}
+		}
+		return Output{Feedback: text}, nil
+	}
+	if operation == "assess" && in.Skill == "writing" && in.Mode == "essay" {
+		if !validEssay(text) {
+			return Output{}, invalid
+		}
+		return Output{Feedback: text}, nil
+	}
+	if json.Unmarshal([]byte(text), &out) != nil {
+		return Output{}, invalid
+	}
+	if operation == "assess" {
+		if strings.TrimSpace(out.Feedback) == "" {
+			return Output{}, invalid
+		}
+		return Output{Feedback: out.Feedback}, nil
+	}
+	switch in.Skill {
+	case "article", "story":
+		if blank(out.Prompt) || blank(out.Passage) || blank(out.Explanation) {
+			return Output{}, invalid
+		}
+		return Output{Prompt: out.Prompt, Passage: out.Passage, Explanation: out.Explanation}, nil
+	case "writing":
+		if !validWriting(in, out) {
+			return Output{}, invalid
+		}
+		return Output{Prompt: out.Prompt, Passage: out.Passage, WritingContent: out.WritingContent}, nil
+	case "workshop":
+		if strings.TrimSpace(out.HTML) == "" {
+			return Output{}, invalid
+		}
+		return Output{HTML: out.HTML}, nil
+	case "vocab_parse":
+		if len(out.Words) == 0 || len(out.Words) > 1000 {
+			return Output{}, invalid
+		}
+		for _, w := range out.Words {
+			if strings.TrimSpace(w.Word) == "" || strings.TrimSpace(w.Meaning) == "" {
+				return Output{}, invalid
+			}
+		}
+		return Output{Words: out.Words}, nil
+	case "reading", "listening":
+		if in.Mode == "paper" {
+			if !validPaper(in, out.Parts) {
+				return Output{}, invalid
+			}
+			return Output{Parts: out.Parts}, nil
+		}
+		if len(out.Choices) < 2 || len(out.Choices) > 6 || out.Correct == nil || *out.Correct < 0 || *out.Correct >= len(out.Choices) || strings.TrimSpace(out.Passage) == "" || strings.TrimSpace(out.Explanation) == "" {
+			return Output{}, invalid
+		}
+		for _, v := range out.Choices {
+			if strings.TrimSpace(v) == "" {
+				return Output{}, invalid
+			}
+		}
+	}
+	if strings.TrimSpace(out.Prompt) == "" {
+		return Output{}, invalid
+	}
+	return Output{Prompt: out.Prompt, Passage: out.Passage, Choices: out.Choices, Correct: out.Correct, Explanation: out.Explanation}, nil
+}
+func (m Model) post(ctx context.Context, payload any) (io.ReadCloser, error) {
+	u, err := url.Parse(m.Endpoint)
+	if err != nil || u.User != nil || u.Hostname() == "" || m.Name == "" || u.RawQuery != "" || u.Fragment != "" {
+		return nil, ErrUnavailable
+	}
+	if u.Scheme != "https" && !(u.Scheme == "http" && (u.Hostname() == "localhost" || u.Hostname() == "127.0.0.1" || u.Hostname() == "::1")) {
+		return nil, ErrUnavailable
+	}
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, m.Endpoint, bytes.NewReader(body))
+	if err != nil {
+		return nil, ErrUnavailable
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if m.Key != "" {
+		req.Header.Set("Authorization", "Bearer "+m.Key)
+	}
+	client := http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, errors.New("model connection failed")
+	}
+	if resp.StatusCode != 200 {
+		resp.Body.Close()
+		return nil, fmt.Errorf("model responded with status %d", resp.StatusCode)
+	}
+	return resp.Body, nil
+}

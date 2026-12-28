@@ -1,0 +1,35 @@
+# The Windows launcher keeps the existing MySQL data and serves the UI from Go.
+name: aielts-local
+services:
+  redis:
+    image: redis:8-alpine
+    ports:
+      - "127.0.0.1:36379:6379"
+    environment:
+      REDISCLI_AUTH: ${LOCAL_REDIS_PASSWORD:?missing local Redis credential}
+    command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDISCLI_AUTH\""]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  rabbit:
+    image: rabbitmq:4
+    hostname: aielts-local-rabbit
+    ports:
+      - "127.0.0.1:35672:5672"
+    environment:
+      RABBITMQ_DEFAULT_USER: aielts
+      RABBITMQ_DEFAULT_PASS: ${LOCAL_RABBIT_PASSWORD:?missing local RabbitMQ credential}
+    volumes:
+      - rabbit-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 5s
+      timeout: 8s
+      retries: 20
+volumes:
+  redis-data:
+  rabbit-data:

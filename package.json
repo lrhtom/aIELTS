@@ -1,0 +1,9 @@
+{
+  "name": "aielts-remake",
+  "private": true,
+  "scripts": {
+    "activate": "python -B tools/aielts/local.py activate",
+    "start": "python -B tools/aielts/local.py --auto-build",
+    "start:build": "python -B tools/aielts/local.py --build"
+  }
+}

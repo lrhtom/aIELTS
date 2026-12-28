@@ -1,0 +1,2 @@
+# Golden HTML is compared byte-for-byte across platforms.
+internal/mail/testdata/builtin/*.html text eol=lf

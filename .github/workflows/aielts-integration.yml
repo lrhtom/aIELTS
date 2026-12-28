@@ -1,0 +1,73 @@
+name: aIELTS integration
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: synthetic-root
+          MYSQL_DATABASE: aielts_test
+          MYSQL_USER: qa
+          MYSQL_PASSWORD: synthetic
+        ports: ["3306:3306"]
+        options: --health-cmd="mysqladmin ping --silent" --health-interval=5s --health-timeout=3s --health-retries=35
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: synthetic
+          POSTGRES_DB: aielts_test
+        ports: ["5432:5432"]
+        options: --health-cmd="pg_isready -U postgres" --health-interval=5s --health-timeout=3s --health-retries=30
+      redis:
+        image: redis:8-alpine
+        ports: ["6379:6379"]
+        options: --health-cmd="redis-cli ping" --health-interval=3s --health-timeout=3s --health-retries=15
+      rabbitmq:
+        image: rabbitmq:4
+        env:
+          RABBITMQ_DEFAULT_USER: qa
+          RABBITMQ_DEFAULT_PASS: synthetic
+        ports: ["5672:5672"]
+        options: --health-cmd="rabbitmq-diagnostics -q ping" --health-interval=5s --health-timeout=4s --health-retries=35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - run: npm install -g npm@12.2.1
+      - run: npm --prefix frontend ci
+      - run: npm --prefix frontend run check
+      - run: npm --prefix frontend run build
+      - run: npm --prefix frontend run test -- run src/tests/site-migration.test.ts src/tests/exam-practice.test.ts src/tests/writing-workflow.test.ts src/tests/legacy-bank.test.ts src/tests/SpeakingMock.test.ts src/tests/SpeechAudio.test.ts src/tests/plan-practice.test.ts
+      - run: npm --prefix frontend run test:client -- src/tests/ModelsPanel.client.ts src/tests/SpeechAudio.client.ts src/tests/plan-practice.client.ts
+      - run: go build ./... && go vet ./...
+      - run: docker compose -f compose.aielts.yaml --profile https config --quiet
+        env:
+          MYSQL_PASSWORD: synthetic
+          MYSQL_ROOT_PASSWORD: synthetic-root
+          ENCRYPTION_KEY: synthetic
+          SESSION_SECRET: synthetic
+          AMQP_PASSWORD: synthetic
+      - name: Verify SQL, rate limiter and broker contracts
+        env:
+          TEST_MYSQL_DSN: qa:synthetic@tcp(127.0.0.1:3306)/aielts_test
+          TEST_PG_DSN: postgres://postgres:synthetic@127.0.0.1:5432/aielts_test?sslmode=disable
+          TEST_REDIS_URL: redis://127.0.0.1:6379/0
+          TEST_AMQP_URL: amqp://qa:synthetic@127.0.0.1:5672/
+        run: |
+          set -eo pipefail
+          go test -count=1 -v ./internal/ielts ./internal/web ./internal/schedule ./internal/store -run 'TestIELTS|TestMySQL|TestStudyOptimistic|TestClassIsolation|TestWritingHistorySession|TestLegacyReadback' | tee integration.log
+          if grep -E -- '--- SKIP:' integration.log; then exit 1; fi
+          for test in TestIELTSReliableDelivery TestIELTSRedis TestMySQLConcurrentSubmission TestLegacyReadbackAndRollback/postgres; do
+            grep -q -- "--- PASS: $test " integration.log
+          done

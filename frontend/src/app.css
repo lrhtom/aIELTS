@@ -1,0 +1,363 @@
+/* Tailwind CSS v4 style entry
+   Design tokens (colors, radii, sidebar width) are defined centrally here; components only reference semantic names (bg-background,
+   text-muted-foreground, border-border...), and no longer write zinc-* and dark:zinc-* in pairs:
+   the light and dark values are written once each, in this file only, so switching a component's theme needs no dark: variant.
+   Token naming follows the shadcn-svelte conventions, making it easy to port its component recipes directly. */
+@import "tailwindcss";
+/* Enter/exit animations for popovers, dropdowns and drawers (animate-in / fade-in / zoom-in / slide-in-from-*).
+   bits-ui components toggle data-state on open/close; combined with these utility classes that yields a transition without hand-written keyframes. */
+@import "tw-animate-css";
+
+@variant dark (&:where(.dark, .dark *));
+
+:root {
+  /* Page bottom layer and body text */
+  --background: #ffffff;
+  --foreground: #18181b;
+  /* Secondary surface: weak separators such as the sidebar and table headers */
+  --surface: #fafafa;
+  /* Weak fill: hover, badges, keycaps */
+  --muted: #f4f4f5;
+  /* Secondary text. #71717a has 4.8:1 contrast on white, meeting 4.5:1 for body text */
+  --muted-foreground: #71717a;
+  /* Current item (selected sidebar entry, highlighted menu item) */
+  --selected: #ededf0;
+  --border: #e7e7ea;
+  --input: #e4e4e7;
+  --ring: #2563eb;
+  /* Primary action: near-black solid button */
+  --primary: #18181b;
+  --primary-foreground: #fafafa;
+  /* Brand color: used only for focus, selection, links and progress, never as a large fill */
+  --brand: #2563eb;
+  --brand-foreground: #ffffff;
+  --brand-soft: #eff4ff;
+  --destructive: #e11d48;
+  --destructive-foreground: #be123c;
+  --destructive-soft: #fff1f2;
+  --success: #059669;
+  --warning: #d97706;
+  /* Overlays (popovers, dropdowns, drawers) */
+  --popover: #ffffff;
+  --overlay: rgb(9 9 11 / 0.4);
+  --sidebar: #fafafa;
+  --sidebar-border: #ededf0;
+  /* Chart category colors: taken in a fixed order, not cycled. Both have been checked with color-vision-deficiency simulation (adjacent ΔE ≥ 24, ≥ 3:1 against the background). */
+  --chart-1: #2a78d6;
+  --chart-2: #eb6834;
+  --radius: 0.5rem;
+}
+
+.dark {
+  --background: #09090b;
+  --foreground: #f4f4f5;
+  --surface: #111113;
+  --muted: #1c1c1f;
+  --muted-foreground: #a1a1aa;
+  --selected: #27272a;
+  --border: #27272a;
+  --input: #3f3f46;
+  --ring: #60a5fa;
+  --primary: #fafafa;
+  --primary-foreground: #18181b;
+  --brand: #60a5fa;
+  --brand-foreground: #09090b;
+  --brand-soft: rgb(37 99 235 / 0.14);
+  --destructive: #f43f5e;
+  --destructive-foreground: #fda4af;
+  --destructive-soft: rgb(225 29 72 / 0.14);
+  --success: #34d399;
+  --warning: #fbbf24;
+  --popover: #18181b;
+  --overlay: rgb(0 0 0 / 0.6);
+  --sidebar: #0f0f11;
+  --sidebar-border: #1f1f23;
+  --chart-1: #3987e5;
+  --chart-2: #d95926;
+}
+
+/* inline: utilities reference var() directly, so toggling .dark needs no class regeneration. */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-selected: var(--selected);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-brand-soft: var(--brand-soft);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-popover: var(--popover);
+  --color-overlay: var(--overlay);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+}
+
+@layer base {
+  /* Modern high-quality typography base: smooth fonts, optimized figures and ligatures */
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11", "tnum";
+    letter-spacing: -0.011em;
+    /* Always reserve space for the scrollbar: when page height crosses one screen the scrollbar appears or disappears,
+       without reserving space the whole page shifts horizontally by a few pixels, which is especially noticeable when switching pages. */
+    scrollbar-gutter: stable;
+  }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+  }
+
+  /* Borders default to the token color: writing border without a color matches the site-wide dividers. */
+  *,
+  ::before,
+  ::after {
+    border-color: var(--border);
+  }
+
+  /* Visible focus: keyboard Tab navigation gets a focus ring on interactive elements; form inputs are taken over by the dedicated focus styles below */
+  :where(a, button, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  /* Smooth focus transitions for inputs and form controls */
+  :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) {
+    transition: border-color 150ms cubic-bezier(0.4, 0, 0.2, 1), box-shadow 150ms cubic-bezier(0.4, 0, 0.2, 1), background-color 150ms ease;
+  }
+
+  /* A field-frame-body draws no border of its own: its frame takes the focus ring instead (see field-frame below). */
+  :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea):where(:not(.field-frame-body)):focus {
+    outline: none !important;
+    border-color: var(--ring) !important;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 20%, transparent) !important;
+  }
+
+  input[type="checkbox"],
+  input[type="radio"] {
+    accent-color: var(--brand);
+  }
+
+  ::selection {
+    background-color: color-mix(in srgb, var(--brand) 22%, transparent);
+  }
+
+  /* Refined scrollbar */
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #d4d4d8;
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #a1a1aa;
+  }
+
+  html.dark ::-webkit-scrollbar-thumb {
+    background: #3f3f46;
+  }
+  html.dark ::-webkit-scrollbar-thumb:hover {
+    background: #52525b;
+  }
+}
+
+/* Page transition (View Transitions API, see navigate in the router): only a short fade,
+   no movement - movement makes people think the layout is shifting, which is exactly the "jankiness" being removed. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 140ms;
+  animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* The sidebar does not take part in the fade between two pages that both have one: it did not change, and flashing it makes the whole screen look redrawn.
+   The animation is turned off only when both the old and new snapshots exist (:only-child is false). Entering a layout without a sidebar, such as the review page,
+   leaves only the old snapshot; if the animation were disabled there too, it would sit unchanged until the whole transition ends and then vanish abruptly, looking like a stall.
+   So instead let it fade out in sync with the page (and symmetrically fade in). */
+.app-sidebar {
+  view-transition-name: app-sidebar;
+}
+
+::view-transition-old(app-sidebar):not(:only-child),
+::view-transition-new(app-sidebar):not(:only-child) {
+  animation: none;
+}
+
+::view-transition-group(app-sidebar),
+::view-transition-old(app-sidebar):only-child,
+::view-transition-new(app-sidebar):only-child {
+  animation-duration: 140ms;
+  animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* The user turned animations off in the system: all transitions and animations shrink to one frame, keeping the state change itself. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after,
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+/* Review counter dark palette */
+html.dark #review-remaining,
+html.dark #review-done {
+  color: #f4f4f5;
+}
+
+/* Slight scale feedback while a button is pressed */
+@utility btn-press {
+  transition: transform 100ms ease, box-shadow 100ms ease, background-color 150ms ease, color 150ms ease;
+  &:active {
+    transform: scale(0.985);
+  }
+}
+
+/* Legacy card surface. Do not use it in new pages: separate blocks with headings, spacing and dividers,
+   leave borders only to real containers (tables, inputs) and shadows only to overlays.
+   These two classes are kept only so pages that are not yet redesigned keep working; their values now point at tokens. */
+@utility card-elevated {
+  background-color: var(--background);
+  border: 1px solid var(--border);
+}
+
+@utility card-subtle {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+}
+
+/* The unified skin for form fields (styles reused in several places must live in one place).
+   Write only the "skin" (radius/border/background/padding/colors) and leave width, spacing and font size to the call site -
+   font size is deliberately not set here: it must be given explicitly by the call site, otherwise the element inherits the ancestor's size and
+   two inputs on the same page end up 16px and 14px (the same drift happened in the button area).
+   Focus styles are taken over centrally by the @layer base rules above; call sites should not write focus: classes again. */
+@utility field-input {
+  border-radius: var(--radius);
+  border: 1px solid var(--input);
+  background-color: var(--background);
+  /* 7px vertical padding + 20px line height + border = 36px, the same height as Select and lg buttons, so controls in one row align naturally. */
+  padding: 0.4375rem 0.75rem;
+  color: var(--foreground);
+
+  &::placeholder {
+    color: var(--muted-foreground);
+  }
+}
+
+/* A framed field: one bordered box whose header row carries tools and whose body is the input itself.
+   The frame owns the field-input skin and its focus ring, and the body draws no border, so the input is never a
+   box inside a box. The ring follows the body's focus only: a focused header button has its own outline, and
+   ringing the whole frame for it would mark the field as being typed into. */
+@utility field-frame {
+  border-radius: var(--radius);
+  border: 1px solid var(--input);
+  background-color: var(--background);
+  transition: border-color 150ms cubic-bezier(0.4, 0, 0.2, 1), box-shadow 150ms cubic-bezier(0.4, 0, 0.2, 1);
+
+  &:has(.field-frame-body:focus) {
+    border-color: var(--ring);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--ring) 20%, transparent);
+  }
+}
+
+/* The frame's header: a tinted strip separated from the body by the frame's own border color. The inner corners
+   are one border width smaller than the frame's, so the tint does not poke out of the rounded edge. */
+@utility field-frame-header {
+  border-bottom: 1px solid var(--input);
+  border-top-left-radius: calc(var(--radius) - 1px);
+  border-top-right-radius: calc(var(--radius) - 1px);
+  background-color: color-mix(in srgb, var(--muted) 50%, transparent);
+}
+
+/* The frame's body is the input: the field-input padding and colors without a border or a background of its own. */
+@utility field-frame-body {
+  display: block;
+  width: 100%;
+  border: 0;
+  background-color: transparent;
+  padding: 0.4375rem 0.75rem;
+  color: var(--foreground);
+
+  &:focus {
+    outline: none;
+  }
+
+  &::placeholder {
+    color: var(--muted-foreground);
+  }
+}
+
+/* Skeleton delayed appearance: fully transparent for the first 150ms, then fades in.
+   Most requests come back within 150ms, so the skeleton is never seen and the page goes straight from blank to content;
+   only genuinely slow loads show the placeholder, avoiding a "flash of loading". */
+@utility skeleton-reveal {
+  animation: skeleton-reveal 200ms ease-out 150ms both;
+}
+
+@keyframes skeleton-reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Skeleton pulse */
+@utility skeleton-block {
+  background-color: var(--muted);
+  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+/* Custom dropdown option selected state */
+.select-option-active {
+  background-color: var(--muted);
+  color: var(--foreground);
+  font-weight: 500;
+}
+
+/* MathJax's SVG output puts each formula in an <svg> inside an <mjx-container>. Tailwind's preflight sets every svg
+   to display: block, so inline formulas each take a line and block formulas also lose their centering. Restore svg to an inline element:
+   inline formulas return to the middle of the text (the vertical-align MathJax writes on the svg then takes effect), and block formulas are still
+   given their own line and centered by the display="true" container. */
+mjx-container[jax='SVG'] > svg {
+  display: inline;
+}
+
+/* Cloze blanks outside formulas: the front placeholder and back answer are wrapped by the server in span.cloze; blanks inside formulas are boxed with \boxed and do not go through this style */
+.cloze {
+  color: #2563eb;
+  font-weight: 600;
+}
+
+:where(.dark, .dark *) .cloze {
+  color: #60a5fa;
+}

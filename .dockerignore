@@ -1,0 +1,30 @@
+# 构建上下文裁剪：只送源码，生成物与本地数据由镜像内构建步骤产出。
+.git
+.gitignore
+data/
+media/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+**/*_templ.go
+internal/web/static/css/tailwind.css
+bin/
+dist/
+node_modules/
+frontend/node_modules/
+frontend/dist/
+# Rust 优化器的本机构建产物：镜像内自己编（optimizer 阶段），送进上下文只会多传 ~170M。
+tools/optimizer/target/
+*.log
+PROGRESS.local.md
+.env
+.env.*
+secrets/
+*.dpapi
+*.pem
+*.key
+*.p12
+config.local.*
+*.local.json

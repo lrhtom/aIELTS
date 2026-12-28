@@ -1,0 +1,7 @@
+[
+  {"id":"store-1","nameZh":"初级 AT 币包","nameEn":"10,000 AT","descZh":"1 人民币兑换 10k AT币","descEn":"1 CNY for 10,000 AT","priceAmount":1.0,"priceCurrency":"CNY","rewardType":"AT_COIN","rewardAmount":10000},
+  {"id":"store-2","nameZh":"进阶 AT 币包","nameEn":"100,000 AT","descZh":"9 人民币兑换 100k AT币","descEn":"9 CNY for 100,000 AT","priceAmount":9.0,"priceCurrency":"CNY","rewardType":"AT_COIN","rewardAmount":100000},
+  {"id":"store-3","nameZh":"高级 AT 币包","nameEn":"1,000,000 AT","descZh":"85 人民币兑换 1000k AT币","descEn":"85 CNY for 1,000,000 AT","priceAmount":85.0,"priceCurrency":"CNY","rewardType":"AT_COIN","rewardAmount":1000000},
+  {"id":"store-4","nameZh":"尊享 AT 币包","nameEn":"10,000,000 AT","descZh":"800 人民币兑换 10000k AT币","descEn":"800 CNY for 10,000,000 AT","priceAmount":800.0,"priceCurrency":"CNY","rewardType":"AT_COIN","rewardAmount":10000000},
+  {"id":"store-5","nameZh":"补签卡","nameEn":"Makeup Card","descZh":"在签到日历上补回最近 7 天内漏签的一天，接续你的连续签到记录。","descEn":"Restore a missed check-in in the last seven days.","priceAmount":10000.0,"priceCurrency":"AT_COIN","rewardType":"MAKEUP_CARD","rewardAmount":1}
+]

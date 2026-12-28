@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Engram">
+  <style>
+    .back { fill: #93c5fd; } .mid { fill: #60a5fa; } .front { fill: #2563eb; }
+    @media (prefers-color-scheme: dark) {
+      .back { fill: #ffffff; fill-opacity: 0.45; } .mid { fill: #ffffff; fill-opacity: 0.72; } .front { fill: #ffffff; }
+    }
+  </style>
+  <g>
+    <rect class="back" x="184" y="140" width="192" height="140" rx="26"/>
+    <rect class="mid" x="160" y="178" width="192" height="140" rx="26"/>
+    <rect class="front" x="136" y="216" width="192" height="140" rx="26"/>
+  </g>
+</svg>

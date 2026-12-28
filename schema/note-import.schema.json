@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/schema/note-import.schema.json",
+  "title": "Note import request",
+  "description": "Request body for POST /api/v1/decks/:id/notes, the bulk create or update endpoint. One request carries at most 500 notes. Each note names a note type of the deck in the path and sends its field values as a map from field name to HTML string. The server remains the source of truth for validation, but this schema mirrors the same constraints so external tools and agents can validate and generate request bodies before sending them.",
+  "type": "object",
+  "required": ["notes"],
+  "properties": {
+    "dry_run": {
+      "type": "boolean",
+      "default": false,
+      "description": "When true, the server counts created, updated and skipped notes and reports errors without writing anything."
+    },
+    "on_conflict": {
+      "type": "string",
+      "enum": ["skip", "update", "fail"],
+      "default": "update",
+      "description": "What to do when a note with the same external_ref already exists in the deck. 'skip' leaves the existing note untouched, 'update' replaces its content, 'fail' aborts the request and rolls back."
+    },
+    "notes": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 500,
+      "description": "The notes to import. The array index is reported in the 'errors' entries of the response.",
+      "items": {
+        "$ref": "#/$defs/note"
+      }
+    }
+  },
+  "additionalProperties": true,
+  "$defs": {
+    "note": {
+      "title": "Note",
+      "description": "One note. It names its note type with 'note_type', and 'fields' maps a field name of that note type to its HTML value.",
+      "type": "object",
+      "required": ["note_type", "fields"],
+      "properties": {
+        "note_type": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "\\S",
+          "description": "Opaque public id of a note type of the deck in the path, as returned by GET /api/v1/decks/:id/note-types. The server trims surrounding whitespace, so a whitespace-only value is treated as missing and rejected. The server maps every field name to the matching field id of this note type."
+        },
+        "fields": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Field values keyed by the note type's field name; every value is an HTML string, never Markdown and never a typed value such as a boolean, number or array. A field the payload omits becomes the empty string. An unknown field name is rejected and named in the per-row error."
+        },
+        "external_ref": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "description": "Idempotency key chosen by the caller, for example '<system>:<docId>:<blockId>'. The server never interprets it; it only guarantees that (deck_id, external_ref) is unique, so resubmitting the same batch creates no duplicates. Mutually exclusive with 'note_id'."
+        },
+        "note_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Opaque public id of an existing note in the deck addressed by the endpoint. The note is rewritten in place and its cards and every user's review progress are kept. Mutually exclusive with 'external_ref'; the note must belong to the deck in the path, and an unknown or deleted id is reported as a per-row error."
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "uniqueItems": true,
+          "description": "Tags attached to the note."
+        },
+        "extra": {
+          "type": "object",
+          "description": "Free-form metadata kept as-is for the caller and returned in every note response (list, single note and the MCP read tools). It is stored in the note's own column, not as a note type field. A note type that declares a field named 'extra' keeps that field instead."
+        },
+        "source_url": {
+          "type": "string",
+          "format": "uri",
+          "maxLength": 2048,
+          "description": "Optional link back to the source the note was generated from. It is stored in the note's own column, not as a note type field. A note type that declares a field named 'source_url' keeps that field instead."
+        }
+      },
+      "additionalProperties": true,
+      "allOf": [
+        {
+          "not": {
+            "required": ["note_id", "external_ref"]
+          },
+          "description": "'note_id' and 'external_ref' address a note in two different ways and are mutually exclusive; a note carrying both is rejected by the server."
+        }
+      ]
+    }
+  }
+}

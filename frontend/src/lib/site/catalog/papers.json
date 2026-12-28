@@ -1,0 +1,1234 @@
+{
+  "listening": {
+    "title": "IELTS Listening Full Test",
+    "parts": [
+      {
+        "id": "listening-1",
+        "number": 1,
+        "title": "Section 1 - Community Shopping Survey Form",
+        "scenario": "phone_survey",
+        "transcript": "[SPEAKER_A]\nGood morning, City Community Research. You're speaking to A. We're doing a short phone survey about local shopping habits and services in the area. It should take about four or five minutes. Is this a convenient time?\n\n[SPEAKER_B]\nYes, that's fine.\n\n[SPEAKER_A]\nGreat, thanks. First, I need to fill in a few details on the survey form. I can see from the call list that your first name is Daniel, is that right?\n\n[SPEAKER_B]\nYes, that's right.\n\n[SPEAKER_A]\nAnd your surname?\n\n[SPEAKER_B]\nIt's Braxton.\n\n[SPEAKER_A]\nSorry, could you spell that for me?\n\n[SPEAKER_B]\nYes, of course. That's B-R-A-X-T-O-N.\n\n[SPEAKER_A]\nThank you. And what's your house number and street name?\n\n[SPEAKER_B]\nI live at 18 Market Road.\n\n[SPEAKER_A]\nEighteen Market Road. Fine. And which area is that in?\n\n[SPEAKER_B]\nIt's in Weston.\n\n[SPEAKER_A]\nRight. Now, can I take a contact number in case we need to check any of the information later?\n\n[SPEAKER_B]\nSure. It's 447185.\n\n[SPEAKER_A]\nLet me read that back: double four seven, one eight five?\n\n[SPEAKER_B]\nYes, that's it.\n\n[SPEAKER_A]\nNow, this survey is about shopping preferences, especially supermarkets and smaller local stores. How often do you usually shop for groceries?\n\n[SPEAKER_B]\nUsually twice a week.\n\n[SPEAKER_A]\nSo I'll put frequency: twice weekly. And what type of shop do you use most often? A supermarket, a convenience store, or the market?\n\n[SPEAKER_B]\nMostly the supermarket.\n\n[SPEAKER_A]\nOK. Which one do you go to most?\n\n[SPEAKER_B]\nGreenfields.\n\n[SPEAKER_A]\nIs that the one near the station?\n\n[SPEAKER_B]\nYes, that's the one.\n\n[SPEAKER_A]\nAnd how do you normally get there?\n\n[SPEAKER_B]\nI usually walk. Well, if I've got a lot to carry, I sometimes take the bus back, but normally I walk there.\n\n[SPEAKER_A]\nFine, I'll write walk. About how long does the journey take?\n\n[SPEAKER_B]\nAround 15 minutes.\n\n[SPEAKER_A]\nOne five, 15 minutes. Now, we're also interested in what people buy most regularly. Which section of the shop do you spend the most money in? For example, fresh food, frozen food, bakery, or household products?\n\n[SPEAKER_B]\nDefinitely fresh food.\n\n[SPEAKER_A]\nRight. And on average, how much do you spend each week on groceries?\n\n[SPEAKER_B]\nIt's usually about 60 pounds. No, sorry, a bit less at the moment - around 58.\n\n[SPEAKER_A]\nSo I'll put 58 pounds. Thank you. Do you use any store services, like home delivery or self-checkout?\n\n[SPEAKER_B]\nYes, self-checkout quite often.\n\n[SPEAKER_A]\nAnd finally, what one improvement would you most like to see in local shops?\n\n[SPEAKER_B]\nLonger opening hours, especially on Sundays.\n\n[SPEAKER_A]\nLonger hours, right. That's all the information I need for the form. I've just got a couple of quick survey questions, if that's OK.\n\n[SPEAKER_B]\nYes, go ahead.\n\n[SPEAKER_A]\nDo you think prices in local shops have changed much over the last year?\n\n[SPEAKER_B]\nYes, they've gone up quite a lot, especially basic items like milk and bread.\n\n[SPEAKER_A]\nI see. And do special offers influence where you shop?\n\n[SPEAKER_B]\nYes, they do, but only if they're on things I actually need. I don't usually buy extra things just because they're reduced.\n\n[SPEAKER_A]\nThat's useful to know. And one last thing: would you be happy to take part in a follow-up survey next month?\n\n[SPEAKER_B]\nYes, that's fine.\n\n[SPEAKER_A]\nExcellent. Thank you very much for your time today.\n\n[SPEAKER_B]\nYou're welcome.",
+        "questions": [
+          {
+            "id": "listening-1",
+            "number": 1,
+            "type": "form",
+            "prompt": "Surname: _____",
+            "answer": "Braxton",
+            "explanation": "定位原文：B说“It's Braxton... that's B-R-A-X-T-O-N.”",
+            "instructions": "Complete the form below. Write ONE WORD AND/OR A NUMBER for each answer.\nCommunity Shopping Survey Form\n\nName: Daniel (Example)\nSurname: (1) __________\nAddress: 18 Market Road\nArea: (2) __________\nContact number: (3) __________\n\nShopping habits\nFrequency of grocery shopping: (4) __________ a week\nMain type of shop used: (5) __________\nUsual transport to shop: (6) __________\nJourney time: (7) __________ minutes\nSection where most money is spent: (8) __________ food\nAverage weekly spending: £(9) __________\nPreferred improvement: longer (10) __________"
+          },
+          {
+            "id": "listening-2",
+            "number": 2,
+            "type": "form",
+            "prompt": "Area: _____",
+            "answer": "Weston",
+            "explanation": "定位原文：A问区域，B答“It's in Weston.”"
+          },
+          {
+            "id": "listening-3",
+            "number": 3,
+            "type": "form",
+            "prompt": "Contact number: _____",
+            "answer": "447185",
+            "explanation": "定位原文：B答电话号码“It's 447185.”，A复述“double four seven, one eight five”."
+          },
+          {
+            "id": "listening-4",
+            "number": 4,
+            "type": "form",
+            "prompt": "Frequency of grocery shopping: _____ a week",
+            "answer": "twice",
+            "explanation": "定位原文：A问购物频率，B答“Usually twice a week.”"
+          },
+          {
+            "id": "listening-5",
+            "number": 5,
+            "type": "form",
+            "prompt": "Main type of shop used: _____",
+            "answer": "supermarket",
+            "explanation": "定位原文：A问常用商店类型，B答“Mostly the supermarket.”"
+          },
+          {
+            "id": "listening-6",
+            "number": 6,
+            "type": "form",
+            "prompt": "Usual transport to shop: _____",
+            "answer": "walk",
+            "explanation": "定位原文：A问如何去商店，B答“I usually walk.”"
+          },
+          {
+            "id": "listening-7",
+            "number": 7,
+            "type": "form",
+            "prompt": "Journey time: _____ minutes",
+            "answer": "15",
+            "explanation": "定位原文：A问路程时间，B答“Around 15 minutes.”"
+          },
+          {
+            "id": "listening-8",
+            "number": 8,
+            "type": "form",
+            "prompt": "Section where most money is spent: _____ food",
+            "answer": "fresh",
+            "explanation": "定位原文：A问花费最多的区域，B答“Definitely fresh food.”"
+          },
+          {
+            "id": "listening-9",
+            "number": 9,
+            "type": "form",
+            "prompt": "Average weekly spending: £_____",
+            "answer": "58",
+            "explanation": "定位原文：B先改口后确认“around 58.”"
+          },
+          {
+            "id": "listening-10",
+            "number": 10,
+            "type": "form",
+            "prompt": "Preferred improvement: longer _____",
+            "answer": "hours",
+            "explanation": "定位原文：A问希望改进之处，B答“Longer opening hours...”"
+          }
+        ]
+      },
+      {
+        "id": "listening-2",
+        "number": 2,
+        "title": "Section 2 - Campus Orientation Tour",
+        "scenario": "campus_orientation",
+        "transcript": "Good morning, everyone, and welcome to Westbrook College. This short talk is for new students who are arriving on campus for the first time today. I’ll begin with a few general points about the orientation programme this week, and then I’ll explain the layout of the student services area, because that’s where many of you will need to go during your first few days.\n\nFirst of all, today’s main welcome session starts at half past nine in the Central Hall, and that’s for all new students, both full-time and part-time. If you haven’t collected your welcome pack yet, you should do that before the session begins. The packs are being handed out at Reception from eight forty-five onwards. Please don’t leave that until later, because you’ll need the map, your temporary ID slip and the timetable for this week.\n\nNow, a lot of students ask whether they need to register with their department today. Actually, no, sorry, it’s not today for most people. Department registration usually takes place tomorrow morning. What you must do today is activate your student account. There’ll be staff at the help desk to show you how.\n\nYou should also know that the campus tour this afternoon is optional, but it’s really useful. It begins outside Reception at two o’clock and lasts about fifty minutes. It doesn’t include the sports centre, because that’s on the far side of the campus, but it does include the library, the science labs and the student union building.\n\nAnother important point is food. The main dining hall is closed this week for maintenance, so if you want lunch on campus, the best place to go is the café beside the library. It’s open from eleven until three. There’s also a small shop near the bus stop, but that mainly sells snacks and drinks rather than full meals.\n\nRight, let me move on to the student services area, because several of the offices you’ll need are there. If you look at your plan, Reception is at the bottom in the centre, and the Main Road runs along the top of the site. On the right-hand side there’s the Car Park, and on the left there’s a Garden. These are the main points I’ll use to describe locations.\n\nThe first place many of you ask about is the admissions office. From Reception, walk straight up the Central Path. The admissions office is the first building on the left as you reach the row nearest Reception, so it’s in the south-west corner of the site, beside the Garden.\n\nNext, the finance office is easy to find because it’s directly above the admissions office, on the row nearest the Main Road. So if you continue looking up the left-hand side, it’s the top-left building, again next to the Garden.\n\nThe coffee room is one that students tend to use a lot. From Reception, go straight up the Central Path and it’s directly opposite Reception on the upper row, in the middle. In other words, it sits between the top-left side of the site and the top-right side, and it faces Reception.\n\nThe careers office is on the lower row, just to the right of the Central Path. So when you walk up from Reception, it’s the first building on your right. It’s also directly below the coffee room.\n\nThe medical room is in the top-right corner, nearest both the Main Road and the Car Park. That makes it convenient for visitors coming in by car.\n\nWhile we’re talking about the plan, let me mention a few other buildings so you don’t get lost. The international office is on the upper row between the coffee room and the medical room. Directly below that, on the lower row, is the IT support centre. The study skills unit is in the lower row between the careers office and the IT support centre. Finally, the counselling service is at the far right of the lower row, closest to the Car Park but not as near the Main Road as the medical room.\n\nSo, to repeat the key landmarks: Reception is at the bottom centre, the Main Road is at the top, the Car Park is on the right, the Garden is on the left, and the Central Path runs from Reception up through the middle of the site. If you remember those, you should be able to find everything quite easily. Thanks, everyone, and we’ll begin the welcome session in about ten minutes.",
+        "questions": [
+          {
+            "id": "listening-11",
+            "number": 11,
+            "type": "multiple_choice",
+            "prompt": "What must new students collect before the welcome session?",
+            "answer": "A. a welcome pack",
+            "explanation": "答案是欢迎材料包。讲话中明确说欢迎材料包要在欢迎会开始前领取。",
+            "instructions": "Questions 11-15: Choose the correct letter, A, B or C.",
+            "options": [
+              "A. a welcome pack",
+              "B. a library card",
+              "C. a course textbook"
+            ]
+          },
+          {
+            "id": "listening-12",
+            "number": 12,
+            "type": "multiple_choice",
+            "prompt": "When do most students register with their department?",
+            "answer": "A. tomorrow morning",
+            "explanation": "答案是明天早上。讲话者纠正说不是今天，而是通常在明天上午进行院系注册。",
+            "options": [
+              "A. tomorrow morning",
+              "B. later today",
+              "C. next week"
+            ]
+          },
+          {
+            "id": "listening-13",
+            "number": 13,
+            "type": "multiple_choice",
+            "prompt": "What is true about the campus tour this afternoon?",
+            "answer": "A. It starts outside Reception.",
+            "explanation": "答案是从Reception外开始。原文说 tour begins outside Reception at two o’clock。",
+            "options": [
+              "A. It starts outside Reception.",
+              "B. It is only for full-time students.",
+              "C. It includes the sports centre."
+            ]
+          },
+          {
+            "id": "listening-14",
+            "number": 14,
+            "type": "multiple_choice",
+            "prompt": "Where can students get lunch on campus this week?",
+            "answer": "A. the café beside the library",
+            "explanation": "答案是图书馆旁边的咖啡馆。因为主餐厅本周关闭，商店主要卖零食。",
+            "options": [
+              "A. the café beside the library",
+              "B. the main dining hall",
+              "C. the shop near the bus stop"
+            ]
+          },
+          {
+            "id": "listening-15",
+            "number": 15,
+            "type": "multiple_choice",
+            "prompt": "Why is the medical room convenient for visitors?",
+            "answer": "A. It is close to the Car Park.",
+            "explanation": "答案是靠近停车场。讲话中提到 medical room 靠近 Main Road 和 Car Park，所以开车来的人方便。",
+            "options": [
+              "A. It is close to the Car Park.",
+              "B. It is next to the Garden.",
+              "C. It is beside Reception."
+            ]
+          },
+          {
+            "id": "listening-16",
+            "number": 16,
+            "type": "map",
+            "prompt": "admissions office",
+            "answer": "F",
+            "explanation": "解析：admissions office 在从 Reception 往上走后，靠左边、接近 Garden 的下排第一栋，因此是 F。",
+            "instructions": "Questions 16-20: Label the map. Which building (A-J) is each room in?",
+            "options": [
+              "A",
+              "B",
+              "C",
+              "D",
+              "E",
+              "F",
+              "G",
+              "H",
+              "I",
+              "J"
+            ]
+          },
+          {
+            "id": "listening-17",
+            "number": 17,
+            "type": "map",
+            "prompt": "finance office",
+            "answer": "A",
+            "explanation": "解析：finance office 在 admissions office 正上方、靠 Main Road 的左上角，因此是 A。",
+            "options": [
+              "A",
+              "B",
+              "C",
+              "D",
+              "E",
+              "F",
+              "G",
+              "H",
+              "I",
+              "J"
+            ]
+          },
+          {
+            "id": "listening-18",
+            "number": 18,
+            "type": "map",
+            "prompt": "coffee room",
+            "answer": "C",
+            "explanation": "解析：coffee room 在 Reception 正对面、上排中间位置，因此是 C。",
+            "options": [
+              "A",
+              "B",
+              "C",
+              "D",
+              "E",
+              "F",
+              "G",
+              "H",
+              "I",
+              "J"
+            ]
+          },
+          {
+            "id": "listening-19",
+            "number": 19,
+            "type": "map",
+            "prompt": "careers office",
+            "answer": "H",
+            "explanation": "解析：careers office 位于 Central Path 右侧、下排第一栋，也就是在 coffee room 正下方，因此是 H。",
+            "options": [
+              "A",
+              "B",
+              "C",
+              "D",
+              "E",
+              "F",
+              "G",
+              "H",
+              "I",
+              "J"
+            ]
+          },
+          {
+            "id": "listening-20",
+            "number": 20,
+            "type": "map",
+            "prompt": "medical room",
+            "answer": "E",
+            "explanation": "解析：medical room 在右上角，最靠近 Main Road 和 Car Park，所以是 E。",
+            "options": [
+              "A",
+              "B",
+              "C",
+              "D",
+              "E",
+              "F",
+              "G",
+              "H",
+              "I",
+              "J"
+            ]
+          }
+        ],
+        "hasMap": true
+      },
+      {
+        "id": "listening-3",
+        "number": 3,
+        "title": "Section 3 - Planning a joint research task",
+        "scenario": "research_planning",
+        "transcript": "[SPEAKER_A]\nRight, thanks for coming. We need to finalise our joint research task for the education studies module. The deadline's in three weeks, so I thought we should agree today on the topic, the way we'll collect data, and who does what.\n\n[SPEAKER_B]\nYes, definitely. I've looked again at the assignment brief, and it says the project should investigate some aspect of student learning on campus. At first I thought of doing something on library use, but loads of people usually choose that.\n\n[SPEAKER_C]\nI had the same feeling. It's a bit too predictable. What about students' use of recorded lectures? Since so many classes are online or partly online now, that seems more current.\n\n[SPEAKER_A]\nI like that. Though should we make it narrower? Recorded lectures in general is still quite broad. Maybe we could focus on first-year students and whether recordings actually help them manage their time.\n\n[SPEAKER_B]\nMm, yes. I was also wondering about concentration. Some students say recordings are useful because they can pause and replay difficult parts, but others just put them off until the weekend and never really engage.\n\n[SPEAKER_C]\nSo perhaps our research question could be something like: how does access to lecture recordings affect first-year students' study habits? That would include time management and concentration, but not be too wide.\n\n[SPEAKER_A]\nGood. Let's settle on that, then. Now, the next issue is methods. We need enough data, but we can't do anything too ambitious. I know interviews give detailed answers, but if we interview, say, twenty students, it'll take forever to arrange and transcribe.\n\n[SPEAKER_B]\nTrue. I actually prefer a questionnaire. We could send it out through the student union mailing list and get a decent number of responses quite quickly.\n\n[SPEAKER_C]\nA questionnaire would be efficient, but if it's only closed questions, we might miss some interesting points. Could we combine methods? Maybe start with a questionnaire and then do a few follow-up interviews.\n\n[SPEAKER_A]\nIn theory, yes, but I'm worried that's too much for the time we have. We still need to analyse everything and write the report.\n\n[SPEAKER_B]\nWhat about a compromise? Mostly questionnaire data, but with two or three open questions at the end. Then we get comments in students' own words without setting up full interviews.\n\n[SPEAKER_C]\nYes, that sounds realistic. And we can distribute it online, which saves time. No paper copies.\n\n[SPEAKER_A]\nAgreed. Online questionnaire it is. We should also think about sample size. The tutor said not to aim unrealistically high. I first wrote down one hundred participants, but no, sorry, that's probably too many for us to guarantee.\n\n[SPEAKER_B]\nWould sixty be enough? If we target students in the first-year business and engineering courses, we might reach that.\n\n[SPEAKER_C]\nSixty sounds manageable. And if we get more, that's a bonus. We just need a sample that's large enough to show general patterns.\n\n[SPEAKER_A]\nFine. Around sixty responses. Now, division of work. I'm happy to design the questionnaire because I've used online survey software before.\n\n[SPEAKER_B]\nGreat. Could you also draft the consent statement? We have to be careful about ethics, especially since we're asking about study behaviour.\n\n[SPEAKER_A]\nYes, I can do that.\n\n[SPEAKER_C]\nThen I could handle the background reading. I've already found several journal articles on digital learning and student autonomy. I can summarise the key studies for our literature review.\n\n[SPEAKER_B]\nPerfect. In that case, I'll take responsibility for data analysis. I did the statistics workshop last term, so I'm fairly confident with charts and basic comparisons.\n\n[SPEAKER_A]\nThat's useful. Though maybe we shouldn't leave all the writing to the end. Last time we worked on a group task, the problem wasn't the research, it was that we tried to write the report in one evening.\n\n[SPEAKER_C]\nYes, that was awful. Maybe we should each write one section as we go. I can draft the literature review, A can write the methods section, and B can do the results.\n\n[SPEAKER_B]\nI'm fine with that, but who'll write the introduction and conclusion?\n\n[SPEAKER_A]\nLet's do those together once we've got the main findings. That should make the final argument more consistent.\n\n[SPEAKER_C]\nGood idea. Another thing: do we need to ask lecturers for permission before contacting students?\n\n[SPEAKER_B]\nI checked the handbook. If we use the student society mailing lists and social media groups, we don't need individual lecturers' approval. But if we want class time to advertise it, then we do.\n\n[SPEAKER_A]\nLet's avoid class time, then. It'll slow everything down.\n\n[SPEAKER_C]\nAgreed. And for the questions themselves, we should keep the questionnaire short. People stop halfway if it looks too long.\n\n[SPEAKER_B]\nMaybe ten questions in total?\n\n[SPEAKER_A]\nTen or twelve. Enough to cover frequency of using recordings, reasons for using them, and whether students think the recordings replace live lectures.\n\n[SPEAKER_C]\nActually, that last point could be sensitive. Some students may not want to admit they skip lectures.\n\n[SPEAKER_B]\nThat's true, but it's important. We can phrase it carefully, like asking whether recordings reduce their need to attend in person, rather than whether they skip.\n\n[SPEAKER_A]\nYes, and we should make the survey anonymous. That'll encourage honest answers.\n\n[SPEAKER_C]\nSo, timeline. If A designs the questionnaire by Friday, I can review the wording over the weekend.\n\n[SPEAKER_B]\nAnd I can test it on a couple of friends on Monday, just to check the questions are clear.\n\n[SPEAKER_A]\nThen we send it out on Tuesday and leave it open for one week.\n\n[SPEAKER_C]\nOnly one week? Would two be safer?\n\n[SPEAKER_B]\nNormally yes, but we need time for analysis. If response numbers are low after five days, we can repost the link.\n\n[SPEAKER_C]\nFair enough.\n\n[SPEAKER_A]\nAfter the survey closes, B analyses the data by the following Monday, and C finishes the literature review notes at around the same time.\n\n[SPEAKER_C]\nYes.\n\n[SPEAKER_B]\nThat's fine.\n\n[SPEAKER_A]\nThen we meet next Wednesday in the learning centre, same place as today, to compare progress and start pulling the report together.\n\n[SPEAKER_C]\nBefore we finish, can we just check the main aim again? I want to make sure our questionnaire matches it.\n\n[SPEAKER_B]\nWe're looking at how access to lecture recordings affects first-year students' study habits.\n\n[SPEAKER_A]\nExactly. Not academic performance, because that would need grades and be much more complicated. And not staff opinions either. We're focusing only on students' habits and perceptions.\n\n[SPEAKER_C]\nRight, that's clear now.\n\n[SPEAKER_B]\nThis sounds much more organised than our last project.\n\n[SPEAKER_A]\nLet's hope so.",
+        "questions": [
+          {
+            "id": "listening-21",
+            "number": 21,
+            "type": "multiple_choice",
+            "prompt": "What do the students finally decide to investigate?",
+            "answer": "C. the effect of lecture recordings on first-year students' study habits",
+            "explanation": "三人先否定了图书馆使用这个题目，也明确说明不研究教师观点，最终确定的是讲座录像对一年级学生学习习惯的影响。",
+            "instructions": "Questions 21-25: Choose the correct letter, A, B or C.",
+            "options": [
+              "A. lecturers' attitudes to online teaching",
+              "B. how often students use the university library",
+              "C. the effect of lecture recordings on first-year students' study habits"
+            ]
+          },
+          {
+            "id": "listening-22",
+            "number": 22,
+            "type": "multiple_choice",
+            "prompt": "Why do they reject using interviews as their main method?",
+            "answer": "C. they would take too much time to organise and transcribe",
+            "explanation": "A提到访谈虽然详细，但安排和转写太花时间；并没有说学生一定不诚实，也没有说导师禁止访谈。",
+            "options": [
+              "A. students would refuse to speak honestly in interviews",
+              "B. the tutor said interviews were not allowed",
+              "C. they would take too much time to organise and transcribe"
+            ]
+          },
+          {
+            "id": "listening-23",
+            "number": 23,
+            "type": "multiple_choice",
+            "prompt": "What do they agree is the best way to collect their data?",
+            "answer": "A. an online questionnaire with some open questions",
+            "explanation": "他们最后选择线上问卷，并加入两三个开放题；没有采用面对面访谈，也决定不在课堂上发纸质问卷。",
+            "options": [
+              "A. an online questionnaire with some open questions",
+              "B. a series of face-to-face interviews",
+              "C. paper questionnaires handed out in class"
+            ]
+          },
+          {
+            "id": "listening-24",
+            "number": 24,
+            "type": "multiple_choice",
+            "prompt": "What sample size do they decide to aim for?",
+            "answer": "B. about sixty students",
+            "explanation": "A先想到100人，但觉得不现实；20人是谈到访谈时举的例子；最后一致同意目标约60份回复。",
+            "options": [
+              "A. twenty students",
+              "B. about sixty students",
+              "C. about one hundred students"
+            ]
+          },
+          {
+            "id": "listening-25",
+            "number": 25,
+            "type": "multiple_choice",
+            "prompt": "What do they say about the final report?",
+            "answer": "A. they will write different sections during the project and share the introduction and conclusion later",
+            "explanation": "他们吸取上次教训，决定边做边分工写各部分，最后共同完成引言和结论；另外两个选项都被否定。",
+            "options": [
+              "A. they will write different sections during the project and share the introduction and conclusion later",
+              "B. they will leave all the writing until the evening before the deadline",
+              "C. Speaker A will write the whole report after the data are collected"
+            ]
+          },
+          {
+            "id": "listening-26",
+            "number": 26,
+            "type": "matching",
+            "prompt": "designing the questionnaire",
+            "answer": "A. Speaker A will be responsible for it.",
+            "explanation": "A说自己熟悉在线调查软件，因此负责设计问卷。",
+            "instructions": "Questions 26-30: Match each item to the correct opinion A-G.",
+            "options": [
+              "A. Speaker A will be responsible for it.",
+              "B. Speaker B will be responsible for it.",
+              "C. Speaker C will be responsible for it.",
+              "D. All three students will do it together later.",
+              "E. They decided not to do this.",
+              "F. It will be done first on a trial basis.",
+              "G. It may be extended if the response is low."
+            ]
+          },
+          {
+            "id": "listening-27",
+            "number": 27,
+            "type": "matching",
+            "prompt": "preparing the literature review notes",
+            "answer": "C. Speaker C will be responsible for it.",
+            "explanation": "C表示已经找到相关文章，并愿意总结文献用于文献综述。",
+            "options": [
+              "A. Speaker A will be responsible for it.",
+              "B. Speaker B will be responsible for it.",
+              "C. Speaker C will be responsible for it.",
+              "D. All three students will do it together later.",
+              "E. They decided not to do this.",
+              "F. It will be done first on a trial basis.",
+              "G. It may be extended if the response is low."
+            ]
+          },
+          {
+            "id": "listening-28",
+            "number": 28,
+            "type": "matching",
+            "prompt": "analysing the survey data",
+            "answer": "B. Speaker B will be responsible for it.",
+            "explanation": "B说自己上过统计工作坊，所以负责数据分析。",
+            "options": [
+              "A. Speaker A will be responsible for it.",
+              "B. Speaker B will be responsible for it.",
+              "C. Speaker C will be responsible for it.",
+              "D. All three students will do it together later.",
+              "E. They decided not to do this.",
+              "F. It will be done first on a trial basis.",
+              "G. It may be extended if the response is low."
+            ]
+          },
+          {
+            "id": "listening-29",
+            "number": 29,
+            "type": "matching",
+            "prompt": "writing the introduction and conclusion",
+            "answer": "D. All three students will do it together later.",
+            "explanation": "他们决定等主要发现出来后，三个人一起写引言和结论。",
+            "options": [
+              "A. Speaker A will be responsible for it.",
+              "B. Speaker B will be responsible for it.",
+              "C. Speaker C will be responsible for it.",
+              "D. All three students will do it together later.",
+              "E. They decided not to do this.",
+              "F. It will be done first on a trial basis.",
+              "G. It may be extended if the response is low."
+            ]
+          },
+          {
+            "id": "listening-30",
+            "number": 30,
+            "type": "matching",
+            "prompt": "keeping the survey open for one week",
+            "answer": "G. It may be extended if the response is low.",
+            "explanation": "他们先定开放一周，但B说如果五天后回复太少，可以再次发布链接，相当于可能延长。",
+            "options": [
+              "A. Speaker A will be responsible for it.",
+              "B. Speaker B will be responsible for it.",
+              "C. Speaker C will be responsible for it.",
+              "D. All three students will do it together later.",
+              "E. They decided not to do this.",
+              "F. It will be done first on a trial basis.",
+              "G. It may be extended if the response is low."
+            ]
+          }
+        ]
+      },
+      {
+        "id": "listening-4",
+        "number": 4,
+        "title": "Section 4 - The Human Gut Microbiome",
+        "scenario": "health_lecture",
+        "transcript": "Good morning. In today's lecture, I'd like to look at the human gut microbiome, which is now a major topic in health science. The term refers to the huge community of bacteria and other microscopic organisms living mainly in our intestines. For a long time, people thought of bacteria mostly as something harmful, but research suggests the picture is much more complex. In fact, many of these organisms seem to play an important role in maintaining health.\n\nLet's begin with a bit of background. The idea itself isn't completely new. Early observations were made in the nineteenth century, but systematic laboratory work really developed later. Some of the first careful studies were carried out in Russia, where scientists became interested in the possible connection between fermented foods and long life. Those early researchers didn't have modern genetic tools, of course, so their conclusions were limited, but they did establish that microorganisms in the digestive system were worth studying.\n\nNow, what exactly does the microbiome do? Well, one basic function is digestion. Certain bacteria help break down fibre, especially material that the human body can't process on its own. As they do this, they produce substances that may support the lining of the gut. Another major function is protection. The resident microbes compete with harmful organisms for space and food, so in a sense they act as a barrier. That's one reason antibiotics can sometimes create problems. They kill disease-causing bacteria, certainly, but they can also disturb the balance of the normal microbial community.\n\nA more recent area of research concerns the immune system. One theory holds that the microbiome helps train immune responses early in life. In other words, exposure to a healthy range of microbes may teach the body what to react to and what to ignore. If that process is interrupted, some researchers think the risk of allergies may rise. This has challenged earlier assumptions that cleanliness was always beneficial. No, sorry, it's actually more accurate to say that extreme cleanliness may reduce useful microbial exposure.\n\nThere's also growing interest in the relationship between the gut and the brain. You may hear this called the gut-brain axis. Researchers have found chemical signalling between the digestive tract and the nervous system, and some studies suggest that gut bacteria can influence mood. We need to be cautious here, because the evidence is still developing, but it does seem clear that stress can affect the digestive system, and the microbial community may be part of that connection.\n\nSo how do scientists investigate all this? Traditionally, they relied on culture methods, meaning they grew bacteria in the laboratory. The problem was that many organisms simply wouldn't grow under those conditions. The big change came with sequencing, which allowed researchers to identify microbes by analysing genetic material directly. That made it possible to describe whole communities rather than just a few species.\n\nAs for practical applications, diet is probably the area most discussed. A varied diet rich in plant-based foods appears to support microbial diversity. Fibre is especially important because it provides fuel for useful bacteria. By contrast, diets high in sugar and heavily processed food may reduce diversity. Fermented products such as yoghurt may help in some cases, although results vary, and not every product has the same effect.\n\nThere are, however, several misunderstandings that we should avoid. First, people sometimes assume there is one ideal microbiome, but that's unlikely. Healthy communities differ from person to person. Second, commercial supplements are often presented as a simple solution. Some may be beneficial, but the evidence is mixed, and effects may depend on the individual. Finally, cause and effect are difficult to separate. If a patient has a disease and also shows an unusual microbial pattern, that pattern may be a cause, or it may simply be a consequence.\n\nTo sum up, the gut microbiome matters because it's linked to digestion, protection, immunity and possibly even mood. The field moved forward dramatically with sequencing, but many questions remain. So, while public interest is high, careful research is still essential before firm medical recommendations can be made.",
+        "questions": [
+          {
+            "id": "listening-31",
+            "number": 31,
+            "type": "article",
+            "prompt": "• Early systematic research carried out in _____",
+            "answer": "Russia",
+            "explanation": "原文定位：\"Some of the first careful studies were carried out in Russia\"。",
+            "instructions": "Complete the notes below. Write ONE WORD ONLY for each answer.\nThe Human Gut Microbiome\n\nBackground\n• Early systematic research carried out in (1) _____\n• Scientists linked fermented foods with long (2) _____\n\nMain functions\n• Helps with (3) _____ of fibre\n• Gives (4) _____ against harmful organisms\n• May help train the immune system in early life\n\nChanging scientific views\n• Earlier beliefs about extreme (5) _____ have been challenged\n• Possible link between gut bacteria and (6) _____\n\nResearch methods\n• Older approach: (7) _____ methods in the laboratory\n• Modern breakthrough: genetic (8) _____\n\nDiet and applications\n• Plant-based foods may improve microbial (9) _____\n• Some people wrongly rely too much on commercial (10) _____"
+          },
+          {
+            "id": "listening-32",
+            "number": 32,
+            "type": "article",
+            "prompt": "• Scientists linked fermented foods with long _____",
+            "answer": "life",
+            "explanation": "原文定位：\"the possible connection between fermented foods and long life\"。"
+          },
+          {
+            "id": "listening-33",
+            "number": 33,
+            "type": "article",
+            "prompt": "• Helps with _____ of fibre",
+            "answer": "digestion",
+            "explanation": "原文定位：\"one basic function is digestion\"。"
+          },
+          {
+            "id": "listening-34",
+            "number": 34,
+            "type": "article",
+            "prompt": "• Gives _____ against harmful organisms",
+            "answer": "protection",
+            "explanation": "原文定位：\"Another major function is protection\"。"
+          },
+          {
+            "id": "listening-35",
+            "number": 35,
+            "type": "article",
+            "prompt": "• Earlier beliefs about extreme _____ have been challenged",
+            "answer": "cleanliness",
+            "explanation": "原文定位：\"earlier assumptions that cleanliness was always beneficial\"。"
+          },
+          {
+            "id": "listening-36",
+            "number": 36,
+            "type": "article",
+            "prompt": "• Possible link between gut bacteria and _____",
+            "answer": "mood",
+            "explanation": "原文定位：\"some studies suggest that gut bacteria can influence mood\"。"
+          },
+          {
+            "id": "listening-37",
+            "number": 37,
+            "type": "article",
+            "prompt": "• Older approach: _____ methods in the laboratory",
+            "answer": "culture",
+            "explanation": "原文定位：\"Traditionally, they relied on culture methods\"。"
+          },
+          {
+            "id": "listening-38",
+            "number": 38,
+            "type": "article",
+            "prompt": "• Modern breakthrough: genetic _____",
+            "answer": "sequencing",
+            "explanation": "原文定位：\"The big change came with sequencing\"。"
+          },
+          {
+            "id": "listening-39",
+            "number": 39,
+            "type": "article",
+            "prompt": "• Plant-based foods may improve microbial _____",
+            "answer": "diversity",
+            "explanation": "原文定位：\"appears to support microbial diversity\"。"
+          },
+          {
+            "id": "listening-40",
+            "number": 40,
+            "type": "article",
+            "prompt": "• Some people wrongly rely too much on commercial _____",
+            "answer": "supplements",
+            "explanation": "原文定位：\"commercial supplements are often presented as a simple solution\"。"
+          }
+        ]
+      }
+    ]
+  },
+  "reading": {
+    "title": "IELTS Reading Full Test (space)",
+    "parts": [
+      {
+        "id": "reading-1",
+        "label": "Passage 1",
+        "title": "Mapping the Universe from Orbit",
+        "paragraphs": [
+          {
+            "key": "A",
+            "text": "For most of human history, knowledge of the night sky was limited by a basic fact: all observations had to be made through the Earth’s atmosphere. Although the atmosphere protects life, it also distorts and absorbs incoming radiation. Stars appear to twinkle because layers of moving air bend their light, and many wavelengths never reach the ground at all. Ultraviolet radiation is mostly blocked, large parts of the infrared spectrum are absorbed by water vapour, and X-rays and gamma rays are prevented from entering the lower atmosphere. By the middle of the twentieth century, astronomers had already built powerful ground-based observatories, but it was becoming clear that some of the most important information about the universe could only be gathered from above the atmosphere. The development of rockets after the Second World War made that possibility practical. Instruments first carried briefly into the upper atmosphere by sounding rockets showed that the sky looked very different when observed in wavelengths invisible to the human eye."
+          },
+          {
+            "key": "B",
+            "text": "The first major step towards routine space-based astronomy came in 1968 with the launch of the Orbiting Astronomical Observatory-2 by the United States. This satellite, often described as the first successful space observatory, carried ultraviolet telescopes and operated for more than four years. It recorded tens of thousands of observations, including data on stars, comets and the atmospheres of planets. In the decades that followed, a series of specialised satellites was designed to examine different parts of the electromagnetic spectrum. The International Ultraviolet Explorer, launched in 1978, was used by astronomers in many countries and remained active until 1996. In X-ray astronomy, the Einstein Observatory, launched in 1978, produced the first fully imaging X-ray telescope in orbit and revealed violent processes associated with black holes, neutron stars and hot gas in clusters of galaxies. Infrared astronomy also advanced rapidly. Earlier airborne work had shown that cool dust clouds and newly forming stars could be studied more effectively at infrared wavelengths, and orbiting instruments removed many of the remaining atmospheric limitations."
+          },
+          {
+            "key": "C",
+            "text": "Among all space telescopes, the Hubble Space Telescope is probably the best known. It was launched in April 1990 aboard the Space Shuttle Discovery and placed in low Earth orbit at an altitude of about 547 kilometres. Hubble was designed to observe mainly visible, ultraviolet and near-infrared light, using a 2.4-metre primary mirror. Soon after launch, however, astronomers discovered that the mirror had been ground to the wrong shape by a very small amount. As a result, early images were blurred. In 1993 a shuttle servicing mission installed corrective optics, along with new scientific instruments, and Hubble then began producing the sharp images for which it became famous. Over time, further servicing missions in 1997, 1999, 2002 and 2009 replaced cameras, gyroscopes, batteries and other equipment. This unusual ability to be repaired in orbit greatly extended the telescope’s working life. Hubble has been used to estimate the age of the universe more accurately, to study the expansion rate of space, and to observe galaxies so distant that their light has travelled for billions of years. It has also provided detailed images of nebulae, planets in the Solar System and regions where stars are being born."
+          },
+          {
+            "key": "D",
+            "text": "While Hubble transformed public understanding of astronomy, many other orbital observatories were designed for narrower tasks. The Compton Gamma Ray Observatory, launched in 1991, investigated the most energetic events in the universe, including gamma-ray bursts. The Chandra X-ray Observatory followed in 1999 and is still used to examine high-temperature regions such as the remains of exploded stars. The Spitzer Space Telescope, launched in 2003, focused on infrared astronomy and was particularly useful for studying cool objects that emit little visible light, including brown dwarfs and dust-rich planetary systems. Because heat from a spacecraft can interfere with infrared detectors, Spitzer was equipped with liquid helium to cool its instruments. Once the coolant was exhausted in 2009, the telescope continued a reduced mission using the detectors that could still operate at higher temperatures. These examples show that space observatories do not all work in the same way. Their orbits, wavelengths and instruments are chosen according to the scientific problem being investigated."
+          },
+          {
+            "key": "E",
+            "text": "Orbit itself is an important part of telescope design. Some observatories circle the Earth at relatively low altitude, completing an orbit in roughly 90 minutes. This makes communication easier and allows, in some cases, repair missions. However, the Earth can block part of the sky and its reflected heat may affect sensitive instruments. Other telescopes are sent much farther away. A particularly useful location is the second Sun-Earth Lagrange point, usually called L2, about 1.5 million kilometres from Earth. At this point, a spacecraft can orbit the Sun while remaining in line with the Earth. This arrangement allows a telescope to keep the Sun, Earth and Moon on roughly the same side, which simplifies shielding from heat and light. The European Space Agency’s Herschel Space Observatory and Planck mission were both launched to L2 in 2009. More recently, the James Webb Space Telescope was launched in December 2021 and also operates near L2. Webb has a primary mirror 6.5 metres wide and is designed mainly for infrared observation. Its large sunshield keeps the telescope extremely cold, enabling it to detect faint heat signals from distant galaxies, exoplanet atmospheres and star-forming clouds."
+          },
+          {
+            "key": "F",
+            "text": "Space telescopes have advantages that ground-based observatories cannot fully match, but they also involve serious costs and risks. Launching equipment into orbit is expensive, and failures are difficult to correct once a mission has begun. Spacecraft must survive strong vibration during launch, large temperature changes and constant exposure to radiation. They also have strict limits on size and mass, since every additional kilogram increases launch demands. For this reason, engineers often spend many years testing components before a telescope is approved for flight. Even so, satellites have finite working lives. Electronics age, fuel for manoeuvring runs low, and orbital debris may create hazards for low-Earth missions. At the same time, ground-based astronomy has continued to improve. Techniques such as adaptive optics can reduce atmospheric distortion, and very large mirrors can collect more light than most space telescopes. As a result, modern astronomy usually depends on cooperation between observatories on the ground and those in space."
+          },
+          {
+            "key": "G",
+            "text": "The overall contribution of space astronomy has been to widen the range of the observable universe. By placing instruments above the atmosphere, astronomers have been able to detect radiation from cold dust, hot gas, exploding stars and remote galaxies that would otherwise remain hidden. Different missions have supplied different kinds of evidence, from broad surveys of the sky to precise measurements of individual objects. Together they have changed not only what is known about the universe but also how it is investigated. Space telescopes do not replace other methods of observation; rather, they add views that are impossible from the Earth’s surface. For that reason, despite their cost and technical difficulty, they are likely to remain a central part of astronomy for many years."
+          }
+        ],
+        "questions": [
+          {
+            "id": "reading-1",
+            "number": 1,
+            "type": "true_false",
+            "prompt": "Before the mid-twentieth century, astronomers believed that all important information about the universe could be collected from ground-based observatories.",
+            "answer": "False",
+            "explanation": "文中说到当时已逐渐明白，有些重要信息只能在大气层上方获得。",
+            "instructions": "Do the following statements agree with the information given in the passage? Write True, False or Not Given.",
+            "options": [
+              "False",
+              "Not Given",
+              "True"
+            ]
+          },
+          {
+            "id": "reading-2",
+            "number": 2,
+            "type": "true_false",
+            "prompt": "The Orbiting Astronomical Observatory-2 remained in operation for over four years.",
+            "answer": "True",
+            "explanation": "第二段明确说它“operated for more than four years”。",
+            "options": [
+              "False",
+              "Not Given",
+              "True"
+            ]
+          },
+          {
+            "id": "reading-3",
+            "number": 3,
+            "type": "true_false",
+            "prompt": "The International Ultraviolet Explorer was operated only by scientists in the United States.",
+            "answer": "False",
+            "explanation": "文中说它“was used by astronomers in many countries”。",
+            "options": [
+              "False",
+              "Not Given",
+              "True"
+            ]
+          },
+          {
+            "id": "reading-4",
+            "number": 4,
+            "type": "true_false",
+            "prompt": "Hubble’s early image problem was caused by damage that occurred during launch.",
+            "answer": "False",
+            "explanation": "问题原因是主镜被磨成了错误形状，不是发射损坏。",
+            "options": [
+              "False",
+              "Not Given",
+              "True"
+            ]
+          },
+          {
+            "id": "reading-5",
+            "number": 5,
+            "type": "true_false",
+            "prompt": "Spitzer stopped all scientific observations as soon as its liquid helium coolant ran out in 2009.",
+            "answer": "False",
+            "explanation": "冷却剂耗尽后，它仍以缩减任务继续运行。",
+            "options": [
+              "False",
+              "Not Given",
+              "True"
+            ]
+          },
+          {
+            "id": "reading-6",
+            "number": 6,
+            "type": "true_false",
+            "prompt": "Telescopes operating near L2 can keep the Sun, Earth and Moon on approximately the same side.",
+            "answer": "True",
+            "explanation": "第五段直接说明了这一点。",
+            "options": [
+              "False",
+              "Not Given",
+              "True"
+            ]
+          },
+          {
+            "id": "reading-7",
+            "number": 7,
+            "type": "true_false",
+            "prompt": "The passage states that orbital debris is currently the greatest danger faced by all space telescopes.",
+            "answer": "Not Given",
+            "explanation": "文中只说轨道碎片可能危及低地球轨道任务，未说是所有望远镜的最大危险。",
+            "options": [
+              "False",
+              "Not Given",
+              "True"
+            ]
+          },
+          {
+            "id": "reading-8",
+            "number": 8,
+            "type": "note_completion",
+            "prompt": "- After the Second World War, _____ made observation above the atmosphere practical.",
+            "answer": "rockets",
+            "explanation": "第一段说二战后火箭的发展使这种可能性变得实际。",
+            "instructions": "Complete the notes below. Write NO MORE THAN TWO WORDS FROM THE PASSAGE for each answer.\nDevelopment and design of space telescopes\n\nWhy observe from space?\n- The Earth’s atmosphere distorts starlight and blocks wavelengths such as ultraviolet, X-rays and gamma rays.\n- After the Second World War, (1) _____ made observation above the atmosphere practical.\n\nEarly and later missions\n- The first successful space observatory, OAO-2, studied the universe in the (2) _____ part of the spectrum.\n- In 1993, Hubble’s blurred images were improved by the installation of (3) _____.\n- Spitzer’s infrared instruments were cooled by (4) _____ to reduce interference from heat.\n\nOrbit and long-term importance\n- A useful distant location for telescopes is (5) _____, where shielding from heat and light is easier.\n- Space telescopes remain important because they reveal views impossible from the Earth’s (6) _____."
+          },
+          {
+            "id": "reading-9",
+            "number": 9,
+            "type": "note_completion",
+            "prompt": "- The first successful space observatory, OAO-2, studied the universe in the _____ part of the spectrum.",
+            "answer": "ultraviolet",
+            "explanation": "OAO-2 携带的是紫外望远镜。"
+          },
+          {
+            "id": "reading-10",
+            "number": 10,
+            "type": "note_completion",
+            "prompt": "- In 1993, Hubble’s blurred images were improved by the installation of _____.",
+            "answer": "corrective optics",
+            "explanation": "1993年维修任务安装了 corrective optics。"
+          },
+          {
+            "id": "reading-11",
+            "number": 11,
+            "type": "note_completion",
+            "prompt": "- Spitzer’s infrared instruments were cooled by _____ to reduce interference from heat.",
+            "answer": "liquid helium",
+            "explanation": "文中明确写到 Spitzer 配备了 liquid helium。"
+          },
+          {
+            "id": "reading-12",
+            "number": 12,
+            "type": "note_completion",
+            "prompt": "- A useful distant location for telescopes is _____, where shielding from heat and light is easier.",
+            "answer": "L2",
+            "explanation": "第五段说特别有用的位置是 L2。"
+          },
+          {
+            "id": "reading-13",
+            "number": 13,
+            "type": "note_completion",
+            "prompt": "- Space telescopes remain important because they reveal views impossible from the Earth’s _____.",
+            "answer": "surface",
+            "explanation": "最后一段说这些视角从地球表面无法获得。"
+          }
+        ]
+      },
+      {
+        "id": "reading-2",
+        "label": "Passage 2",
+        "title": "The Expanding Role of Robotic Exploration",
+        "paragraphs": [
+          {
+            "key": "A",
+            "text": "For much of the twentieth century, public imagination was dominated by images of astronauts stepping onto distant worlds. Yet the practical history of space exploration has depended far more heavily on machines than on human travellers. Robotic spacecraft have surveyed planets, analysed atmospheres and returned large volumes of data from regions where human survival would be difficult, expensive or impossible. Supporters of robotic exploration argue that such missions offer a more efficient way to answer scientific questions, because instruments can be designed for highly specific tasks and sent to environments that would place unacceptable risks on crews. Others, however, maintain that human presence remains essential, not only for technical flexibility but also for the wider political and cultural influence that ambitious space programmes can exert. As space agencies review future priorities, the debate is no longer simply about technology. It concerns the purposes of exploration itself and the balance between scientific return, financial cost and public value."
+          },
+          {
+            "key": "B",
+            "text": "One influential argument in favour of robotic missions comes from planetary scientists, who point to the range of destinations already studied by automated probes. Orbiters around Mars, landers on comets and telescopes placed far beyond the distorting effects of Earth’s atmosphere have transformed understanding of the Solar System. Machines can operate for years in hostile conditions, carrying cameras, spectrometers and drilling equipment without requiring oxygen, food or protection from radiation. Engineers at major space agencies often stress another advantage: robotic systems can be built incrementally. A mission may begin with orbital mapping, followed later by a lander or sample-return vehicle, allowing knowledge to accumulate in stages. This approach, they argue, reduces uncertainty and permits future designs to be altered in response to earlier results. In that sense, robotic exploration is not merely cheaper than sending people; it may also be more adaptable as scientific priorities change."
+          },
+          {
+            "key": "C",
+            "text": "Economic considerations have strengthened this position. Human spaceflight requires heavy launch systems, life-support equipment, medical safeguards and complex plans for return, all of which raise costs sharply. By contrast, a robotic mission can be smaller, lighter and focused on a narrower objective. Budget analysts frequently note that, for the price of a single crewed programme, several automated missions may be launched to different targets. This diversification is attractive to governments that must justify expenditure to taxpayers. It may also spread risk, since the failure of one spacecraft does not necessarily end an entire strategy. Nevertheless, critics of a purely economic calculation warn that direct comparisons can be misleading. Human missions and robotic missions do not always seek the same outcomes. A crewed expedition may test technologies for long-duration travel, strengthen international partnerships or inspire educational interest on a scale difficult for unmanned probes to match. Financial efficiency, while important, therefore does not settle the argument on its own."
+          },
+          {
+            "key": "D",
+            "text": "Advocates of human exploration often emphasise the unique abilities of trained astronauts in unfamiliar terrain. A robot follows instructions and pre-programmed procedures, even when assisted by artificial intelligence, whereas a person can notice an unexpected pattern, alter a plan immediately and repair faulty equipment with improvised methods. The contrast is often illustrated by geological fieldwork. Some researchers argue that an astronaut on a planetary surface could assess rock formations, choose promising samples and move rapidly between sites in a way that current robots cannot equal. Delays in communication further strengthen this point. Commands sent from Earth to Mars, for example, cannot produce instant responses, making real-time decision-making difficult. Yet defenders of robotics respond that this comparison may underestimate ongoing improvements in autonomy. Rovers now navigate hazards with limited human input, and laboratory systems are increasingly able to classify materials independently. In their view, the question is not whether machines can replicate every human skill today, but whether advances in software and sensor design will narrow the gap sufficiently for most scientific purposes."
+          },
+          {
+            "key": "E",
+            "text": "The disagreement is also shaped by the role of public perception. Human missions tend to attract intense media coverage because they present exploration in personal terms: a named individual confronts danger, endurance and discovery. Historians of science suggest that this narrative has often influenced political support. The Moon landings, for instance, were remembered not simply as technical successes but as symbolic events in a broader competition of prestige. Robotic missions rarely generate the same immediate emotional response, although there have been exceptions when dramatic images or unexpected findings captured public attention. Some communication specialists argue that this difference matters because large-scale space programmes depend on sustained public consent. Others question whether inspiration should be treated as a major criterion in scientific planning. They suggest that emotional appeal may distort priorities by favouring spectacular human ventures over quieter but more productive investigations. According to this view, the popularity of astronauts should not obscure the substantial discoveries already made by orbiters, probes and space telescopes."
+          },
+          {
+            "key": "F",
+            "text": "In practice, many policy makers now present the issue not as a contest between humans and robots but as a question of coordination. Robotic spacecraft can identify hazards, test landing sites and search for resources before any crew arrives, thereby reducing uncertainty. They can also continue operating after human missions end, extending the scientific value of a costly expedition. Conversely, technologies developed for crewed flight, including advanced communication systems and compact instruments, may improve automated exploration as well. Recent planning documents from several space agencies reflect this combined model, proposing sequences in which robotic precursors prepare the way for eventual human visits. Even so, tensions remain. Limited budgets force choices, and each successful mission can influence future priorities for years. The debate over method therefore continues because it reflects larger questions about ambition, evidence and the meaning of exploration. What seems clear is that the future of astronomy and planetary science is unlikely to depend on one approach alone; it will emerge from an evolving partnership between human judgement and robotic reach."
+          }
+        ],
+        "questions": [
+          {
+            "id": "reading-14",
+            "number": 14,
+            "type": "matching_headings",
+            "prompt": "Paragraph B",
+            "answer": "iii. The scientific case for automated exploration",
+            "explanation": "Paragraph B stresses scientific benefits and destinations studied by probes.",
+            "instructions": "Choose the correct heading for paragraphs B-F from the list of headings below.",
+            "options": [
+              "i. The cost advantage of limiting mission objectives",
+              "ii. Why staged robotic missions can increase flexibility",
+              "iii. The scientific case for automated exploration",
+              "iv. The emotional power of human space travel",
+              "v. The continuing value of astronauts in unpredictable conditions",
+              "vi. How public opinion can shape space policy",
+              "vii. A cooperative model for future exploration",
+              "viii. The historical dominance of human spaceflight"
+            ]
+          },
+          {
+            "id": "reading-15",
+            "number": 15,
+            "type": "matching_headings",
+            "prompt": "Paragraph C",
+            "answer": "i. The cost advantage of limiting mission objectives",
+            "explanation": "Paragraph C focuses on lower costs and narrower robotic objectives.",
+            "options": [
+              "i. The cost advantage of limiting mission objectives",
+              "ii. Why staged robotic missions can increase flexibility",
+              "iii. The scientific case for automated exploration",
+              "iv. The emotional power of human space travel",
+              "v. The continuing value of astronauts in unpredictable conditions",
+              "vi. How public opinion can shape space policy",
+              "vii. A cooperative model for future exploration",
+              "viii. The historical dominance of human spaceflight"
+            ]
+          },
+          {
+            "id": "reading-16",
+            "number": 16,
+            "type": "matching_headings",
+            "prompt": "Paragraph D",
+            "answer": "v. The continuing value of astronauts in unpredictable conditions",
+            "explanation": "Paragraph D highlights astronauts’ flexibility and rapid judgement.",
+            "options": [
+              "i. The cost advantage of limiting mission objectives",
+              "ii. Why staged robotic missions can increase flexibility",
+              "iii. The scientific case for automated exploration",
+              "iv. The emotional power of human space travel",
+              "v. The continuing value of astronauts in unpredictable conditions",
+              "vi. How public opinion can shape space policy",
+              "vii. A cooperative model for future exploration",
+              "viii. The historical dominance of human spaceflight"
+            ]
+          },
+          {
+            "id": "reading-17",
+            "number": 17,
+            "type": "matching_headings",
+            "prompt": "Paragraph E",
+            "answer": "vi. How public opinion can shape space policy",
+            "explanation": "Paragraph E examines media appeal, prestige and public consent.",
+            "options": [
+              "i. The cost advantage of limiting mission objectives",
+              "ii. Why staged robotic missions can increase flexibility",
+              "iii. The scientific case for automated exploration",
+              "iv. The emotional power of human space travel",
+              "v. The continuing value of astronauts in unpredictable conditions",
+              "vi. How public opinion can shape space policy",
+              "vii. A cooperative model for future exploration",
+              "viii. The historical dominance of human spaceflight"
+            ]
+          },
+          {
+            "id": "reading-18",
+            "number": 18,
+            "type": "matching_headings",
+            "prompt": "Paragraph F",
+            "answer": "vii. A cooperative model for future exploration",
+            "explanation": "Paragraph F presents humans and robots as coordinated partners.",
+            "options": [
+              "i. The cost advantage of limiting mission objectives",
+              "ii. Why staged robotic missions can increase flexibility",
+              "iii. The scientific case for automated exploration",
+              "iv. The emotional power of human space travel",
+              "v. The continuing value of astronauts in unpredictable conditions",
+              "vi. How public opinion can shape space policy",
+              "vii. A cooperative model for future exploration",
+              "viii. The historical dominance of human spaceflight"
+            ]
+          },
+          {
+            "id": "reading-19",
+            "number": 19,
+            "type": "matching_features",
+            "prompt": "They emphasise that robotic missions can be developed in successive stages.",
+            "answer": "B. engineers at major space agencies",
+            "explanation": "Engineers mention incremental construction and adaptation after earlier results.",
+            "instructions": "Match each statement with the correct group of people, A-D.",
+            "options": [
+              "A. planetary scientists",
+              "B. engineers at major space agencies",
+              "C. budget analysts",
+              "D. historians of science"
+            ]
+          },
+          {
+            "id": "reading-20",
+            "number": 20,
+            "type": "matching_features",
+            "prompt": "They point to the wide variety of locations already investigated by machines.",
+            "answer": "A. planetary scientists",
+            "explanation": "Planetary scientists cite probes, orbiters and telescopes studying many destinations.",
+            "options": [
+              "A. planetary scientists",
+              "B. engineers at major space agencies",
+              "C. budget analysts",
+              "D. historians of science"
+            ]
+          },
+          {
+            "id": "reading-21",
+            "number": 21,
+            "type": "matching_features",
+            "prompt": "They argue that one crewed programme may cost as much as several automated missions.",
+            "answer": "C. budget analysts",
+            "explanation": "Budget analysts compare costs and note possible diversification.",
+            "options": [
+              "A. planetary scientists",
+              "B. engineers at major space agencies",
+              "C. budget analysts",
+              "D. historians of science"
+            ]
+          },
+          {
+            "id": "reading-22",
+            "number": 22,
+            "type": "matching_features",
+            "prompt": "They suggest that personal stories in exploration have influenced political backing.",
+            "answer": "D. historians of science",
+            "explanation": "Historians of science link narrative appeal to political support.",
+            "options": [
+              "A. planetary scientists",
+              "B. engineers at major space agencies",
+              "C. budget analysts",
+              "D. historians of science"
+            ]
+          },
+          {
+            "id": "reading-23",
+            "number": 23,
+            "type": "summary_completion",
+            "prompt": "Supporters of human missions argue that astronauts can react to unexpected situations with greater _____ than robots.",
+            "answer": "C. flexibility",
+            "explanation": "Astronauts are said to show greater technical flexibility.",
+            "instructions": "Complete the summary using the list of words, A-H.\nSupporters of human missions argue that astronauts can react to unexpected situations with greater (1) _____ than robots. In geological work, a person may select useful (2) _____ and move quickly between locations. This advantage is increased by communication (3) _____ between Earth and Mars. However, defenders of robotics believe that advances in autonomy, software and (4) _____ will reduce the difference for many scientific tasks.",
+            "options": [
+              "A. prestige",
+              "B. samples",
+              "C. flexibility",
+              "D. delays",
+              "E. radiation",
+              "F. sensor design",
+              "G. taxpayers",
+              "H. partnerships"
+            ]
+          },
+          {
+            "id": "reading-24",
+            "number": 24,
+            "type": "summary_completion",
+            "prompt": "In geological work, a person may select useful _____ and move quickly between locations.",
+            "answer": "B. samples",
+            "explanation": "The passage mentions choosing promising samples.",
+            "options": [
+              "A. prestige",
+              "B. samples",
+              "C. flexibility",
+              "D. delays",
+              "E. radiation",
+              "F. sensor design",
+              "G. taxpayers",
+              "H. partnerships"
+            ]
+          },
+          {
+            "id": "reading-25",
+            "number": 25,
+            "type": "summary_completion",
+            "prompt": "This advantage is increased by communication _____ between Earth and Mars.",
+            "answer": "D. delays",
+            "explanation": "Mars communication delays hinder real-time decisions.",
+            "options": [
+              "A. prestige",
+              "B. samples",
+              "C. flexibility",
+              "D. delays",
+              "E. radiation",
+              "F. sensor design",
+              "G. taxpayers",
+              "H. partnerships"
+            ]
+          },
+          {
+            "id": "reading-26",
+            "number": 26,
+            "type": "summary_completion",
+            "prompt": "However, defenders of robotics believe that advances in autonomy, software and _____ will reduce the difference for many scientific tasks.",
+            "answer": "F. sensor design",
+            "explanation": "Software and sensor design are named as key improvements.",
+            "options": [
+              "A. prestige",
+              "B. samples",
+              "C. flexibility",
+              "D. delays",
+              "E. radiation",
+              "F. sensor design",
+              "G. taxpayers",
+              "H. partnerships"
+            ]
+          }
+        ]
+      },
+      {
+        "id": "reading-3",
+        "label": "Passage 3",
+        "title": "The Measure of Distance in Modern Space Exploration",
+        "paragraphs": [
+          {
+            "key": "A",
+            "text": "For much of the twentieth century, space exploration was justified in terms that appeared self-evident. Governments spoke of prestige, scientific curiosity and technological progress, while the public often accepted that leaving Earth was an inherently admirable ambition. In recent decades, however, that confidence has become less secure. As robotic missions have multiplied, private companies have entered the field, and environmental pressures on Earth have intensified, the question has shifted from whether human beings can travel further into space to whether they should devote substantial resources to doing so. The debate is not simply financial. It concerns the value assigned to direct human presence, the kind of knowledge exploration produces, and the political imagination of societies that undertake such projects. This passage argues that the strongest case for continued space exploration lies neither in romantic rhetoric nor in commercial optimism, but in a more complicated combination of scientific utility, technological spillover and long-term strategic thinking, all of which remain open to challenge."
+          },
+          {
+            "key": "B",
+            "text": "One influential criticism is that space programmes are defended through exaggerated claims. According to this view, every launch is accompanied by promises of medical breakthroughs, revolutionary materials and benefits for ordinary citizens, yet many of these gains could have emerged from conventional research at lower cost. Critics also note that the language of exploration tends to conceal opportunity costs. A mission to a distant planet may be celebrated as a triumph of human ingenuity, but the same funds might have been used for climate adaptation, disease prevention or terrestrial infrastructure. Such arguments have become more persuasive as space activity has grown increasingly expensive and technically specialised. Even when missions succeed, their immediate usefulness may be difficult to explain outside scientific circles. The exploration of a moon with no evident commercial value, for example, may broaden understanding of planetary formation, but this can seem remote from the urgent concerns of taxpayers. From this perspective, space agencies have survived partly because they are skilled at framing abstract achievements as practical necessities."
+          },
+          {
+            "key": "C",
+            "text": "Yet the dismissal of exploration as mere spectacle is also incomplete. Robotic probes, orbital observatories and crewed missions have repeatedly produced forms of knowledge that could not have been obtained by remaining on Earth. Observations from space have transformed understanding of atmospheric systems, solar activity and the history of the universe. Planetary missions have revealed that apparently barren worlds possess complex geological histories, and in some cases environments that may once have supported liquid water. Such findings do not solve immediate social problems, but they alter scientific models in fundamental ways. Moreover, the distinction between pure and applied research is less stable than critics often assume. Technologies developed for demanding space conditions, including advances in imaging, remote sensing, insulation and miniaturised electronics, have found terrestrial applications over time, even if these benefits were not predictable at the outset. The author would therefore argue that uncertainty about practical returns is not evidence of waste in itself; it may instead reflect the genuine difficulty of forecasting how scientific knowledge becomes useful."
+          },
+          {
+            "key": "D",
+            "text": "A more difficult issue concerns the role of human astronauts. In strictly operational terms, robots are cheaper, safer and increasingly capable. Machines can endure radiation, vacuum and long periods of isolation without the biological needs that make crewed missions so complex. They do not require food, oxygen or return journeys, and if they fail, the loss is political rather than human. For these reasons, some analysts contend that the era of human exploration beyond low Earth orbit is largely symbolic. They suggest that a robotic explorer equipped with advanced sensors can conduct better science than a person burdened by life-support systems and limited by physical vulnerability. This position has considerable force, especially when applied to missions in extreme environments. Nevertheless, it may underestimate the adaptive capacity of human beings. Astronauts can improvise, notice anomalies and revise procedures in ways that remote systems still struggle to match. Historical missions indicate that when conditions change unexpectedly, human judgement may accelerate discovery. The issue, then, is not whether humans are superior to robots in all contexts, but whether their presence produces enough additional value to justify the disproportionate cost."
+          },
+          {
+            "key": "E",
+            "text": "The rise of commercial space activity has complicated the argument further. Supporters of private launch systems and satellite networks claim that competition reduces costs, increases innovation and relieves governments of burdens they once carried alone. There is some evidence for this claim: reusable rockets, for instance, have altered assumptions about launch economics. At the same time, commercial logic does not necessarily align with public scientific goals. Companies are answerable primarily to investors, and profitable activities such as telecommunications or tourism may receive priority over long-term research with uncertain returns. There is also a risk that public institutions become dependent on private firms for essential infrastructure, limiting democratic oversight of activities with global implications. The possibility of mining extraterrestrial resources illustrates this tension clearly. Advocates present it as a path towards abundance and reduced pressure on Earth, while sceptics warn that extraction beyond the planet may extend familiar patterns of inequality and competition into a new domain. The author suggests that commercial participation is neither a remedy nor a threat in itself; its value depends on regulation, transparency and the willingness of states to define exploration as more than an economic enterprise."
+          },
+          {
+            "key": "F",
+            "text": "Perhaps the most ambitious defence of space exploration is that it serves the long-term survival of civilisation. Earth is vulnerable to asteroid impacts, ecological instability and, in the far future, the limitations imposed by the Sun itself. From this perspective, establishing a sustained human presence beyond Earth is not a luxury but a prudent form of risk distribution. The argument is intellectually attractive because it places current expenditure within a vast temporal horizon. However, its practical force may be overstated. Building self-sustaining settlements on other worlds would require formidable advances in life support, energy generation, governance and social organisation. Even optimistic projections suggest that such colonies would remain dependent on Earth for a considerable period. It is therefore misleading to present off-world settlement as a near-term solution to terrestrial crises. What it can do, more modestly, is encourage capabilities that may prove valuable in unforeseen circumstances while reminding societies that their future need not be confined to one planet."
+          },
+          {
+            "key": "G",
+            "text": "Space exploration, then, should not be defended as an unquestionable good, nor rejected as a diversion from earthly responsibility. Its worth lies in a set of overlapping benefits that are real but uneven: it expands knowledge, drives certain forms of innovation, strengthens monitoring of Earth itself and may contribute to long-range resilience. Against these gains stand serious costs, inflated promises and unresolved ethical questions about governance, access and purpose. The most convincing position is one of conditional commitment. Exploration deserves support when it is scientifically rigorous, publicly accountable and integrated with rather than opposed to human needs on Earth. If pursued under those conditions, it may justify its expense not because it offers easy answers, but because it enlarges the sphere in which difficult questions can be asked."
+          }
+        ],
+        "questions": [
+          {
+            "id": "reading-27",
+            "number": 27,
+            "type": "multiple_choice",
+            "prompt": "What is the main argument of the passage?",
+            "answer": "B. The best justification for space exploration combines scientific, technological and strategic reasons, though these remain debatable.",
+            "explanation": "The introduction states this central claim directly.",
+            "instructions": "Choose the correct letter, A, B, C or D.",
+            "options": [
+              "A. Space exploration should be abandoned because robotic missions are sufficient.",
+              "B. The best justification for space exploration combines scientific, technological and strategic reasons, though these remain debatable.",
+              "C. Private companies are now the only effective drivers of space exploration.",
+              "D. Human missions are always more valuable than robotic ones."
+            ]
+          },
+          {
+            "id": "reading-28",
+            "number": 28,
+            "type": "multiple_choice",
+            "prompt": "According to critics mentioned in the passage, space agencies often survive because they",
+            "answer": "C. present abstract achievements as if they were practical necessities.",
+            "explanation": "The passage says agencies frame abstract achievements as practical necessities.",
+            "options": [
+              "A. focus mainly on low-cost scientific experiments.",
+              "B. work closely with climate researchers and health officials.",
+              "C. present abstract achievements as if they were practical necessities.",
+              "D. avoid missions with no commercial potential."
+            ]
+          },
+          {
+            "id": "reading-29",
+            "number": 29,
+            "type": "multiple_choice",
+            "prompt": "What does the author suggest about technologies developed for space missions?",
+            "answer": "A. Their useful applications are often impossible to predict in advance.",
+            "explanation": "The author stresses uncertainty in forecasting practical returns.",
+            "options": [
+              "A. Their useful applications are often impossible to predict in advance.",
+              "B. They rarely benefit people outside the space industry.",
+              "C. They are usually less effective than technologies from conventional research.",
+              "D. Their main purpose is to impress taxpayers."
+            ]
+          },
+          {
+            "id": "reading-30",
+            "number": 30,
+            "type": "multiple_choice",
+            "prompt": "Why do some analysts favour robotic missions over human ones?",
+            "answer": "C. Robots are less expensive and avoid biological constraints.",
+            "explanation": "The passage highlights lower cost, safety and no biological needs.",
+            "options": [
+              "A. Robots attract more public enthusiasm than astronauts.",
+              "B. Robots can replace all forms of scientific judgement.",
+              "C. Robots are less expensive and avoid biological constraints.",
+              "D. Robots are better at revising procedures during emergencies."
+            ]
+          },
+          {
+            "id": "reading-31",
+            "number": 31,
+            "type": "multiple_choice",
+            "prompt": "What is the author's view of off-world settlement as protection for civilisation?",
+            "answer": "D. It may encourage useful capabilities, but its near-term value is often exaggerated.",
+            "explanation": "The author calls the argument attractive but practically overstated.",
+            "options": [
+              "A. It is an immediate solution to Earth's environmental crises.",
+              "B. It is unrealistic and offers no meaningful benefits.",
+              "C. It should replace investment in Earth-based resilience.",
+              "D. It may encourage useful capabilities, but its near-term value is often exaggerated."
+            ]
+          },
+          {
+            "id": "reading-32",
+            "number": 32,
+            "type": "matching_sentence",
+            "prompt": "Some successful space missions still face public scepticism",
+            "answer": "A. because their direct usefulness may be difficult to communicate to the general public.",
+            "explanation": "Their benefits can seem remote from taxpayers' urgent concerns.",
+            "instructions": "Complete each sentence by choosing the correct ending, A-H.",
+            "options": [
+              "A. because their direct usefulness may be difficult to communicate to the general public.",
+              "B. since machines already outperform humans in every scientific context.",
+              "C. although critics often assume a clear boundary between pure and applied research.",
+              "D. if governments fail to regulate it transparently and in the public interest.",
+              "E. because they remove the need for any public funding of science.",
+              "F. when unexpected conditions require rapid interpretation and procedural change.",
+              "G. as self-sustaining colonies could be established within a short period.",
+              "H. provided it remains scientifically rigorous and accountable to society."
+            ]
+          },
+          {
+            "id": "reading-33",
+            "number": 33,
+            "type": "matching_sentence",
+            "prompt": "The author notes that space-derived innovations may later prove valuable",
+            "answer": "C. although critics often assume a clear boundary between pure and applied research.",
+            "explanation": "He says the distinction between pure and applied research is unstable.",
+            "options": [
+              "A. because their direct usefulness may be difficult to communicate to the general public.",
+              "B. since machines already outperform humans in every scientific context.",
+              "C. although critics often assume a clear boundary between pure and applied research.",
+              "D. if governments fail to regulate it transparently and in the public interest.",
+              "E. because they remove the need for any public funding of science.",
+              "F. when unexpected conditions require rapid interpretation and procedural change.",
+              "G. as self-sustaining colonies could be established within a short period.",
+              "H. provided it remains scientifically rigorous and accountable to society."
+            ]
+          },
+          {
+            "id": "reading-34",
+            "number": 34,
+            "type": "matching_sentence",
+            "prompt": "Human astronauts may still offer special advantages",
+            "answer": "F. when unexpected conditions require rapid interpretation and procedural change.",
+            "explanation": "Astronauts can improvise and respond to anomalies quickly.",
+            "options": [
+              "A. because their direct usefulness may be difficult to communicate to the general public.",
+              "B. since machines already outperform humans in every scientific context.",
+              "C. although critics often assume a clear boundary between pure and applied research.",
+              "D. if governments fail to regulate it transparently and in the public interest.",
+              "E. because they remove the need for any public funding of science.",
+              "F. when unexpected conditions require rapid interpretation and procedural change.",
+              "G. as self-sustaining colonies could be established within a short period.",
+              "H. provided it remains scientifically rigorous and accountable to society."
+            ]
+          },
+          {
+            "id": "reading-35",
+            "number": 35,
+            "type": "matching_sentence",
+            "prompt": "Commercial participation may become problematic",
+            "answer": "D. if governments fail to regulate it transparently and in the public interest.",
+            "explanation": "Its value depends on regulation, transparency and state direction.",
+            "options": [
+              "A. because their direct usefulness may be difficult to communicate to the general public.",
+              "B. since machines already outperform humans in every scientific context.",
+              "C. although critics often assume a clear boundary between pure and applied research.",
+              "D. if governments fail to regulate it transparently and in the public interest.",
+              "E. because they remove the need for any public funding of science.",
+              "F. when unexpected conditions require rapid interpretation and procedural change.",
+              "G. as self-sustaining colonies could be established within a short period.",
+              "H. provided it remains scientifically rigorous and accountable to society."
+            ]
+          },
+          {
+            "id": "reading-36",
+            "number": 36,
+            "type": "matching_sentence",
+            "prompt": "The passage concludes that exploration merits support",
+            "answer": "H. provided it remains scientifically rigorous and accountable to society.",
+            "explanation": "The final paragraph gives these exact conditions.",
+            "options": [
+              "A. because their direct usefulness may be difficult to communicate to the general public.",
+              "B. since machines already outperform humans in every scientific context.",
+              "C. although critics often assume a clear boundary between pure and applied research.",
+              "D. if governments fail to regulate it transparently and in the public interest.",
+              "E. because they remove the need for any public funding of science.",
+              "F. when unexpected conditions require rapid interpretation and procedural change.",
+              "G. as self-sustaining colonies could be established within a short period.",
+              "H. provided it remains scientifically rigorous and accountable to society."
+            ]
+          },
+          {
+            "id": "reading-37",
+            "number": 37,
+            "type": "summary_completion",
+            "prompt": "Although some people see space exploration as wasteful, the author argues that it can generate important scientific knowledge and unexpected technological _____.",
+            "answer": "F. spillover",
+            "explanation": "Technological spillover is a key benefit named by the author.",
+            "instructions": "Complete the summary below. Choose ONE word from the list, A-H, for each answer.\nAlthough some people see space exploration as wasteful, the author argues that it can generate important scientific knowledge and unexpected technological (1) _____. Debate is especially intense over whether human astronauts add enough (2) _____ to justify their higher costs compared with robots. The growth of private companies may increase innovation, but it also raises questions about public oversight, especially when commercial priorities conflict with scientific goals. In the long term, settling beyond Earth may support civilisational (3) _____, but it is misleading to treat it as a near-term answer to earthly crises. Overall, the author recommends a (4) _____ commitment rather than unconditional support or total rejection.",
+            "options": [
+              "A. resilience",
+              "B. spectacle",
+              "C. value",
+              "D. conditional",
+              "E. tourism",
+              "F. spillover",
+              "G. investors",
+              "H. prestige"
+            ]
+          },
+          {
+            "id": "reading-38",
+            "number": 38,
+            "type": "summary_completion",
+            "prompt": "Debate is especially intense over whether human astronauts add enough _____ to justify their higher costs compared with robots.",
+            "answer": "C. value",
+            "explanation": "The issue is whether humans add enough additional value.",
+            "options": [
+              "A. resilience",
+              "B. spectacle",
+              "C. value",
+              "D. conditional",
+              "E. tourism",
+              "F. spillover",
+              "G. investors",
+              "H. prestige"
+            ]
+          },
+          {
+            "id": "reading-39",
+            "number": 39,
+            "type": "summary_completion",
+            "prompt": "In the long term, settling beyond Earth may support civilisational _____, but it is misleading to treat it as a near-term answer to earthly crises.",
+            "answer": "A. resilience",
+            "explanation": "The passage links exploration to long-range resilience.",
+            "options": [
+              "A. resilience",
+              "B. spectacle",
+              "C. value",
+              "D. conditional",
+              "E. tourism",
+              "F. spillover",
+              "G. investors",
+              "H. prestige"
+            ]
+          },
+          {
+            "id": "reading-40",
+            "number": 40,
+            "type": "summary_completion",
+            "prompt": "Overall, the author recommends a _____ commitment rather than unconditional support or total rejection.",
+            "answer": "D. conditional",
+            "explanation": "The conclusion argues for conditional commitment.",
+            "options": [
+              "A. resilience",
+              "B. spectacle",
+              "C. value",
+              "D. conditional",
+              "E. tourism",
+              "F. spillover",
+              "G. investors",
+              "H. prestige"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,100 @@
+name: aielts
+x-db: &db
+  DB_DRIVER: mysql
+  DB_DSN: "aielts:${MYSQL_PASSWORD:?use a unique hexadecimal secret}@tcp(mysql:3306)/aielts"
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?required}
+      MYSQL_DATABASE: aielts
+      MYSQL_USER: aielts
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?required}
+    volumes:
+      - ./data/mysql:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "--silent"]
+      interval: 5s
+      retries: 40
+      timeout: 4s
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--appendfsync", "everysec"]
+    volumes:
+      - ./data/redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 4s
+      retries: 15
+  rabbit:
+    image: rabbitmq:4
+    restart: unless-stopped
+    hostname: aielts-rabbit
+    environment:
+      RABBITMQ_DEFAULT_USER: aielts
+      RABBITMQ_DEFAULT_PASS: ${AMQP_PASSWORD:?use a unique hexadecimal secret}
+    volumes:
+      - ./data/rabbitmq:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      retries: 24
+      timeout: 8s
+  app:
+    build: .
+    image: aielts-local:dev
+    restart: unless-stopped
+    depends_on:
+      mysql: {condition: service_healthy}
+    environment:
+      <<: *db
+      SESSION_SECRET: ${SESSION_SECRET:?required}
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY:?required}
+      BASE_URL: ${BASE_URL:-http://127.0.0.1:8080}
+      AIELTS_REDIS_URL: redis://redis:6379/0
+      AIELTS_MODEL_URL: ${AIELTS_MODEL_URL:-}
+      AIELTS_MODEL_KEY: ${AIELTS_MODEL_KEY:-}
+      AIELTS_MODEL_NAME: ${AIELTS_MODEL_NAME:-}
+      AIELTS_MODEL_ALTERNATIVES: ${AIELTS_MODEL_ALTERNATIVES:-}
+      AIELTS_AGENT_STREAM: ${AIELTS_AGENT_STREAM:-1}
+      AIELTS_OPEN_REGISTRATION: ${AIELTS_OPEN_REGISTRATION:-0}
+      AIELTS_MODEL_ENDPOINTS: ${AIELTS_MODEL_ENDPOINTS:-}
+      AIELTS_AUDIO_URL: ${AIELTS_AUDIO_URL:-}
+      AIELTS_AUDIO_MODEL: ${AIELTS_AUDIO_MODEL:-}
+      AIELTS_AUDIO_KEY: ${AIELTS_AUDIO_KEY:-}
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ./data/media:/data/media
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      retries: 30
+      timeout: 4s
+  worker:
+    image: aielts-local:dev
+    restart: unless-stopped
+    entrypoint: ["/usr/local/bin/aielts-worker"]
+    depends_on:
+      app: {condition: service_healthy}
+      rabbit: {condition: service_healthy}
+    environment:
+      <<: *db
+      AIELTS_AMQP_URL: "amqp://aielts:${AMQP_PASSWORD:?required}@rabbit:5672/"
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["https"]
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_HOST: ${SITE_HOST:-localhost}
+    volumes:
+      - ./tools/aielts/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./data/caddy:/data
+    depends_on:
+      app: {condition: service_healthy}

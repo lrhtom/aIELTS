@@ -1,0 +1,20 @@
+# Development fallback for hosts that cannot mount an InnoDB data directory.
+# This stack is independent from the host-directory stack and Windows local.py.
+services:
+  mysql:
+    volumes:
+      - aielts-mysql:/var/lib/mysql
+  rabbit:
+    volumes:
+      - aielts-rabbitmq:/var/lib/rabbitmq
+  redis:
+    volumes:
+      - aielts-redis:/data
+  app:
+    volumes:
+      - aielts-media:/data/media
+volumes:
+  aielts-mysql:
+  aielts-rabbitmq:
+  aielts-redis:
+  aielts-media:
