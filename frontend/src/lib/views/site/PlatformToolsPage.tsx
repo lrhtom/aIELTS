@@ -1,3 +1,4 @@
+import { assetText } from '../../i18n/assetHistory';
 import ProfileControls, { backgrounds, profileBackground } from '../../components/site/ProfileControls';
 import PracticeInsights, { SyncMessage } from '../../components/site/PracticeInsights';
 import { practiceResults } from '../../site/platformStats';
@@ -146,6 +147,12 @@ const PlatformToolsPage = View.component<ViewProps>(function PlatformToolsPage(_
         <>
           {tab.value === 'profile' ? (
             <>
+              <div className="site-row">
+                <a className="site-btn" href="/assets">{s.value.assets}</a>
+                <a className="site-btn" href="/assets?panel=calendar">{assetText.value.calendar}</a>
+                <a className="site-btn" href="/assets?panel=backpack">{assetText.value.backpack}</a>
+                <a className="site-btn" href="/assets?panel=ledger">{s.value.txHistory}</a>
+              </div>
               <div className="site-panel" style={View.style('display:grid;gap:14px;')}>
                 <div className="site-grid-2">
                   <label className="site-field">

@@ -5,7 +5,8 @@ import { createInitialExtendedState } from '../lib/site/seed';
 import { sitePage, links, EXTRA_SITE_ALIASES, legacyRedirects } from '../lib/site/navigation';
 import { runDeterministicWorkflow } from '../lib/site/workflows';
 import { isAllowedNavigationHref } from '../lib/views/teacher/harness';
-import { API_ENDPOINTS, buildClozeSentence } from '../lib/site/contracts';
+import { redirectFor } from '../lib/auth/portal';
+import { gradeWord, trainingSession } from '../lib/site/vocabSessions';
 
 describe('site migration core logic', () => {
   afterEach(() => {
@@ -13,7 +14,7 @@ describe('site migration core logic', () => {
   });
 
   it('keeps the original student URLs and resolves legacy redirects', () => {
-    // P01–P63 excluding the shared Engram login, registration and settings routes.
+    // The account pages are shared by all three portals.
     const original = [
       '/',
       '/vocabulary',
@@ -210,15 +211,19 @@ describe('site migration core logic', () => {
     expect(isAllowedNavigationHref('javascript:alert(1)')).toBe(false);
   });
 
-  it('keeps portal API endpoint namespaces separated and masks cloze sentences', () => {
-    expect(API_ENDPOINTS.studentClasses.startsWith('/api/v1/student/')).toBe(true);
-    expect(API_ENDPOINTS.teacherClasses.startsWith('/api/v1/teacher/')).toBe(true);
-    expect(API_ENDPOINTS.adminUsers.startsWith('/api/v1/admin/')).toBe(true);
-    const cloze = buildClozeSentence('mitigate', 'Public transport helps mitigate urban traffic.');
-    expect(cloze.hasBlank).toBe(true);
-    expect(cloze.masked).toBe('Public transport helps _____ urban traffic.');
-    const fallback = buildClozeSentence('feasible', 'No matching text here.');
-    expect(fallback.hasBlank).toBe(false);
-    expect(fallback.masked).toContain('8 letters');
+  it('selects the correct login when opening a protected portal', () => {
+    expect(redirectFor('/classroom', null)).toBe('/login');
+    expect(redirectFor('/teacher-portal', null)).toBe('/login?role=teacher');
+    expect(redirectFor('/admin-portal', null)).toBe('/login?role=admin');
+  });
+
+  it('masks letters in completion practice and grades the unmasked word', () => {
+    const session = trainingSession('complete', [{ word: 'mitigate', meaning: '减轻' }], false);
+    if (!session) throw new Error('Missing completion session');
+    const mask = session.questions[0]?.mask;
+    expect(mask).toMatch(/^m[a-z_]{7}$/);
+    expect(mask).toContain('_');
+    expect(gradeWord(session, 'Mitigate').answers[0]?.ok).toBe(true);
+    expect(gradeWord(session, 'mitigation').answers[0]?.ok).toBe(false);
   });
 });

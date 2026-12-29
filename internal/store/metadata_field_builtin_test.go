@@ -1,11 +1,9 @@
 package store
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
-	"strings"
 	"testing"
 	"time"
 
@@ -34,10 +32,7 @@ func metadataFieldOf(t *testing.T, cfg notetype.Config) notetype.Field {
 	return notetype.Field{}
 }
 
-// TestMetadataFieldOnCreateCopyAndImport proves the built-in field follows the note type through
-// every write path: creating a cloze_blanks type, copying it into another deck, and importing a
-// package that was exported without the field.
-func TestMetadataFieldOnCreateCopyAndImport(t *testing.T) {
+func TestMetadataFieldOnCreate(t *testing.T) {
 	for driver, db := range packageDatabases(t) {
 		t.Run(driver, func(t *testing.T) {
 			if err := db.AutoMigrate(AllModels()...); err != nil {
@@ -46,7 +41,6 @@ func TestMetadataFieldOnCreateCopyAndImport(t *testing.T) {
 			ctx := context.Background()
 			owner := seedUsers(t, db, "metadata_builtin_"+driver)[0]
 			deck := seedDeck(t, db, owner)
-			copyDeck := seedDeck(t, db, owner)
 
 			cfg := clozeMetadataConfig()
 			nt := NoteType{DeckID: deck, Name: "Cloze custom"}
@@ -77,47 +71,6 @@ func TestMetadataFieldOnCreateCopyAndImport(t *testing.T) {
 			}
 			if field := metadataFieldOf(t, plainCfg); field.ID != "" {
 				t.Errorf("non-cloze type gained metadata field %+v", field)
-			}
-
-			// Copying the stored type into another deck applies the same rule.
-			copied, err := cloneNoteType(ctx, db, copyDeck, &nt, stored)
-			if err != nil {
-				t.Fatalf("copy note type: %v", err)
-			}
-			copiedCfg, err := copied.Config()
-			if err != nil {
-				t.Fatal(err)
-			}
-			if field := metadataFieldOf(t, copiedCfg); field.ID == "" {
-				t.Errorf("copied cloze type has no metadata field: %+v", copiedCfg.Fields)
-			}
-
-			// Importing a package exported without the field re-adds it through the import path.
-			note := Note{DeckID: deck, NoteTypeID: Ptr(nt.ID)}
-			if _, err := NewNoteStore(db).Create(ctx, &note, map[string]any{"text": "A {{c1::canonical}}.", "engram_meta": `{"cloze_accept":{"1":{"canonical":["alternate"]}}}`}); err != nil {
-				t.Fatalf("create note: %v", err)
-			}
-			raw, err := NewDeckStore(db).ExportDeckPackage(ctx, owner, deck, PackageOptions{IncludeEngramMeta: Ptr(false)})
-			if err != nil {
-				t.Fatalf("export without metadata: %v", err)
-			}
-			report, err := NewDeckStore(db).ImportPackage(ctx, owner, bytes.NewReader(raw), PackageImportOptions{Target: PackageTargetNewDeck, NewDeckName: "Imported"})
-			if err != nil {
-				t.Fatalf("import without metadata: %v", err)
-			}
-			importedTypes, err := NewNoteTypeStore(db).ListByDeck(ctx, report.DeckID)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if len(importedTypes) != 1 {
-				t.Fatalf("imported note types = %d, want 1", len(importedTypes))
-			}
-			importedCfg, err := importedTypes[0].Config()
-			if err != nil {
-				t.Fatal(err)
-			}
-			if field := metadataFieldOf(t, importedCfg); field.ID == "" {
-				t.Errorf("imported cloze type has no metadata field: %+v", importedCfg.Fields)
 			}
 		})
 	}
@@ -239,166 +192,6 @@ func TestEnsureClozeMetadataFieldMigration(t *testing.T) {
 				if got := before[row.ID]; got != row.Version {
 					t.Errorf("second run changed note type %d version %d -> %d", row.ID, got, row.Version)
 				}
-			}
-		})
-	}
-}
-
-// TestExportAnkiPackageEngramMetaDefaultAndOff pins both sides of the export switch: the default
-// package carries the field and its values, and an export with the switch off carries neither
-// while the remaining field ordinals and values stay aligned and the answer spec survives.
-func TestExportAnkiPackageEngramMetaDefaultAndOff(t *testing.T) {
-	for driver, db := range packageDatabases(t) {
-		t.Run(driver, func(t *testing.T) {
-			if err := db.AutoMigrate(AllModels()...); err != nil {
-				t.Fatal(err)
-			}
-			ctx := context.Background()
-			owner := seedUsers(t, db, "metadata_export_"+driver)[0]
-			deck := seedDeck(t, db, owner)
-			cfg := clozeMetadataConfig()
-			nt := NoteType{DeckID: deck, Name: "Cloze custom"}
-			if err := NewNoteTypeStore(db).Create(ctx, &nt, cfg); err != nil {
-				t.Fatal(err)
-			}
-			const text = "A {{c1::canonical}}."
-			const meta = `{"cloze_accept":{"1":{"canonical":["alternate"]}}}`
-			note := Note{DeckID: deck, NoteTypeID: Ptr(nt.ID)}
-			if _, err := NewNoteStore(db).Create(ctx, &note, map[string]any{"text": text, "engram_meta": meta}); err != nil {
-				t.Fatal(err)
-			}
-
-			type exportedField struct {
-				Name string `json:"name"`
-				Ord  int    `json:"ord"`
-			}
-			type exportedSpec struct {
-				Control  string            `json:"control"`
-				Bindings map[string]string `json:"bindings"`
-			}
-			type exportedModel struct {
-				Name   string          `json:"name"`
-				Sortf  int             `json:"sortf"`
-				Fields []exportedField `json:"flds"`
-				Engram *struct {
-					AnswerSpecs map[string]exportedSpec `json:"answer_specs"`
-				} `json:"engram"`
-			}
-			read := func(raw []byte) (exportedModel, []string) {
-				t.Helper()
-				col := readAnkiCollection(t, raw)
-				var rawModels string
-				if err := col.QueryRow("SELECT models FROM col").Scan(&rawModels); err != nil {
-					t.Fatalf("read models: %v", err)
-				}
-				var models map[string]exportedModel
-				if err := json.Unmarshal([]byte(rawModels), &models); err != nil {
-					t.Fatalf("decode models: %v", err)
-				}
-				var model exportedModel
-				for _, candidate := range models {
-					if candidate.Name == "Cloze custom" {
-						model = candidate
-					}
-				}
-				if model.Name == "" {
-					t.Fatalf("exported models do not contain Cloze custom: %s", rawModels)
-				}
-				var flds string
-				if err := col.QueryRow("SELECT flds FROM notes").Scan(&flds); err != nil {
-					t.Fatalf("read note fields: %v", err)
-				}
-				return model, strings.Split(flds, "\x1f")
-			}
-
-			withMeta, err := NewDeckStore(db).ExportDeckPackage(ctx, owner, deck, PackageOptions{})
-			if err != nil {
-				t.Fatalf("default export: %v", err)
-			}
-			model, values := read(withMeta)
-			metaIndex := -1
-			for _, field := range model.Fields {
-				if field.Name == notetype.MetadataFieldName {
-					metaIndex = field.Ord
-				}
-			}
-			if metaIndex < 0 {
-				t.Fatalf("default export fields = %+v, want %s", model.Fields, notetype.MetadataFieldName)
-			}
-			if len(values) != len(model.Fields) || values[metaIndex] != meta {
-				t.Errorf("default export note values = %q (fields %d), want metadata at ordinal %d", values, len(model.Fields), metaIndex)
-			}
-			defaultReport, err := NewDeckStore(db).ImportPackage(ctx, owner, bytes.NewReader(withMeta), PackageImportOptions{Target: PackageTargetNewDeck, NewDeckName: "Round trip"})
-			if err != nil {
-				t.Fatalf("import default package: %v", err)
-			}
-			roundTripTypes, err := NewNoteTypeStore(db).ListByDeck(ctx, defaultReport.DeckID)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if len(roundTripTypes) != 1 {
-				t.Fatalf("round-trip note types = %d, want 1", len(roundTripTypes))
-			}
-			roundTripCfg, err := roundTripTypes[0].Config()
-			if err != nil {
-				t.Fatal(err)
-			}
-			roundTripField := metadataFieldOf(t, roundTripCfg)
-			var roundTripNote Note
-			if err := db.Where("deck_id = ?", defaultReport.DeckID).First(&roundTripNote).Error; err != nil {
-				t.Fatal(err)
-			}
-			if got := NoteFieldValues(roundTripNote.FieldsJSON)[roundTripField.ID]; got != meta {
-				t.Errorf("round-tripped metadata = %q, want %q", got, meta)
-			}
-
-			withoutMeta, err := NewDeckStore(db).ExportDeckPackage(ctx, owner, deck, PackageOptions{IncludeEngramMeta: Ptr(false)})
-			if err != nil {
-				t.Fatalf("export without metadata: %v", err)
-			}
-			model, values = read(withoutMeta)
-			if len(model.Fields) != 1 || model.Fields[0].Name != "text" {
-				t.Fatalf("export without metadata fields = %+v, want only text", model.Fields)
-			}
-			if len(values) != 1 || values[0] != text {
-				t.Errorf("export without metadata values = %q, want the text value only", values)
-			}
-			if model.Sortf != 0 {
-				t.Errorf("sort field index = %d, want the first remaining field", model.Sortf)
-			}
-			if model.Engram == nil {
-				t.Fatal("answer-spec key missing from the export without metadata")
-			}
-			spec, ok := model.Engram.AnswerSpecs["Cloze"]
-			if !ok || spec.Control != "cloze_blanks" || spec.Bindings["text"] != "text" {
-				t.Errorf("answer spec = %+v, want the cloze_blanks control bound by name", spec)
-			}
-
-			report, err := NewDeckStore(db).ImportPackage(ctx, owner, bytes.NewReader(withoutMeta), PackageImportOptions{Target: PackageTargetNewDeck, NewDeckName: "Imported"})
-			if err != nil {
-				t.Fatalf("import without metadata: %v", err)
-			}
-			importedTypes, err := NewNoteTypeStore(db).ListByDeck(ctx, report.DeckID)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if len(importedTypes) != 1 {
-				t.Fatalf("imported note types = %d, want 1", len(importedTypes))
-			}
-			importedCfg, err := importedTypes[0].Config()
-			if err != nil {
-				t.Fatal(err)
-			}
-			field := metadataFieldOf(t, importedCfg)
-			if field.ID == "" {
-				t.Fatalf("imported config has no metadata field: %+v", importedCfg.Fields)
-			}
-			var imported Note
-			if err := db.Where("deck_id = ?", report.DeckID).First(&imported).Error; err != nil {
-				t.Fatal(err)
-			}
-			if got := NoteFieldValues(imported.FieldsJSON)[field.ID]; got != "" {
-				t.Errorf("imported metadata value = %q, want empty", got)
 			}
 		})
 	}

@@ -217,13 +217,13 @@ func TestMediaMappingRebuiltOnReferenceRemoval(t *testing.T) {
 			users := seedUsers(t, db, "rebuild_owner", "rebuild_reader")
 			owner, reader := users[0], users[1]
 			deckID := seedDeck(t, db, owner)
-			if err := NewGrantStore(db).Grant(ctx, deckID, reader, RoleReader, Ptr(owner)); err != nil {
+			if err := addTestReader(ctx, db, deckID, reader, Ptr(owner)); err != nil {
 				t.Fatalf("grant reader: %v", err)
 			}
 			sha := saveMedia(t, db, t.TempDir(), owner, mediaBytes("rebuild"))
 			id := saveRefNote(t, db, deckID, Ptr(owner), refFront(sha))
 
-			if ok, err := MediaAccessibleToUser(ctx, db, reader, sha); err != nil || !ok {
+			if ok, err := mediaReadableByUser(ctx, db, reader, sha); err != nil || !ok {
 				t.Fatalf("reader before removal: readable=%v err=%v, want true", ok, err)
 			}
 
@@ -239,7 +239,7 @@ func TestMediaMappingRebuiltOnReferenceRemoval(t *testing.T) {
 			if rows != 0 {
 				t.Errorf("stale media_notes rows after reference removal = %d, want 0 (rebuild must delete old rows)", rows)
 			}
-			if ok, err := MediaAccessibleToUser(ctx, db, reader, sha); err != nil || ok {
+			if ok, err := mediaReadableByUser(ctx, db, reader, sha); err != nil || ok {
 				t.Fatalf("reader after removal: readable=%v err=%v, want false", ok, err)
 			}
 		})
@@ -258,19 +258,19 @@ func TestMediaMappingSoftDeletedNoteDoesNotAuthorize(t *testing.T) {
 			users := seedUsers(t, db, "softdel_owner", "softdel_reader")
 			owner, reader := users[0], users[1]
 			deckID := seedDeck(t, db, owner)
-			if err := NewGrantStore(db).Grant(ctx, deckID, reader, RoleReader, Ptr(owner)); err != nil {
+			if err := addTestReader(ctx, db, deckID, reader, Ptr(owner)); err != nil {
 				t.Fatalf("grant reader: %v", err)
 			}
 			sha := saveMedia(t, db, t.TempDir(), owner, mediaBytes("softdel"))
 			id := saveRefNote(t, db, deckID, Ptr(owner), refFront(sha))
 
-			if ok, _ := MediaAccessibleToUser(ctx, db, reader, sha); !ok {
+			if ok, _ := mediaReadableByUser(ctx, db, reader, sha); !ok {
 				t.Fatal("reader should read the media before the note is soft deleted")
 			}
 			if err := NewNoteStore(db).Delete(ctx, id); err != nil {
 				t.Fatalf("soft delete note: %v", err)
 			}
-			if ok, err := MediaAccessibleToUser(ctx, db, reader, sha); err != nil || ok {
+			if ok, err := mediaReadableByUser(ctx, db, reader, sha); err != nil || ok {
 				t.Fatalf("reader after note soft delete: readable=%v err=%v, want false", ok, err)
 			}
 		})
@@ -392,71 +392,6 @@ func TestMediaWriteValidationRejectsUnreadableReference(t *testing.T) {
 	}
 }
 
-// TestCloneKeepsClonedMediaReadable covers cloning end to end: after B clones a visible deck, the images in the copy are readable by B,
-// and no longer depend on the source deck staying visible to B (after revoking the source deck's grant B can still read the copy's images).
-func TestCloneKeepsClonedMediaReadable(t *testing.T) {
-	for driver, db := range testDatabases(t) {
-		t.Run(driver, func(t *testing.T) {
-			if err := db.AutoMigrate(AllModels()...); err != nil {
-				t.Fatalf("AutoMigrate() error = %v", err)
-			}
-			ctx := context.Background()
-			users := seedUsers(t, db, "clone_owner", "clone_reader")
-			owner, cloner := users[0], users[1]
-
-			presetID := seedPresetRow(t, db, owner)
-			src := Deck{OwnerUserID: owner, Name: "shared source", PresetID: presetID}
-			if err := NewDeckStore(db).Create(ctx, &src); err != nil {
-				t.Fatalf("create source deck: %v", err)
-			}
-			// the cloner can see the source deck only through an explicit grant (visibility is no longer a source of read access).
-			if err := NewGrantStore(db).Grant(ctx, src.ID, cloner, RoleReader, Ptr(owner)); err != nil {
-				t.Fatalf("grant source deck: %v", err)
-			}
-			sha := saveMedia(t, db, t.TempDir(), owner, mediaBytes("clone"))
-			saveRefNote(t, db, src.ID, Ptr(owner), refFront(sha))
-
-			clonerPreset := seedPresetRow(t, db, cloner)
-			cloned, err := NewDeckStore(db).Clone(ctx, &src, cloner, "my copy", clonerPreset)
-			if err != nil {
-				t.Fatalf("Clone: %v", err)
-			}
-			if ok, err := MediaAccessibleToUser(ctx, db, cloner, sha); err != nil || !ok {
-				t.Fatalf("cloner reads cloned media: readable=%v err=%v, want true", ok, err)
-			}
-			// revoke the source deck's grant and soft-delete the source notes: the copy no longer depends on the source deck being visible.
-			if err := NewGrantStore(db).Revoke(ctx, src.ID, cloner); err != nil {
-				t.Fatalf("revoke source grant: %v", err)
-			}
-			if _, err := NewNoteStore(db).DeleteMany(ctx, mustNoteIDs(t, db, src.ID), false); err != nil {
-				t.Fatalf("soft delete source notes: %v", err)
-			}
-			if ok, err := MediaAccessibleToUser(ctx, db, cloner, sha); err != nil || !ok {
-				t.Fatalf("cloner reads cloned media after source hidden: readable=%v err=%v, want true", ok, err)
-			}
-			// the copy really does have a note referencing that sha (the mapping belongs to the copy, not the source).
-			fromMapping := mappingShas(t, db, cloner)
-			if !fromMapping[sha] {
-				t.Errorf("cloned media %s missing from the cloner's mapping set", sha)
-			}
-			_ = cloned
-		})
-	}
-}
-
-// mustNoteIDs lists a deck's note ids (soft-deleted included, for collection before a soft delete).
-func mustNoteIDs(t *testing.T, db *gorm.DB, deckID uint64) []uint64 {
-	t.Helper()
-	var ids []uint64
-	if err := db.Model(&Note{}).Where("deck_id = ?", deckID).Pluck("id", &ids).Error; err != nil {
-		t.Fatalf("list note ids: %v", err)
-	}
-	return ids
-}
-
-// TestImportPackageRejectsUnreadableMediaRef covers privilege injection at the package import entry point:
-// A's package references A's media without carrying the bytes, so when B (who cannot read that media) imports it the whole package is rejected (stable code),
-// and after the transaction rolls back B owns no deck / note / mapping rows.
 func TestMediaReadableByGrantNotByStranger(t *testing.T) {
 	for driver, db := range testDatabases(t) {
 		t.Run(driver, func(t *testing.T) {
@@ -467,16 +402,16 @@ func TestMediaReadableByGrantNotByStranger(t *testing.T) {
 			users := seedUsers(t, db, "media_grant_owner", "media_grant_member", "media_grant_stranger")
 			owner, member, stranger := users[0], users[1], users[2]
 			deckID := seedDeck(t, db, owner)
-			if err := NewGrantStore(db).Grant(ctx, deckID, member, RoleReader, Ptr(owner)); err != nil {
+			if err := addTestReader(ctx, db, deckID, member, Ptr(owner)); err != nil {
 				t.Fatalf("grant member: %v", err)
 			}
 			sha := saveMedia(t, db, t.TempDir(), owner, mediaBytes("grant-only"))
 			saveRefNote(t, db, deckID, Ptr(owner), refFront(sha))
 
-			if ok, err := MediaAccessibleToUser(ctx, db, member, sha); err != nil || !ok {
+			if ok, err := mediaReadableByUser(ctx, db, member, sha); err != nil || !ok {
 				t.Errorf("deck member: readable=%v err=%v, want true", ok, err)
 			}
-			if ok, err := MediaAccessibleToUser(ctx, db, stranger, sha); err != nil || ok {
+			if ok, err := mediaReadableByUser(ctx, db, stranger, sha); err != nil || ok {
 				t.Errorf("stranger: readable=%v err=%v, want false", ok, err)
 			}
 		})

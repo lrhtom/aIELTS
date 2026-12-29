@@ -34,6 +34,9 @@ func TestIELTSWallet(t *testing.T) {
 			t.Fatal("duplicate purchase")
 		}
 	}
+	if w.Transactions[0].BalanceAfter == nil || *w.Transactions[0].BalanceAfter != 90000 || *w.Transactions[1].BalanceAfter != 110000 {
+		t.Fatal("incorrect balance snapshot")
+	}
 	if w.Balance != 90000 || w.makeupCards().Count != 3 {
 		t.Fatal("purchase totals")
 	}

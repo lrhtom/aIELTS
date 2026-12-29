@@ -77,3 +77,19 @@ func TestIELTSTutorActivity(t *testing.T) {
 		}
 	}
 }
+
+func TestIELTSTutorPublicSubjects(t *testing.T) {
+	for _, tc := range []struct{ action, operation, want string }{
+		{ielts.TutorPanel, "get_study_plan", "plan"},
+		{ielts.TutorPanel, "long_task", "background"},
+		{ielts.TutorPlan, "", "newPlan"},
+		{ielts.TutorBalance, "", "balance"},
+		{ielts.TutorWorkflow, "assess_writing", "writing"},
+		{"unexpected", "secret", ""},
+	} {
+		reply := ielts.TutorReply{Action: tc.action, Operation: tc.operation, Text: "private", Answer: "private"}
+		if got := tutorSubject(reply); got != tc.want {
+			t.Errorf("subject %q, expected %q", got, tc.want)
+		}
+	}
+}

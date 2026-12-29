@@ -3,8 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import female from './female.glb?url';
 import male from './male.glb?url';
 
-// Adapted from shenzhen-jobs-app/interview/rig.js. Keep the original model-specific
-// bone aliases, facial morphs, arm rest poses, lighting and speech timing.
+// Each model uses different bone aliases and morph targets for speaking and resting poses.
 
 const aliases = {
   head: ['head', '頭', 'j_bip_c_head'],

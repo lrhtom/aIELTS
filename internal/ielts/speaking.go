@@ -33,10 +33,10 @@ func speakingRule(op string, in WorkflowInput) (string, bool) {
 	if op != "assess" || in.Mode != "oral" || blank(in.Answer) || blank(in.Prompt) {
 		return "", false
 	}
-	const bands = "Rate only submitted transcript evidence. Return numeric JSON bands from 0 to 9 named grammar, vocab, relevance, coherence, depth and nonempty advice with examples, a correction and a next step. Do not infer pronunciation, pace or accent from text. Note omissions separately without inventing scores for unanswered questions. "
+	const bands = "Rate only submitted transcript evidence. Return numeric JSON bands from 0 to 9 named grammar, vocab, relevance, coherence, depth and nonempty advice with examples, a correction and a next step. Do not infer pronunciation, pace or accent from text. Note omissions separately without inventing scores for unanswered questions. Include corrected_text and length_feedback strings. "
 	switch in.Config["part"] {
 	case "part1":
-		return bands + "Assess personal relevance, natural short answers and concrete details.", true
+		return bands + "Assess personal relevance and natural short answers. Include are_a, are_r, are_e as 0-9 numbers and are_feedback as a string. In advice, address Answer, Reason and Example separately, with a concrete improvement for each missing element.", true
 	case "part2":
 		return bands + "Assess coverage of the cue bullets and sustained coherent narration. When the recorded duration is supplied, compare it with the one to two minute long turn.", true
 	case "part3":

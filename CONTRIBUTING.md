@@ -43,49 +43,15 @@ subagents as much as to external contributors.
 
 ## Development environment
 
-- **Go 1.27 or newer** (the `go` line of `go.mod` is the authoritative minimum: it declares
-  `go 1.27.0`, and an older toolchain refuses to build the module).
-- A C toolchain is not required for development: SQLite works through a pure-Go driver.
-- **Node.js 22 or newer** builds the frontend. Its output (`frontend/dist`) is embedded with
-  `go:embed`, so the frontend build has to run before the Go build; `go build ./...` fails
-  while that directory is missing.
-- No template engine and no standalone CSS toolchain are involved: React 19 compiles the
-  interface and Tailwind runs as a Vite plugin inside `npm run build`.
-- PostgreSQL is the default deployment database; SQLite is fine for local development.
-  Both must keep working (see [Both databases must work](#both-databases-must-work)).
-- Tests run on SQLite only — neither a local run nor CI starts a database service. The
-  PostgreSQL cases gated by `internal/pgtest` skip themselves; set `TEST_PG_DSN` to run
-  them by hand when you touch driver-sensitive code.
-- A PostgreSQL run is much slower than a SQLite one and needs its own timeout. Measured on
-  `main`: `internal/store` 747 s and `internal/web` 818 s when the packages run together
-  (`internal/web` alone takes 408 s), so the default 600 s per package is not enough and the
-  gate dies with `panic: test timed out after 10m0s`, which reads like a hang. Give it room:
-
-  ```bash
-  TEST_PG_DSN='postgres://…' go test ./... -count=1 -timeout 1800s
-  ```
+Use the Go version in `go.mod` and the Node.js and npm versions in `frontend/package.json`.
+See [README.md](README.md) for prerequisites. Integration tests require dedicated disposable
+databases. See [.github/workflows/aielts-integration.yml](.github/workflows/aielts-integration.yml)
+for the environment variables.
 
 ### Running locally
 
-To start the service locally with SQLite, build the embedded frontend once, then run the
-server with both required secrets set:
-
-```bash
-# The frontend build output is gitignored and go:embed needs frontend/dist to exist.
-npm --prefix frontend ci
-npm --prefix frontend run build
-
-# Both secrets are required; the server refuses to start without them.
-export SESSION_SECRET="$(openssl rand -base64 32)"
-export ENCRYPTION_KEY="$(openssl rand -base64 32)"
-
-DB_DRIVER=sqlite DB_DSN=data/engram.db AUTO_MIGRATE=1 go run ./cmd/engram serve
-```
-
-The server listens on `http://localhost:8080/` with the defaults above. Open
-`http://localhost:8080/setup` to create the first administrator; setting
-`BOOTSTRAP_ADMIN_EMAIL=you@example.com` only pre-fills that form. `data/` is gitignored,
-so delete `data/engram.db` to start from an empty database.
+On an initialized Windows workstation, run `npm run start` from the project root.
+Use a separate development database. Keep credentials and learning records out of version control.
 
 ## Build, test, and check
 
@@ -224,7 +190,7 @@ ones.
 - Use **table-driven** tests.
 - Use a **real SQLite database** (in-memory or a temp file). **Do not mock the database.**
 - Handler tests use `httptest`.
-- Core coverage targets: `internal/schedule`, `internal/notetype` and `internal/answer`.
+- Core coverage targets: `internal/ielts`, `internal/web` and `internal/store`.
 - **Negative cases are required, not optional.** Every new behaviour needs its failure path
   asserted: permission denials, CSRF failures, expired keys, scope violations, rejected
   input, and conflict paths. A test that only proves the happy path is incomplete.
@@ -247,10 +213,10 @@ captured response — not a claim) and the build/vet/format/test suite is clean.
 Example:
 
 ```
-feat(schedule): honour deck-level daily caps in the queue builder
+feat(study): check the document revision before saving
 
-The caps were passed through QueueOptions with hard-coded defaults, so a deck
-whose caps differed from the defaults was silently ignored.
+Two browser tabs can edit the same record. Reject a stale revision to protect
+the changes already saved by the other tab.
 ```
 
 ## Branch and pull request workflow
@@ -325,8 +291,7 @@ entries from `ROADMAP.md` as `AGENTS.md` section 7 requires, with the user prese
 
 ## Project name and licence
 
-- **Project name:** `Engram`.
-- **Module path:** `git.nite07.com/nite/engram`.
+- **Project name:** aIELTS.
 - **Licence:** [AGPL-3.0](LICENSE). The full text is in [`LICENSE`](LICENSE).
 
 A contribution does not change the licence.

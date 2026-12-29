@@ -8,6 +8,7 @@ import { navigate, routeStore } from '../../../router';
 import { links } from '../../../site/navigation';
 import { writingPath } from '../../../site/bank';
 import { countWords } from '../../../site/storage';
+import { minimumWords } from '../../../site/writingOptions';
 import { assessEssay, setLink } from '../../../site/writingWorkflow';
 import { writingText as w } from '../../../i18n/writing';
 import { writingFlow as f } from '../../../i18n/writingFlow';
@@ -40,6 +41,7 @@ const WritingCorrectionPage = View.component<ViewProps>(function WritingCorrecti
           : setLink(draft.value) || links.writing,
   );
   const taskKind = View.state<'task1' | 'task2'>('task2');
+  const minimum = View.computed(() => minimumWords(taskKind.value));
   const prompt = View.state('');
   const response = View.state('');
   const imageBase64 = View.state('');
@@ -326,8 +328,10 @@ const WritingCorrectionPage = View.component<ViewProps>(function WritingCorrecti
                   </label>
                   <div className="site-row">
                     <span className="site-note">
-                      {countWords(response.value)} {s.value.wordCounter}
+                      {countWords(response.value)} / {minimum.value}+ {s.value.wordCounter}
                     </span>
+                    <progress aria-label={s.value.wordCounter} max={minimum.value}
+                      style={{ height: 8, maxWidth: '100%' }} value={Math.min(minimum.value, countWords(response.value))} />
                     <button
                       disabled={busy.value || processing.value || !response.value.trim()}
                       onClick={() => saveEssay(true)}

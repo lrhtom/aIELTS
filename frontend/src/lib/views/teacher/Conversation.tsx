@@ -1,4 +1,6 @@
-import { useConversationTasks, InlineTask, TaskReturn } from './TutorTasks';
+import { resultPath } from './tutorWorkflowResult';
+import { TutorProgress } from '../../components/site/TutorProgress';
+import { useConversationTasks, InlineTask, FinishedTask, TaskReturn } from './TutorTasks';
 import * as View from '../../react/view';
 import {
   Bookmark,
@@ -173,6 +175,8 @@ export function Conversation({ session }: { session: TutorSession }) {
                   <Mark />
                   {t.value.teacher}
                 </div>
+                <TutorProgress steps={message.steps} />
+                {message.taskId && <FinishedTask state={tasks} id={message.taskId} thread={thread.value?.remoteId} />}
                 {message.taskId &&
                 (!tasks.box || message.taskId === currentTask?.id) &&
                 currentTask?.status !== 'completed' ? (
@@ -180,6 +184,14 @@ export function Conversation({ session }: { session: TutorSession }) {
                 ) : (
                   <>
                     <TutorMarkdown zh={localeStore.value.startsWith('zh')} content={message.content} />
+                    {message.studyResult && resultPath(message.studyResult) && (
+                      <div className="next-actions">
+                        <a className="stroke" href={resultPath(message.studyResult)}>
+                          {message.studyResult.kind === 'mock' ? (localeStore.value.startsWith('zh') ? '进入模拟考试' : 'Open mock exams') : message.studyResult.kind === 'exercise' ? t.value.launch : t.value.view}
+                          <ArrowUpRight />
+                        </a>
+                      </div>
+                    )}
                     {actions(
                       message.content.replace(
                         /^(?:~{3,}|\x60{3,})(?:mermaid|html)\b[\s\S]*?^(?:~{3,}|\x60{3,})\s*$/gim,

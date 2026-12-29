@@ -1,8 +1,8 @@
 # aIELTS
 
-**这里是 aIELTS 新版的正式完整仓库。** 前端、后端和后台任务统一在这里维护。全部应用逻辑已从旧版分仓结构迁入本仓库。[旧前端仓库](https://github.com/lrhtom/aIELTS_frontend)保留历史源码供对照。
+**这里是 aIELTS 的正式完整仓库。** 前端、后端和后台任务统一在这里开发和发布。
 
-**This is the official repository for the complete new version of aIELTS.** All application logic now lives here, including the frontend, backend, and background jobs. The [legacy frontend repository](https://github.com/lrhtom/aIELTS_frontend) preserves the earlier code for reference.
+**This is the official aIELTS repository.** The web client, API server and background workers are developed and released together.
 
 ## 功能与架构 / Features and architecture
 
@@ -30,16 +30,14 @@ Open the [login page](http://127.0.0.1:18188/login). The launcher builds the UI 
 
 ## 小 A 和口语练习 / Tutor and speaking practice
 
-小 A 使用 [OpenAI Go SDK](https://github.com/openai/openai-go) 调用当前选定的模型。ReAct 循环把查询所需的学习记录或明确请求的 AT 余额、交易摘要发送给该模型。每轮查询与重试合计最多 10 次。生成和批改仍由单独授权的 Workflow 执行。
+小 A 使用 [OpenAI Go SDK](https://github.com/openai/openai-go) 调用当前选定的模型。ReAct 循环把查询所需的学习记录或明确请求的 AT 余额、交易摘要发送给该模型。单轮上下文窗口为 256K，每次生成最多 100K tokens。可恢复的失败最多重试 10 次。生成和批改仍由单独授权的 Workflow 执行。
 
-Little A uses the [OpenAI Go SDK](https://github.com/openai/openai-go) with the selected provider. The ReAct loop sends relevant study results or explicitly requested AT balance and transaction summaries to that provider. A turn allows up to ten tool attempts including retries. Generation and grading use separately approved workflows.
+Little A uses the [OpenAI Go SDK](https://github.com/openai/openai-go) with the selected provider. The ReAct loop sends relevant study results or explicitly requested AT balance and transaction summaries to that provider. The 256K context window reserves up to 100K tokens for generation. Recoverable failures allow up to ten retries. Generation and grading use separately approved workflows.
 
 浏览器负责语音识别，部分浏览器会使用在线服务。运行 `npm run speech:install` 安装 [HuBERT INT8](https://huggingface.co/ron-jo/hubert-base-phoneme-en-onnx) 和 [CMUdict](https://github.com/cmusphinx/cmudict)，即可在浏览器中估算英语发音。结果仅供练习参考。
 
 Browser speech recognition may use an online service. Run `npm run speech:install` to install HuBERT INT8 and CMUdict for in-browser pronunciation estimates. These estimates are for practice only.
 
-## 开源基础 / Upstream project
+## 许可证 / License
 
-aIELTS 基于 [Engram](https://github.com/bestnite/engram) 开发，保留上游版权和 [AGPL-3.0 许可证](LICENSE)。
-
-aIELTS builds on [Engram](https://github.com/bestnite/engram) and retains the upstream copyright notices and [AGPL-3.0 license](LICENSE).
+[GNU Affero General Public License v3.0](LICENSE)

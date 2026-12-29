@@ -1504,7 +1504,7 @@ export const ko: LocaleCatalog = {
   'notetype.preview.back': '뒷면',
   'notetype.preview.unavailable': '미리보려면 템플릿을 선택하세요.',
   'notetype.answer.title': '정답 사양',
-  'notetype.answer.hint': '“정답 컨트롤 없음”을 선택하면 카드를 스스로 평가합니다. 카드를 뒤집고 직접 평가하면 됩니다. 컨트롤(단일 선택, 숫자, …)을 선택하면 engram이 답을 채점합니다. 컨트롤의 각 역할을 값을 제공하는 필드에 연결하고, 앞면 템플릿에 유형 자리표시자를 정확히 하나 넣으세요.',
+  'notetype.answer.hint': '“정답 컨트롤 없음”을 선택하면 카드를 스스로 평가합니다. 카드를 뒤집고 직접 평가하면 됩니다. 컨트롤(단일 선택, 숫자, …)을 선택하면 aIELTS이 답을 채점합니다. 컨트롤의 각 역할을 값을 제공하는 필드에 연결하고, 앞면 템플릿에 유형 자리표시자를 정확히 하나 넣으세요.',
   'notetype.answer.none': '정답 컨트롤 없음',
   'notetype.answer.control.choice_single': '단일 선택',
   'notetype.answer.control.choice_multi': '복수 선택',
@@ -1888,7 +1888,7 @@ export const ko: LocaleCatalog = {
   'note_edit.cloze_alternatives.unlinked_invalid_group_warning': '이 연결되지 않은 빈칸 번호에는 잘못된 데이터가 있습니다. 직접 제거할 때까지 보존됩니다.',
   // ---- M20-3: built-in metadata field and the package export switch ----
   'package.export.include_engram_meta': '빈칸 채우기 대체 답 포함',
-  'package.export.include_engram_meta_hint': '끄면 패키지에 빈칸 채우기 대체 답이 포함되지 않으며, 다시 engram으로 가져와도 복원할 수 없습니다.',
+  'package.export.include_engram_meta_hint': '끄면 패키지에 빈칸 채우기 대체 답이 포함되지 않으며, 다시 aIELTS으로 가져와도 복원할 수 없습니다.',
   'notetype.fields.meta_locked': '내장 필드로 이름과 옵션이 고정되어 있으며 빈칸 채우기 대체 답을 저장합니다.',
   // ---- M21-1: deck card preview ----
   'deck.preview.open': '카드 미리보기',

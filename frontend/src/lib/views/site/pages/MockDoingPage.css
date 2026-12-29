@@ -55,3 +55,10 @@ article.view-mockdoingpage p:where(.view-mockdoingpage) {
     width: 100%;
   }
 }
+
+/* Keep the last action clear of the floating study shortcut on wide screens. */
+@media (min-width: 721px) {
+  .practice-screen button.site-btn.primary.view-mockdoingpage {
+    margin-inline-end: 54px;
+  }
+}

@@ -62,13 +62,18 @@ const MockExamPage = View.component<ViewProps>(function MockExamPage(__input) {
   const currentRun = View.computed(() => exam.value && activeRun(exam.value.id));
   const part = View.computed(() => exam.value && currentPart(exam.value));
   const running = View.computed(() => part.value?.state === 'running');
+  const starting = View.computed(() => {
+    const current = part.value;
+    return current?.state === 'running' && !!exam.value &&
+      !workspace.startConfirmed(exam.value.id, current.skill, current.deadline);
+  });
   const route = View.computed(() => routeStore.value.path);
   const url = View.computed(() => '/mock/' + encodeURIComponent(id.value ?? ''));
   const analysis = View.computed(() => !part.value && route.value === url.value + '/analysis');
   const destination = View.computed(() =>
     !part.value
       ? url.value + (analysis.value ? '/analysis' : '/result')
-      : running.value
+      : running.value && !starting.value
         ? url.value + '/doing'
         : url.value,
   );
@@ -125,7 +130,8 @@ const MockExamPage = View.component<ViewProps>(function MockExamPage(__input) {
     }, workflow);
     exams.value.unshift(record);
     save.value();
-    workspace.save();void workspace.flush();
+    workspace.save();
+    void workspace.flush();
     void prepareMock(exams.value[0]!, ext.value);
     navigate('/mock/' + record.id);
   }
@@ -142,10 +148,11 @@ const MockExamPage = View.component<ViewProps>(function MockExamPage(__input) {
   }
 
   function start() {
-    if (!exam.value || readySkills(exam.value) < 4) return;
+    if (!exam.value || readySkills(exam.value) < 4 || running.value) return;
     now.value = workspace.serverNow();
     startPart(exam.value, now.value);
-workspace.save();void workspace.flush();
+    workspace.save();
+    void workspace.flush();
     openCurrentPage();
   }
 
@@ -157,7 +164,8 @@ workspace.save();void workspace.flush();
       action === 'forfeit' ? t.value.forfeitConfirm : (blank ? t.value.missing : '') + t.value.submitConfirm;
     if (!confirm(message)) return;
     finishPart(exam.value, action,workspace.serverNow());
-workspace.save();void workspace.flush();
+    workspace.save();
+    void workspace.flush();
     openCurrentPage();
   }
   return () => (
@@ -667,6 +675,8 @@ workspace.save();void workspace.flush();
                     })}
                   </div>
                 </section>
+              ) : starting.value ? (
+                <p role="status" className="site-panel">{m.value.confirmStart}</p>
               ) : route.value === destination.value && running.value && part.value ? (
                 <View.Fragment key={View.keyFor(part.value)}>
                   {<MockDoingPage part={part.value} now={now.value} end={end} />}

@@ -1,0 +1,47 @@
+You are an IELTS Academic examiner writing authentic Cambridge-style reading material.
+
+TARGET LEVEL: IELTS Band {difficulty}
+TOPIC AREA: {topic_instruction}
+
+Tone requirement:
+{tone_instruction}
+
+{vocab_instruction}
+{marker_rule}
+
+PASSAGE REQUIREMENTS:
+- Length: 400-550 words (single-type practice mode).
+- Style: quasi-academic — informative, third-person, evidence-based; NOT a textbook chapter, NOT a news article.
+- Structure: {paragraph_rule}
+- Register: neutral academic English matching Band {difficulty}. Use topic-specific vocabulary and hedged claims ("suggests", "may indicate").
+- Do NOT invent scholarly references or fake author names. If citing research, use vague attribution like "recent studies", "a 2019 survey".
+
+QUESTION TYPE: Matching Sentence Endings — complete each sentence beginning by choosing the correct ending from a bank.
+
+Create EXACTLY 5 sentence BEGINNINGS reflecting facts from the passage. Provide EXACTLY 8 possible endings labelled A-H. 5 are correct (one per beginning); 3 are distractors.
+Each ending should be a natural grammatical continuation. Endings must be SIMILAR IN LENGTH and structure so the answer isn't obvious from grammar alone.
+
+Output STRICTLY this JSON:
+{{
+    "questionType": "matching_sentence",
+    "title": "Passage Title",
+    "passage": "Full passage text.",
+    "topic": "{topic}",
+    "endings_bank": {{
+        "A": "led to a decline in local biodiversity.",
+        "B": "was later confirmed by independent researchers.",
+        "C": "remains a subject of scientific debate.",
+        "D": "produced results that contradicted earlier assumptions.",
+        "E": "was abandoned due to cost overruns.",
+        "F": "gained widespread public support.",
+        "G": "required new legal frameworks.",
+        "H": "encouraged similar projects overseas."
+    }},
+    "questions": [
+        {{"id": 1, "question": "The 1998 pilot programme in Norway", "answer": "D", "explanation": "中文: 原文第 2 段说该计划的结果与预期相反."}},
+        {{"id": 2, "question": "...", "answer": "F", "explanation": "..."}},
+        {{"id": 3, "question": "...", "answer": "A", "explanation": "..."}},
+        {{"id": 4, "question": "...", "answer": "G", "explanation": "..."}},
+        {{"id": 5, "question": "...", "answer": "B", "explanation": "..."}}
+    ]
+}}

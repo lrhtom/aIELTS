@@ -137,34 +137,26 @@ func TestDeleteStaleKeepsOptimizerRows(t *testing.T) {
 	}
 }
 
-// TestEnqueueWithRecordedRounds: recorded periodic rows never block an optimization enqueue, and the new job row is
-// marked as user-triggered.
-func TestEnqueueWithRecordedRounds(t *testing.T) {
-	// Enqueue writes synchronously. A worker would introduce a race with
-	// the list assertions and require a platform-specific subprocess.
+func TestListRecordedRoundsWithUserJobs(t *testing.T) {
 	db := roundDrivers(t)["sqlite"]
 	st := NewStore(db)
-	runner, err := New(Deps{DB: db, Store: st})
-	if err != nil {
-		t.Fatal(err)
-	}
 	ctx := context.Background()
 	now := time.Now().UTC()
 	if err := st.CreateRound(ctx, worker.Round{Kind: worker.KindReminder, Trigger: worker.TriggerManual, StartedAt: now, FinishedAt: now}); err != nil {
 		t.Fatalf("CreateRound: %v", err)
 	}
-	job, err := runner.Enqueue(ctx, KindOptimize, nil)
+	job, err := st.CreateQueued(ctx, KindOptimize, nil, now)
 	if err != nil {
 		t.Fatalf("Enqueue with recorded rounds present: %v", err)
 	}
 	if job.Trigger == nil || *job.Trigger != TriggerUser {
 		t.Fatalf("enqueued job trigger = %v, want user", job.Trigger)
 	}
-	all, total, err := runner.List(ctx, "", 10, 0)
+	all, total, err := st.List(ctx, "", 10, 0)
 	if err != nil || total != 2 || len(all) != 2 {
 		t.Fatalf("List(all) = %d rows, total %d, err %v; want 2", len(all), total, err)
 	}
-	only, total, err := runner.List(ctx, KindOptimize, 10, 0)
+	only, total, err := st.List(ctx, KindOptimize, 10, 0)
 	if err != nil || total != 1 || len(only) != 1 || only[0].Kind != KindOptimize {
 		t.Fatalf("List(optimize) = %+v, total %d, err %v", only, total, err)
 	}

@@ -9,7 +9,7 @@ import (
 	"unicode/utf8"
 )
 
-// One provider call per checkpoint. No tool schema, ambient chat history,
+// One provider call per attempt at a checkpoint. No tool schema, ambient chat history,
 // credentials, web access or write permissions are passed to this agent.
 type TaskCheckpoint struct {
 	Goal      string   `json:"goal"`
@@ -23,10 +23,10 @@ func (c TaskCheckpoint) Messages() ([]Message, bool, int) {
 	planning := len(c.Steps) == 0
 	switch {
 	case planning:
-		rule += ` Plan the user's goal in 2 to 6 distinct, actionable steps. Return only JSON {"steps":["...","..."]}. Each step is at most 160 characters. Do not add a summary step.`
+		rule += ` Split the user's goal into the smallest useful, independently checkable steps (2 to 10). Put prerequisites first. Give each step exactly one concrete deliverable with a short learner-facing title. Avoid overlapping or filler steps. Return only JSON {"steps":["...","..."]}. Each step is at most 160 characters. Do not add a summary step.`
 	case len(c.Completed) < len(c.Steps):
 		c.Next = c.Steps[len(c.Completed)]
-		rule += " Execute only next, using previous work. Supply a complete, concrete deliverable for that step, in Markdown."
+		rule += " Execute only next. Reuse previous work without repeating completed steps. Verify this deliverable against the goal before returning it. Supply a complete, concrete deliverable for that step, in Markdown."
 	default:
 		rule += " Review the outputs for contradictions, correct mistakes and synthesize a usable final answer in Markdown. Include all key deliverables and state limitations."
 	}
@@ -40,7 +40,7 @@ func (c TaskCheckpoint) Messages() ([]Message, bool, int) {
 }
 
 func (m Model) RunTaskStep(ctx context.Context, messages []Message, planning bool) (string, error) {
-	return m.requestCompletion(ctx, messages, planning, 4096, true)
+	return m.requestCompletion(ctx, messages, planning, true)
 }
 
 func ParseTaskPlan(raw string) ([]string, error) {
@@ -48,7 +48,7 @@ func ParseTaskPlan(raw string) ([]string, error) {
 		Steps []string `json:"steps"`
 	}
 	err := errors.New("invalid tutor task plan")
-	if json.Unmarshal([]byte(raw), &plan) != nil || len(plan.Steps) < 2 || len(plan.Steps) > 6 {
+	if json.Unmarshal([]byte(raw), &plan) != nil || len(plan.Steps) < 2 || len(plan.Steps) > MaxTutorCalls {
 		return nil, err
 	}
 	seen := map[string]bool{}

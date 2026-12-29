@@ -2,7 +2,7 @@ import StudyShortcuts from './StudyShortcuts'
 import * as View from '../../react/view';
 import './StudentWorkspace.css';
 import { onMount, type Snippet } from '../../react/view';
-import { localeStore } from '../../i18n';
+import { platformText as t } from '../../i18n/platform';
 import { createWorkspace } from '../../site/student';
 import { todayIsoDate } from '../../site/storage';
 import { isPracticePage } from '../../site/navigation';
@@ -11,7 +11,6 @@ type ViewProps = { children: Snippet };
 const StudentWorkspace = View.component<ViewProps>(function StudentWorkspace(__input) {
   const children = View.prop(__input, 'children');
   const data = createWorkspace();
-  const zh = View.computed(() => localeStore.value.startsWith('zh'));
 
   onMount(() => {
     void data.load();
@@ -49,50 +48,19 @@ const StudentWorkspace = View.component<ViewProps>(function StudentWorkspace(__i
       for (const type of events) window.removeEventListener(type, touch);
     };
   });
-  function download() {
-    const url = URL.createObjectURL(new Blob([data.snapshot()], { type: 'application/json' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'aielts-local-study.json';
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
   return () => (
     <>
-      {data.ready ? (
-        <>{children.value()}{routeStore.value.path!=='/teacher'&&<StudyShortcuts/>}</>
-      ) : (
+      {data.ready && (
         <>
-          {!data.issue ? (
-            <p role="status" className={View.classes('sync-status', 'view-studentworkspace')}>
-              {zh.value ? '正在加载学习记录…' : 'Loading study records…'}
-            </p>
-          ) : null}
+          {children.value()}
+          {routeStore.value.path !== '/teacher' && <StudyShortcuts />}
         </>
       )}
-      {data.issue ? (
-        <aside role="alert" className={View.classes('sync-status', 'view-studentworkspace')}>
-          {data.issue === 'conflict' ? (
-            <>
-              {zh.value
-                ? '云端已有其他修改，已暂停同步并保留本地版本。'
-                : 'Cloud changes detected. Sync paused. Local edits retained.'}{' '}
-              {data.conflictPath && <code>{data.conflictPath}</code>}
- <button onClick={()=>{if(confirm(zh.value?'导出本地副本并恢复云端记录？':'Download a backup and load the cloud version?')){download();void data.recover().catch(()=>alert(zh.value?'未能恢复，本地版本保留。':'Restore failed. Local copy retained.'))}}}>{zh.value?'备份并恢复云端':'Back up and restore'}</button>
- <button onClick={download} className="view-studentworkspace">
-                {zh.value ? '导出本地记录' : 'Export local copy'}
-              </button>
-            </>
-          ) : (
-            <>
-              {zh.value ? '暂时无法同步学习记录。' : 'Study sync unavailable.'}{' '}
-              <button onClick={() => (data.ready ? data.flush() : data.load())} className="view-studentworkspace">
-                {zh.value ? '重试' : 'Retry'}
-              </button>
-            </>
-          )}
+      {(data.issue || !data.ready) && (
+        <aside role="status" className="sync-status view-studentworkspace">
+          {data.issue ? t.value[data.issue] : t.value.loadingStudy}
         </aside>
-      ) : null}
+      )}
     </>
   );
 });

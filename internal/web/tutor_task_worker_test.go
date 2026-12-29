@@ -75,7 +75,7 @@ func TestTutorJobLifecycle(t *testing.T) {
 		t.Fatal("duplicate execution")
 	}
 	stale := read()
-	if job := step().Current; job.Status != "failed" || len(job.Outputs) != 1 {
+	if job := step().Current; job.Status != "queued" || job.Retries != 1 || len(job.Outputs) != 1 {
 		t.Fatalf("truncation %+v", job)
 	}
 	if err := store.WriteTutorMailbox(ctx, db, s.secrets, &stale, 0); err != store.ErrVersionConflict {
@@ -92,14 +92,7 @@ func TestTutorJobLifecycle(t *testing.T) {
 	if r := jsonRequest(t, s, "POST", path, cmd, cookies, ""); r.Code != 403 {
 		t.Fatal("missing csrf", r.Code)
 	}
-	// Test the state machine directly. HTTP resume is exercised by the browser test.
-	box2.Current.Status = "queued"
-	box2.Session = sess.ID
-	box2.TokenBinding = tokenBinding(ielts.ConfiguredModel())
-	if err := store.WriteTutorMailbox(ctx, db, s.secrets, &box2, 1); err != nil {
-		t.Fatal(err)
-	}
-	if job := step().Current; len(job.Outputs) != 2 || job.Outputs[1] != "step-4" {
+	if job := step().Current; len(job.Outputs) != 2 || job.Outputs[1] != "step-4" || job.Retries != 0 || job.Outputs[0] != "step-2" {
 		t.Fatal("bad resume")
 	}
 	final := step().Current
@@ -240,5 +233,26 @@ func TestHistoricalTutorCheckpoints(t *testing.T) {
 	var history ielts.TutorWindow
 	if err != nil || history.Load(doc.Data) != nil || history.Messages[1].Content != task.Result {
 		t.Fatal("eviction must not erase a saved answer")
+	}
+}
+
+func TestTutorStepRetryCheckpoint(t *testing.T) {
+	task := &store.TutorTask{Updated: 1000, Outputs: []string{"done"}}
+	for n := 1; n <= 10; n++ {
+		wake := scheduleTutorStep(task, "temporary")
+		if wake <= task.Updated || task.Status != "queued" || task.Retries != n || task.Problem != "" {
+			t.Fatalf("retry %d %+v", n, task)
+		}
+	}
+	if scheduleTutorStep(task, "format") != 0 || task.Status != "failed" || task.Problem != "format" || task.Retries != 10 {
+		t.Fatal("retry limit")
+	}
+	if scheduleTutorStep(task, "") == 0 || task.Retries != 0 || task.Outputs[0] != "done" {
+		t.Fatal("step reset")
+	}
+	for _, stop := range []string{"unknown", "quota", "model", "access", "provider", "interrupted"} {
+		if scheduleTutorStep(task, stop) != 0 || task.Retries != 0 {
+			t.Fatal(stop)
+		}
 	}
 }

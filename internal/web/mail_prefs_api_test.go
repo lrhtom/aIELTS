@@ -11,7 +11,6 @@ import (
 
 	"git.nite07.com/nite/engram/internal/auth"
 	"git.nite07.com/nite/engram/internal/mail"
-	"git.nite07.com/nite/engram/internal/reminder"
 	"git.nite07.com/nite/engram/internal/store"
 )
 
@@ -99,8 +98,8 @@ func TestMailPrefsGetMatchesCatalog(t *testing.T) {
 	if got.ReminderHour != nil {
 		t.Errorf("initial reminder_hour = %d, want null (unset)", *got.ReminderHour)
 	}
-	if got.DefaultReminderHour != reminder.DefaultSendHour {
-		t.Errorf("default_reminder_hour = %d, want %d", got.DefaultReminderHour, reminder.DefaultSendHour)
+	if got.DefaultReminderHour != 19 {
+		t.Errorf("default_reminder_hour = %d, want %d", got.DefaultReminderHour, 19)
 	}
 	fresh, err := store.NewUserStore(db).ByID(context.Background(), ownerID)
 	if err != nil {

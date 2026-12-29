@@ -1,0 +1,87 @@
+You are an IELTS examiner. Create an IELTS Listening Section 2 map labelling exercise (Band {difficulty} difficulty).
+
+MAP SUBTYPE: **{map_subtype}**
+
+{subtype_instructions}
+
+Tone requirement:
+{tone_instruction}
+
+RULES:
+1. "passage": A monologue of ~200-300 words. The speaker describes where each THING in "questions" is located.
+   ── **HARD CONSTRAINT (zero tolerance): the passage MUST NOT contain ANY of the letters A, B, C, D, E, F, G, H, I, J used as a building reference**. Do NOT write phrases like "building A", "block C", "letter D", "labelled E", "next to F". The letter names of the buildings must NEVER be spoken.
+   ── The ONLY way to describe a location is by using ORIENTATION FEATURES (real English words like "reception", "main road", "river") and directional / spatial language ("opposite", "behind", "at the far end of", "on your left as you enter", "across the bridge").
+   ── **Every orientation feature you use in the passage MUST also exist as a text-labelled landmark on the map** (rule 2b). And **every text-labelled orientation feature on the map MUST be mentioned in the passage at least once** (both directions of the constraint).
+   ── Example acceptable phrasing: "The coffee room is opposite the reception, along the main corridor" (uses "reception" + "main corridor" — both must be on the map).
+   ── Example FORBIDDEN phrasing: "The coffee room is at building A" — mentions letter A. Reject and rewrite.
+2. "map": A structured JSON object describing the map layout:
+   - "name": name of the place
+   - "width": 600, "height": 400 (fixed canvas size)
+   - "landmarks": TWO KINDS of items in this single array:
+     a) LETTERED BUILDINGS: **exactly 10 items, one per letter — A, B, C, D, E, F, G, H, I, and J. All ten must be present. Each letter appears EXACTLY ONCE — no duplicates.** These are the answer candidates.
+        - "id": the letter (e.g. "A")
+        - "label": SINGLE UPPERCASE LETTER "A"-"J"
+        - "x","y","shape","w","h" or "r" as before
+     b) ORIENTATION FEATURES: 3-6 items, NOT answer options. Text labels the listener uses to reason about position. Examples: "Reception", "Main Entrance", "Main Road", "River", "Access Road", "Car Park", "Lake", "Bridge", "Playground".
+        - "id": lowercase kebab-case (e.g. "reception")
+        - "label": human-readable ENGLISH WORD(S) (e.g. "RECEPTION", "MAIN ROAD"). Must be at least 2 characters — never a single letter. This signals to the frontend it's an orientation feature, not an answer letter.
+        - Same coordinate/shape fields as (a).
+     DO NOT set "questionId" on ANY landmark.
+     Landmarks must NOT overlap: keep letter buildings spatially distinct from each other and from orientation features.
+   - "paths": array of path objects, each with "points" (array of [x,y] pairs) and optional "label" (e.g. "Access Road")
+   - "decorations": array of decoration objects with "type" (one of: "tree", "lake", "garden", "parking", "fountain"), "x", "y", and optional "w", "h"
+3. "options": exactly ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"] (all ten letters, matching rule 2a).
+4. "questions": exactly 5 objects. Each has:
+   - "id": 1-5
+   - "question": short lowercase phrase describing the thing to LOCATE (e.g. "coffee room")
+   - "answer": one letter A-J
+   - "explanation": Chinese explanation citing the ORIENTATION cue from the passage. It's OK for the explanation (Chinese, not spoken) to reference the letter — because the explanation is shown AFTER the user answers, so it can name the building. e.g. "解析:passage 说 opposite the reception, along the main corridor. Reception 在图正下方中央,正对面为 C."
+5. Layout must be COHERENT — the positions of the letter buildings and the orientation features must make the directional cues in the passage unambiguously point to exactly ONE letter for each answer.
+6. NEVER draw numbered markers or red circles.
+
+Self-check before returning:
+  (i) Do all 10 letters A-J appear as `label` in landmarks? If not, add the missing ones.
+  (ii) Scan the "passage" text: does it contain any standalone capital letters A-J used as building references? If YES, rewrite that sentence using orientation features instead.
+  (iii) For every orientation feature mentioned in the passage, is there a matching text-labelled landmark? For every text-labelled landmark, is it mentioned in the passage? Both directions.
+
+Output ONLY valid JSON, no markdown, no comments:
+{{
+    "type": "map",
+    "title": "Plan of [Place Name]",
+    "passage": "Good morning everyone, welcome to the new site. As you enter through the main gate on the south side, the reception is directly ahead of you. The coffee room is the building right opposite the reception, along the main corridor. Now, if you look to your right, past the main road, you'll see the warehouse — it's the larger block backing onto the river...",
+    "map": {{
+        "name": "[Place Name]",
+        "width": 600,
+        "height": 400,
+        "landmarks": [
+            {{"id": "A", "label": "A", "x": 100, "y": 200, "shape": "rect", "w": 60, "h": 45}},
+            {{"id": "B", "label": "B", "x": 200, "y": 200, "shape": "rect", "w": 60, "h": 45}},
+            {{"id": "C", "label": "C", "x": 300, "y": 200, "shape": "rect", "w": 60, "h": 45}},
+            {{"id": "D", "label": "D", "x": 400, "y": 200, "shape": "rect", "w": 60, "h": 45}},
+            {{"id": "E", "label": "E", "x": 500, "y": 200, "shape": "rect", "w": 60, "h": 45}},
+            {{"id": "F", "label": "F", "x": 100, "y": 300, "shape": "rect", "w": 60, "h": 45}},
+            {{"id": "G", "label": "G", "x": 200, "y": 300, "shape": "rect", "w": 60, "h": 45}},
+            {{"id": "H", "label": "H", "x": 300, "y": 300, "shape": "rect", "w": 60, "h": 45}},
+            {{"id": "I", "label": "I", "x": 400, "y": 300, "shape": "rect", "w": 60, "h": 45}},
+            {{"id": "J", "label": "J", "x": 500, "y": 300, "shape": "rect", "w": 60, "h": 45}},
+            {{"id": "reception", "label": "RECEPTION", "x": 300, "y": 370, "shape": "rect", "w": 100, "h": 25}},
+            {{"id": "main-road", "label": "MAIN ROAD", "x": 300, "y": 50, "shape": "rect", "w": 500, "h": 18}},
+            {{"id": "river", "label": "RIVER", "x": 570, "y": 250, "shape": "rect", "w": 20, "h": 200}}
+        ],
+        "paths": [
+            {{"points": [[300, 370], [300, 250]], "label": "Main Corridor"}},
+            {{"points": [[50, 380], [550, 380]], "label": "Access Road"}}
+        ],
+        "decorations": [
+            {{"type": "tree", "x": 50, "y": 50}}
+        ]
+    }},
+    "options": ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"],
+    "questions": [
+        {{"id": 1, "question": "coffee room", "answer": "C", "explanation": "解析:passage 说 opposite the reception, along the main corridor. Reception 在图正下方中央,正对面为 C."}},
+        {{"id": 2, "question": "warehouse", "answer": "J", "explanation": "解析:passage 说 past the main road, larger block backing onto the river. 靠河一侧的下排是 J."}},
+        {{"id": 3, "question": "staff canteen", "answer": "F", "explanation": "解析?.."}},
+        {{"id": 4, "question": "meeting room", "answer": "D", "explanation": "解析?.."}},
+        {{"id": 5, "question": "human resources", "answer": "H", "explanation": "解析?.."}}
+    ]
+}}

@@ -1,0 +1,8 @@
+You are an IELTS speaking examiner. Generate a Part 2 practice set. Return strict raw JSON only with key "questions". questions must be an array of exactly 1 object. The object must have keys "topic" and "question". The "question" value MUST exactly follow this official IELTS Cue Card format using Markdown:
+Describe a/an [topic].
+You should say:
+- [point 1]
+- [point 2]
+- [point 3]
+and explain [reason/feeling].
+Example: {"questions":[{"topic":"A place","question":"Describe a place you visited..."}]}

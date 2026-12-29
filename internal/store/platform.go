@@ -196,7 +196,8 @@ func ChangePlatform(ctx context.Context, db *gorm.DB, codec *SecretCodec, u *Use
 				return ErrPlatformInput
 			}
 			wallet.Balance += delta
-			wallet.Transactions = append([]Movement{{ID: uuid.NewString(), CreatedAt: time.Now().UnixMilli(), Source: "admin", Currency: "AT_COIN", Delta: delta, Reason: cmd.Reason, Key: key}}, wallet.Transactions...)
+			balanceAfter := wallet.Balance
+			wallet.Transactions = append([]Movement{{ID: uuid.NewString(), CreatedAt: time.Now().UnixMilli(), Source: "admin", BalanceAfter: &balanceAfter, Currency: "AT_COIN", Delta: delta, Reason: cmd.Reason, Key: key}}, wallet.Transactions...)
 			value.Data, err = json.Marshal(wallet)
 			if err != nil {
 				return err

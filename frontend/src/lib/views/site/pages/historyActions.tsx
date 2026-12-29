@@ -1,22 +1,25 @@
+import { canRepeatPaper, repeatPaper } from '../../../site/legacyPaper';
 import { useSignals } from '@preact/signals-react/runtime';
 import { localeStore } from '../../../i18n';
 import { navigate } from '../../../router';
+import { authStore } from '../../../auth';
 import { studentData } from '../../../site/student';
 import { writingPath } from '../../../site/bank';
 import type { WritingTaskDraft } from '../../../site/types';
-type RecordHeader = { id: number; title: string; favorite?: boolean; favorited_at?: string };
+import { coursePrompt, historicalDraft, lessonSetup, starTime, type HistoryHeader as RecordHeader, type HistoryStar } from '../../../site/lessonHistory';
+import { lessonText as labels } from '../../../i18n/lessonHistory';
 
 export function historyActions(group: 'writing' | 'practice') {
   const { ext, save } = studentData();
   const index = (item: RecordHeader) => group + ':' + item.id;
   const find = (item: RecordHeader) => ext.historyState?.[index(item)];
-  function modify(item: RecordHeader) {
-    const entries = (ext.historyState ??= {});
-    return (entries[index(item)] ??= {});
+  function modify(item: RecordHeader, patch: HistoryStar) {
+    ext.historyState = { ...ext.historyState, [index(item)]: { ...find(item), ...patch } };
+    save();
   }
   const hidden = (item: RecordHeader) => !!find(item)?.hidden;
   const starred = (item: RecordHeader) =>
-    find(item)?.starred ?? (item.favorite ? 1 : Date.parse(item.favorited_at || '') || 0);
+    starTime(item, find(item));
   const sort = (a: RecordHeader, b: RecordHeader) => starred(b) - starred(a);
   function copy(item: RecordHeader, source: unknown, essay?: WritingTaskDraft | null) {
     if (essay) {
@@ -33,6 +36,12 @@ export function historyActions(group: 'writing' | 'practice') {
       save();
       navigate(writingPath(draft, true, false));
     } else {
+      const href = repeatPaper(ext, item.skill, { id: item.id, title: item.title, content: source });
+      if (href) {
+        save();
+        navigate(href);
+        return;
+      }
       const content = typeof source === 'string' ? source : JSON.stringify(source ?? {}, null, 2);
       // Keep arbitrary legacy payloads as inert text. They cannot create a live exercise.
       ext.markdownNotes.unshift({
@@ -61,6 +70,10 @@ export function HistoryActions({
 }) {
   useSignals();
   const zh = localeStore.value.startsWith('zh');
+  const paper = canRepeatPaper(item.skill, { id: item.id, title: item.title, content: source });
+  const course = coursePrompt(item, source);
+  const practice = essay ? { ...essay } : historicalDraft(item, source);
+  if (practice?.taskKind === 'task1' && !practice.imageBase64) practice.customDescription = labels.value.reference;
   const star = !!actions.starred(item);
   const hidden = actions.hidden(item);
   return (
@@ -69,7 +82,7 @@ export function HistoryActions({
         className="site-btn sm"
         aria-pressed={star}
         onClick={() => {
-          actions.modify(item).starred = star ? 0 : Date.now();
+          actions.modify(item, { starred: star ? 0 : Date.now() });
         }}
       >
         {star ? (zh ? '取消收藏' : 'Unstar') : zh ? '收藏' : 'Star'}
@@ -77,14 +90,23 @@ export function HistoryActions({
       <button
         className="site-btn sm"
         onClick={() => {
-          actions.modify(item).hidden = !hidden;
+          actions.modify(item, { hidden: !hidden });
         }}
       >
         {hidden ? (zh ? '恢复显示' : 'Restore') : zh ? '从列表隐藏' : 'Hide from list'}
       </button>
+      {course && (
+        <button className="site-btn sm" onClick={() => {
+          try {
+            const key = 'aielts:lesson:copy:' + (authStore.value.user?.id ?? 'guest');
+            sessionStorage.setItem(key, JSON.stringify(course));
+            navigate(lessonSetup(course.kind) + '?copy=1');
+          } catch { actions.copy(item, source); }
+        }}>{labels.value.prepare}</button>
+      )}
       {!!source && (
-        <button className="site-btn sm" onClick={() => actions.copy(item, source, essay)}>
-          {essay ? (zh ? '复制重写' : 'Rewrite a copy') : zh ? '复制到笔记编辑' : 'Edit a copy in Notes'}
+        <button className="site-btn sm" onClick={() => actions.copy(item, source, practice)}>
+          {practice || paper ? labels.value.copy : labels.value.notes}
         </button>
       )}
     </div>

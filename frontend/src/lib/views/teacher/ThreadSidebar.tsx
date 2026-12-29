@@ -1,5 +1,6 @@
+import { progressText } from '../../i18n/tutorProgress';
 import * as View from '../../react/view';
-import { MessageSquare, PanelLeft, Search, SquarePen, Trash2 } from 'lucide-react';
+import { MessageSquare, ShieldCheck, PanelLeft, Search, SquarePen, Trash2 } from 'lucide-react';
 import { authStore } from '../../auth';
 import { teacherText as t } from '../../i18n/teacher';
 
@@ -75,7 +76,11 @@ export function ThreadSidebar({ session }: { session: TutorSession }) {
                 <View.Fragment key={chat.id}>
                   <div className={View.classes('recent', threadId.value === chat.id && 'active')}>
                     <button onClick={() => select(chat.sample, chat)} className="rail-item">
-                      <MessageSquare />
+                      {session.turns.get(chat.id)?.tools.pendingApproval.value ? (
+                        <ShieldCheck aria-label={progressText.value.activity.confirming} />
+                      ) : session.turns.get(chat.id)?.pending.value ? (
+                        <span className="activity-ring" role="status" aria-label={progressText.value.running} />
+                      ) : <MessageSquare />}
                       <span>{chat.title ?? chat.messages[0]?.content}</span>
                     </button>
                     <button
@@ -89,6 +94,7 @@ export function ThreadSidebar({ session }: { session: TutorSession }) {
                       aria-label={t.value.remove}
                       onClick={() => {
                         if (!confirm(t.value.confirm)) return;
+                        session.turns.forget(chat.id);
                         if (threadId.value === chat.id) select();
                         study.threads = study.threads.filter((item) => item.id !== chat.id);
                       }}

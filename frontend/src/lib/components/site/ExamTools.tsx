@@ -50,11 +50,16 @@ export function ExamDivider({ label, column, value, min, max, reversed, onChange
 type SelectionInfo = { range: Range; x: number; y: number; overlap: Range[] };
 
 // CSS highlights never mutate the React-owned question text or editable answer fields.
-export function ExamUnderline({ selector }: { selector: string }) {
+type UnderlineProps = {
+  selector: string;
+  hasMark?: (range: Range) => boolean;
+  onMark?: (range: Range) => boolean;
+};
+export function ExamUnderline({ selector, hasMark, onMark }: UnderlineProps) {
   const [selection, setSelection] = useState<SelectionInfo | null>(null);
   const lines = useRef<Range[]>([]);
   useEffect(() => {
-    if (typeof Highlight === 'undefined' || !globalThis.CSS?.highlights) return;
+    if (!onMark && (typeof Highlight === 'undefined' || !globalThis.CSS?.highlights)) return;
     function clear() { setSelection(null); }
     function capture() {
       const current = window.getSelection();
@@ -79,7 +84,7 @@ export function ExamUnderline({ selector }: { selector: string }) {
     return () => {
       document.removeEventListener('selectionchange', capture);
       document.removeEventListener('scroll', clear, true);
-      CSS.highlights.delete('aielts-underline');
+      globalThis.CSS?.highlights?.delete('aielts-underline');
     };
   }, [selector]);
 
@@ -89,6 +94,12 @@ export function ExamUnderline({ selector }: { selector: string }) {
       onMouseDown={(event) => event.preventDefault()}
       onClick={() => {
         const { range, overlap } = selection;
+        if (onMark?.(range)) {
+          setSelection(null);
+          window.getSelection()?.removeAllRanges();
+          return;
+        }
+        if (typeof Highlight === 'undefined' || !globalThis.CSS?.highlights) return;
         lines.current = overlap.length
           ? lines.current.filter((line) => !overlap.includes(line))
           : [...lines.current, range];
@@ -96,7 +107,7 @@ export function ExamUnderline({ selector }: { selector: string }) {
         setSelection(null);
         window.getSelection()?.removeAllRanges();
       }}>
-      <u>U</u> {selection.overlap.length ? examText.value.removeUnderline : examText.value.underline}
+      <u>U</u> {selection.overlap.length || hasMark?.(selection.range) ? examText.value.removeUnderline : examText.value.underline}
     </button>
   );
 }

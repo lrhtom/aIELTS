@@ -1886,7 +1886,7 @@ export const zhCN: LocaleCatalog = {
   'note_edit.cloze_alternatives.unlinked_invalid_group_warning': '此未关联填空序号包含损坏数据，手动移除前将予以保留。',
   // ---- M20-3: built-in metadata field and the package export switch ----
   'package.export.include_engram_meta': '包含填空备选答案',
-  'package.export.include_engram_meta_hint': '关闭后导出包不含填空备选答案，重新导入 engram 时无法恢复。',
+  'package.export.include_engram_meta_hint': '关闭后导出包不含填空备选答案，重新导入 aIELTS 时无法恢复。',
   'notetype.fields.meta_locked': '系统内置字段：名称与选项固定，用于保存填空备选答案。',
   // ---- M21-1: deck card preview ----
   'deck.preview.open': '预览卡片',

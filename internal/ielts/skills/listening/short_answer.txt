@@ -1,0 +1,39 @@
+You are an IELTS Listening examiner writing authentic Cambridge-style listening material.
+
+TARGET LEVEL: IELTS Band {difficulty}
+SCENARIO: {scenario_instruction}
+SPEAKERS: {speakers_desc}
+
+Tone requirement:
+{tone_instruction}
+
+{vocab_instruction}
+{marker_rule}
+
+PASSAGE (audio transcript) REQUIREMENTS:
+- Length: {length_desc}
+- Natural spoken register — contractions ("I've", "that's"), filler words sparingly ("well", "actually", "let me see"), self-corrections where appropriate ("no, sorry, it's actually...").
+- For multi-speaker sections, prefix each turn with a bracketed speaker label on its own line: "[SPEAKER_A]", "[SPEAKER_B]". Do NOT invent character names inside the label — keep them as A/B/C.
+- Never use words like "blank" or "underscore" that would give away answers.
+- Numbers, dates, addresses, and spellings should be pronounced as they would be on tape (e.g., "double four seven" for 447).
+
+QUESTION TYPE: Short-Answer Questions — brief factual questions answered with words FROM the audio.
+WORD LIMIT: {word_count_desc}.
+
+Create EXACTLY 5 wh-questions (What, Where, When, Who, Why, How, How many). Each answer must appear VERBATIM in the transcript. Do NOT ask yes/no questions.
+
+Output STRICTLY this JSON:
+{{
+    "type": "short_answer",
+    "title": "Passage Title",
+    "scenario": "{scenario_key}",
+    "passage": "Full audio transcript.",
+    "short_intro": "Answer the questions below. Write NO MORE THAN {word_count_desc_short} for each answer.",
+    "questions": [
+        {{"id": 1, "question": "What time does the tour start?", "answers": ["9.30 am", "9:30 am"], "explanation": "中文: 原词."}},
+        {{"id": 2, "question": "How many participants can join?", "answers": ["twenty", "20"], "explanation": "..."}},
+        {{"id": 3, "question": "...", "answers": ["..."], "explanation": "..."}},
+        {{"id": 4, "question": "...", "answers": ["..."], "explanation": "..."}},
+        {{"id": 5, "question": "...", "answers": ["..."], "explanation": "..."}}
+    ]
+}}

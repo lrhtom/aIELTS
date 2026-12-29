@@ -2,11 +2,11 @@
   box-sizing: border-box;
   width: 100%;
   margin: 12px 0;
-  border: 1px solid #dce4e1;
+  border: 1px solid #dee5f0;
   border-radius: 16px;
   padding: 16px 18px;
   background: #fff;
-  color: #203731;
+  color: var(--ink);
   font:
     14px/1.65 system-ui,
     sans-serif;
@@ -25,10 +25,10 @@
 
   & p {
     margin: 10px 0;
-    color: #566961;
+    color: var(--sub);
   }
   & .checkpoints {
-    border-top: 1px solid #dce4e1;
+    border-top: 1px solid #dee5f0;
     margin-top: 16px;
     padding-top: 16px;
   }
@@ -36,15 +36,15 @@
     cursor: pointer;
   }
   & button {
-    border: 1px solid #dce4e1;
+    border: 1px solid #dee5f0;
     border-radius: 9px;
     padding: 7px 12px;
     background: #fff;
-    color: #203731;
+    color: var(--ink);
     font-size: 14px;
   }
   & .task-primary {
-    background: #145c4e;
+    background: var(--blue);
     color: #fff;
     border-color: transparent;
   }
@@ -60,7 +60,7 @@
   }
   & .task-meta span {
     font-size: 12px;
-    color: #5c6e67;
+    color: var(--sub);
   }
   & progress {
     height: 5px;
@@ -69,17 +69,17 @@
     border: none;
     border-radius: 5px;
     overflow: hidden;
-    background: #e4edea;
-    color: #147365;
+    background: #edf2fb;
+    color: var(--blue);
   }
   & progress::-webkit-progress-bar {
-    background: #e4edea;
+    background: #edf2fb;
   }
   & progress::-webkit-progress-value {
-    background: #147365;
+    background: var(--blue);
   }
   & progress::-moz-progress-bar {
-    background: #147365;
+    background: var(--blue);
   }
   & ol {
     padding: 0;
@@ -97,13 +97,13 @@
     border-radius: 50%;
     display: grid;
     place-items: center;
-    color: #2d6f60;
-    background: #ecf5f2;
+    color: #3c609d;
+    background: #edf3ff;
     font-size: 12px;
   }
   & li[aria-current] > span {
     color: white;
-    background: #147365;
+    background: var(--blue);
   }
   & .task-issue {
     color: #983f21;
@@ -116,10 +116,54 @@
 .teacher-app .task-jump {
   display: block;
   margin: 10px auto;
-  background: #edf6f2;
-  color: #1d5c50;
+  background: #edf3ff;
+  color: #2556ad;
   border-radius: 12px;
   padding: 9px 14px;
   max-width: 100%;
   overflow-wrap: anywhere;
+}
+
+.teacher-app .mock-progress {
+  margin-block: 8px;
+  & details {
+    padding-block: 6px;
+    border-bottom: 1px solid var(--line);
+  }
+  & summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 32px;
+    font-weight: 500;
+  }
+  & summary::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border: solid var(--sub);
+    border-width: 1.5px 1.5px 0 0;
+    transform: rotate(45deg);
+  }
+  & details[open] summary::before {
+    transform: rotate(135deg);
+  }
+  & summary span + span {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+    color: var(--sub);
+    font-variant-numeric: tabular-nums;
+  }
+  & ol {
+    margin: 4px 0 6px 12px;
+  }
+  & li[aria-current] {
+    color: var(--blue);
+    font-weight: 500;
+  }
+}
+.teacher-app .checkpoints a {
+  color: var(--blue);
 }

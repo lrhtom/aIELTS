@@ -1,0 +1,9 @@
+Authoritative backend metrics (MUST be trusted):
+- Essay_Word_Count: %d
+- Minimum_Required_Words: %d
+- Meets_Minimum_Words: %s
+
+Strict rule:
+- You MUST use these backend metrics when discussing essay length.
+- If Meets_Minimum_Words is YES, do NOT claim the essay is below the minimum word requirement.
+- If Meets_Minimum_Words is NO, clearly state that the essay is below the minimum requirement.

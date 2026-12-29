@@ -86,69 +86,100 @@ func tutorWebSearch(ctx context.Context, query string) ([]tutorReference, error)
 	return out, nil
 }
 
-func (s *Server) tutorWorkflow(ctx context.Context, c *gin.Context, model ielts.Model, proposal ielts.TutorReply, attempts *tutorAttempts) (gin.H, error) {
+// Build one of the same typed inputs as the practice pages. No arbitrary
+// workflow, model, owner or teacher-only mode is accepted from a tool call.
+func tutorWorkflowInput(proposal ielts.TutorReply) (string, ielts.WorkflowInput, error) {
+	var in ielts.WorkflowInput
+	first, body, ok := strings.Cut(proposal.Text, "\n")
+	first, body = strings.TrimSpace(first), strings.TrimSpace(body)
+	if proposal.Action != ielts.TutorWorkflow || !ok || first == "" || body == "" {
+		return "", in, ielts.ErrInput
+	}
+	switch proposal.Operation {
+	case "assess_writing":
+		in = ielts.WorkflowInput{Skill: "writing", Mode: "essay", Prompt: first, Answer: body}
+	case "assess_speaking":
+		in = ielts.WorkflowInput{Skill: "speaking", Mode: "oral", Prompt: first, Answer: body}
+	case "generate_practice":
+		switch first {
+		case "reading", "listening", "speaking", "writing":
+			return "generate", ielts.WorkflowInput{Skill: first, Topic: body, Config: map[string]any{}}, nil
+		}
+		return "", in, ielts.ErrInput
+	default:
+		return "", in, ielts.ErrInput
+	}
+	return "assess", in, nil
+}
+
+func (s *Server) tutorWorkflow(ctx context.Context, c *gin.Context, model ielts.Model, proposal ielts.TutorReply, attempts *tutorAttempts, report func(string) bool) (gin.H, error) {
 	user, ok := auth.CurrentUser(c)
 	if !ok {
 		return nil, errTutorDenied
 	}
-	// The model is pinned at turn start. Revocation or a model change cancels this
-	// additional, explicitly approved request instead of rerouting private material.
-	settings, _, err := s.readModels(ctx, user.ID)
+	operation, in, err := tutorWorkflowInput(proposal)
 	if err != nil {
 		return nil, err
 	}
-	live := settings.resolve(settings.Selected)
-	if live.Name != model.Name || live.Endpoint != model.Endpoint || live.Key != model.Key {
-		return nil, errTutorDenied
-	}
-	first, body, _ := strings.Cut(proposal.Text, "\n")
-	operation := "assess"
-	in := ielts.WorkflowInput{Prompt: strings.TrimSpace(first), Answer: strings.TrimSpace(body)}
-	switch proposal.Operation {
-	case "assess_writing":
-		in.Skill = "writing"
-	case "assess_speaking":
-		in.Skill = "speaking"
-	case "generate_practice":
-		operation = "generate"
-		in = ielts.WorkflowInput{Skill: strings.TrimSpace(first), Topic: strings.TrimSpace(body)}
-	default:
-		return nil, errTutorDenied
-	}
-	settle, err := s.reserveTutor(ctx, c, uuid.NewString(), len(proposal.Text)+2048)
-	if err != nil {
-		return nil, errTutorQuota
-	}
-	track := s.measureRequest(c, uuid.NewString(), user.ID, operation, &live)
 	var out ielts.Output
-	// Reserve once and retry only a rejected or definitely unsent request.
-	// An interrupted response may have already incurred a charge.
 	err = attempts.run(ctx, func() error {
-		if attempts.count > 1 {
-			current, _, e := s.readModels(ctx, user.ID)
-			if e != nil {
-				return errTutorDenied
-			}
-			selected := current.resolve(current.Selected)
-			if selected.Name != live.Name || selected.Endpoint != live.Endpoint || selected.Key != live.Key {
-				return errTutorDenied
-			}
+		settings, _, e := s.readModels(ctx, user.ID)
+		if e != nil {
+			return errTutorDenied
 		}
-		var e error
-		out, e = live.Run(ctx, operation, in)
+		live := settings.resolve(settings.Selected)
+		if live.Name != model.Name || live.Endpoint != model.Endpoint || live.Key != model.Key {
+			return errTutorDenied
+		}
+		if !report(tutorActivity(proposal)) {
+			return context.Canceled
+		}
+		requestID := uuid.NewString()
+		var settle func(int64)
+		var reserveErr error
+		job, e := s.claimWorkflow(ctx, user.ID, operation, live, in, "", func() bool {
+			settle, reserveErr = s.reserveTutor(ctx, c, requestID, len(proposal.Text)+2048)
+			return reserveErr == nil
+		})
+		if reserveErr != nil {
+			return errTutorQuota
+		}
+		if settle != nil && !job.claimed {
+			settle(1)
+		}
+		if e != nil {
+			return e
+		}
+		if !job.claimed {
+			out, e = s.awaitWorkflow(ctx, user.ID, job)
+			return e
+		}
+		track := s.measureRequest(c, requestID, user.ID, operation, &live)
+		out, e = s.executeWorkflow(ctx, job, operation, live, in, track)
+		if settle != nil {
+			settleTutorUsage(settle, *live.Tokens, e)
+		}
 		if e == nil || errors.Is(e, ielts.ErrNotSent) || errors.Is(e, ielts.ErrInput) || errors.Is(e, ielts.ErrUnavailable) {
 			return e
 		}
 		var status ielts.ProviderStatus
-		if errors.As(e, &status) {
+		if errors.As(e, &status) && status < 500 && status != 408 {
 			return e
 		}
-		return ielts.ErrUnknownDelivery
+		// A gateway error or a lost response may hide a completed, billable job.
+		// Only consult its receipt. Never re-submit the paid request.
+		job.ticket.State = 202
+		out, e = s.awaitWorkflow(ctx, user.ID, job)
+		if e != nil {
+			return ielts.ErrUnknownDelivery
+		}
+		return nil
 	})
-	settle(*live.Tokens)
-	track(err)
 	if err != nil {
 		return nil, err
+	}
+	if !report("organizing") {
+		return nil, context.Canceled
 	}
 	if operation == "assess" {
 		return gin.H{"feedback": out.Feedback, "skill": in.Skill}, nil

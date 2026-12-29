@@ -1504,7 +1504,7 @@ export const fr: LocaleCatalog = {
   'notetype.preview.back': 'Verso',
   'notetype.preview.unavailable': 'Sélectionnez un modèle pour en voir l\'aperçu.',
   'notetype.answer.title': 'Spécification de réponse',
-  'notetype.answer.hint': 'Avec « Aucun contrôle de réponse », la carte est auto-évaluée : vous la retournez et vous vous notez. Avec un contrôle (choix unique, nombre, …), engram corrige la réponse : liez chaque rôle du contrôle au champ qui le fournit et placez exactement un espace réservé de saisie sur le modèle recto.',
+  'notetype.answer.hint': 'Avec « Aucun contrôle de réponse », la carte est auto-évaluée : vous la retournez et vous vous notez. Avec un contrôle (choix unique, nombre, …), aIELTS corrige la réponse : liez chaque rôle du contrôle au champ qui le fournit et placez exactement un espace réservé de saisie sur le modèle recto.',
   'notetype.answer.none': 'Aucun contrôle de réponse',
   'notetype.answer.control.choice_single': 'Choix unique',
   'notetype.answer.control.choice_multi': 'Choix multiple',
@@ -1888,7 +1888,7 @@ export const fr: LocaleCatalog = {
   'note_edit.cloze_alternatives.unlinked_invalid_group_warning': 'Ce numéro de trou non associé contient des données non valides. Il est conservé jusqu\'à sa suppression explicite.',
   // ---- M20-3: built-in metadata field and the package export switch ----
   'package.export.include_engram_meta': 'Inclure les variantes de texte à trous',
-  'package.export.include_engram_meta_hint': 'Si cette option est désactivée, le paquet ne contient aucune variante de texte à trous et un nouvel import dans engram ne peut pas les restaurer.',
+  'package.export.include_engram_meta_hint': 'Si cette option est désactivée, le paquet ne contient aucune variante de texte à trous et un nouvel import dans aIELTS ne peut pas les restaurer.',
   'notetype.fields.meta_locked': 'Champ intégré : son nom et ses options sont fixes, et il stocke les variantes de texte à trous.',
   // ---- M21-1: deck card preview ----
   'deck.preview.open': 'Prévisualiser les cartes',

@@ -1,3 +1,5 @@
+import { readReport } from '../../../site/writingReport';
+import { recordAssessment } from '../../../site/assessmentHistory';
 import * as View from '../../../react/view';
 import './MockAnalysisPage.css';
 import { onDestroy } from '../../../react/view';
@@ -14,7 +16,7 @@ import WorkflowPipelineBar from '../../../components/site/WorkflowPipelineBar';
 import MockPaperView from './MockPaperView';
 import SpeakingFeedback from './SpeakingFeedback';
 import { SpeakingScoresView, TurnPronunciation } from './SpeakingScoresView';
-import { assessOral, assessmentInput } from './SpeakingSession';
+import { assessOral, assessmentInput, oralConfig, oralReport, answersFor } from './SpeakingSession';
 import WritingReport from './WritingReport';
 import WritingVisual from './WritingVisual';
 // Both views grade the selected response only after a click. Keep the target section
@@ -30,8 +32,9 @@ export function createMockReview(retryLimit: () => number) {
   async function review(section: ExamPart, task?: Attempt, index = 0) {
     if (pendingId.value || section.state === 'forfeited' || section.state === 'running' || section.state === 'ready') return;
     const oral = section.oral;
-    if (!task && (!oral || oral.feedback || !section.tasks.some((entry) => entry.response.trim()))) return;
-    if (task && (task.feedback || !task.response.trim())) return;
+    if (!task && (!oral || oralReport(oral.feedback).band !== null || !section.tasks.some((entry) => entry.response.trim()))) return;
+    if (task && (!task.response.trim() || (task.feedback && (section.skill === 'speaking'
+      ? oralReport(task.feedback).band !== null : !!readReport(task.feedback, index === 0).overall)))) return;
     const id = task?.id ?? oral!.id;
     pendingId.value = id;
     error.value = '';
@@ -44,7 +47,7 @@ export function createMockReview(retryLimit: () => number) {
       let result;
       if (!task && oral) {
         const { prompt, answer } = assessmentInput(oral);
-        result = await assessOral(prompt, answer, csrfToken, signal, onUpdate, retryLimit());
+        result = await assessOral(prompt, answer, csrfToken, signal, onUpdate, retryLimit(), oralConfig(oral));
       } else if (!task) {
         return;
       } else if (draft) {
@@ -53,7 +56,9 @@ export function createMockReview(retryLimit: () => number) {
           { signal, csrfToken, onUpdate, maxRetries: retryLimit() },
         );
       } else if (section.skill === 'speaking') {
-        result = await assessOral(task.exercise.prompt, task.response, csrfToken, signal, onUpdate, retryLimit());
+        const turn = oral && answersFor(oral, index).at(-1);
+        const config = oral && turn ? oralConfig(oral, turn) : undefined;
+        result = await assessOral(task.exercise.prompt, task.response, csrfToken, signal, onUpdate, retryLimit(), config);
       } else {
         result = await runAssessWorkflow(
           section.skill,
@@ -68,7 +73,7 @@ export function createMockReview(retryLimit: () => number) {
       signal.throwIfAborted();
       if (!result.ok || !result.data) error.value = id;
       else if (task) task.feedback = result.data;
-      else if (oral) oral.feedback = result.data;
+      else if (oral) recordAssessment(oral, assessmentInput(oral).answer, result.data);
     } catch {
       if (!request.signal.aborted) error.value = id;
     } finally {

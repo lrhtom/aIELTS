@@ -13,6 +13,7 @@ export const destinations = new Map([
   ['study.batch', '/teacher'],
   ['study.update_todo', '/tasks'],
   ['study.schedule_review', '/tasks'],
+  ['study.generate_mock_sets', '/practice/ai/mock'],
   ['study.create_mock_exam', '/practice/ai/mock'],
   ['study.update_study_plan', '/vocabulary/plans'],
   ['study.add_vocabulary', '/vocabulary'],

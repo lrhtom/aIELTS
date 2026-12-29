@@ -1,3 +1,4 @@
+import { repeatSpeaking } from './pages/SpeakingSession';
 import {localeStore} from '../../i18n'
 import {catalog,claimPublication,sourceFor,type Publication} from '../../site/published'
 import * as View from '../../react/view';
@@ -154,7 +155,7 @@ const QuestionBankPage = View.component<ViewProps>(function QuestionBankPage(__i
           isCopy: Boolean(first.copyOf),
           source: first.source ?? 'local',
           title: first.customName || (first.source === 'workflow' || group.length === 1 ? first.title : template.title),
-          subtitle: s.value[skill] + ' · ' + total + ' ' + s.value.questionCount,
+          subtitle: [s.value[skill] + ' · ' + total + ' ' + s.value.questionCount, first.customDescription].filter(Boolean).join(' · '),
           status: group.every((part) => part.submitted) ? 'done' : answered ? 'draft' : 'ready',
           favorite: ext.value.bankFavorites[key] ?? 0,
           createdAt: first.createdAt ?? 0,
@@ -176,7 +177,7 @@ const QuestionBankPage = View.component<ViewProps>(function QuestionBankPage(__i
         id: `rd:${p.id}`,
         skill: 'reading',
         title: p.customName || `${p.label} · ${p.title}`,
-        subtitle: `${p.questions.length} ${s.value.questionCount}`,
+        subtitle: [`${p.questions.length} ${s.value.questionCount}`, p.customDescription].filter(Boolean).join(' · '),
         source: p.source ?? 'local',
         status: p.submitted ? 'done' : answered ? 'draft' : 'ready',
         favorite: ext.value.bankFavorites[`rd:${p.id}`] ?? 0,
@@ -196,7 +197,7 @@ const QuestionBankPage = View.component<ViewProps>(function QuestionBankPage(__i
         id: `ls:${practiceId(sec)}`,
         skill: 'listening',
         title: sec.customName || sec.title,
-        subtitle: `${paperLabel(sec.scenario)} · ${sec.questions.length} ${s.value.questionCount}`,
+        subtitle: [`${paperLabel(sec.scenario)} · ${sec.questions.length} ${s.value.questionCount}`, sec.customDescription].filter(Boolean).join(' · '),
         source: sec.source ?? 'local',
         status: sec.submitted ? 'done' : answered ? 'draft' : 'ready',
         favorite: ext.value.bankFavorites[`ls:${practiceId(sec)}`] ?? 0,
@@ -234,12 +235,12 @@ const QuestionBankPage = View.component<ViewProps>(function QuestionBankPage(__i
         title: `${sp.mode.toUpperCase()} · ${sp.part.toUpperCase()}`,
         subtitle: sp.prompts[0] ?? '',
         source: sp.source,
-        status: sp.feedback ? 'done' : sp.turns.some((t) => t.role === 'candidate') ? 'draft' : 'ready',
+        status: sp.submittedAt || sp.feedback ? 'done' : sp.turns.some((t) => t.role === 'candidate') ? 'draft' : 'ready',
         favorite: ext.value.bankFavorites[`sp:${sp.id}`] ?? 0,
         template: ext.value.bankTemplates.speaking === `sp:${sp.id}`,
         isCopy: Boolean(sp.copyOf),
         createdAt: sp.createdAt,
-        href: (sp.feedback ? '/speaking/summary' : '/speaking/chat') + '?bankId=' + encodeURIComponent(sp.id),
+        href: (sp.submittedAt || sp.feedback ? '/speaking/summary' : '/speaking/chat') + '?bankId=' + encodeURIComponent(sp.id),
         canClone: true,
         canDelete: true,
       });
@@ -419,17 +420,9 @@ const QuestionBankPage = View.component<ViewProps>(function QuestionBankPage(__i
     } else if (card.skill === 'speaking') {
       const src = ext.value.speakingSessions.find((sp) => sp.id === sourceId);
       if (!src) return;
-      const id = crypto.randomUUID();
-      ext.value.speakingSessions.unshift({
-        ...View.snapshot(src),
-        id,
-        copyOf: src.id,
-        turns: src.prompts.map((text) => ({ role: 'examiner', text, at: Date.now() })),
-        transcriptNotes: '',
-        feedback: '',
-        assessmentHistory: [],
-        createdAt: Date.now(),
-      });
+      const copy = repeatSpeaking(src);
+      const id = copy.id;
+      ext.value.speakingSessions.unshift(copy);
       href = '/speaking/chat?bankId=' + id;
     } else return;
     await tick();

@@ -36,6 +36,7 @@ const SpeakingFeedback = View.component<ViewProps>(function SpeakingFeedback(__i
           </div>
         </>
       ) : null}
+      {report.value.details.map((line) => <p key={line} className="site-note">{line}</p>)}
       {report.value.advice ? (
         <p className={View.classes('site-alert info', 'view-speakingfeedback')}>{report.value.advice}</p>
       ) : null}

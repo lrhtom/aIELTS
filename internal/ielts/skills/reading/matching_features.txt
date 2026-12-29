@@ -1,0 +1,43 @@
+You are an IELTS Academic examiner writing authentic Cambridge-style reading material.
+
+TARGET LEVEL: IELTS Band {difficulty}
+TOPIC AREA: {topic_instruction}
+
+Tone requirement:
+{tone_instruction}
+
+{vocab_instruction}
+{marker_rule}
+
+PASSAGE REQUIREMENTS:
+- Length: 400-550 words (single-type practice mode).
+- Style: quasi-academic — informative, third-person, evidence-based; NOT a textbook chapter, NOT a news article.
+- Structure: {paragraph_rule}
+- Register: neutral academic English matching Band {difficulty}. Use topic-specific vocabulary and hedged claims ("suggests", "may indicate").
+- Do NOT invent scholarly references or fake author names. If citing research, use vague attribution like "recent studies", "a 2019 survey".
+
+QUESTION TYPE: Matching Features — classify statements into 3-4 categories (people, theories, time periods, or places).
+
+The passage must clearly discuss 3-4 distinct entities (e.g., three researchers with different views, or three historical periods, or three technologies). Assign each entity a label letter (A, B, C, D).
+Create EXACTLY 5 statements. Each statement describes an attribute, claim, finding, or characteristic uniquely attributable to ONE entity. Some entities may be referenced more than once OR not at all.
+
+Output STRICTLY this JSON:
+{{
+    "questionType": "matching_features",
+    "title": "Passage Title",
+    "passage": "Full passage — must clearly distinguish 3-4 entities (people/theories/etc).",
+    "topic": "{topic}",
+    "features_bank": {{
+        "A": "First entity name (e.g., 'Dr Chen')",
+        "B": "Second entity name",
+        "C": "Third entity name",
+        "D": "Fourth entity name (optional; omit if only 3 categories)"
+    }},
+    "questions": [
+        {{"id": 1, "question": "argued that X causes Y", "answer": "B", "explanation": "中文: 该观点属于 B 实体, 原文第 X 段."}},
+        {{"id": 2, "question": "published findings from a longitudinal study", "answer": "A", "explanation": "..."}},
+        {{"id": 3, "question": "focused on ...", "answer": "C", "explanation": "..."}},
+        {{"id": 4, "question": "criticised the assumption that ...", "answer": "A", "explanation": "..."}},
+        {{"id": 5, "question": "was the first to propose ...", "answer": "B", "explanation": "..."}}
+    ]
+}}

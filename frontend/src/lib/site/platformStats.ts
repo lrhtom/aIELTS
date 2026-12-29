@@ -4,7 +4,8 @@ import { matchesAnswer } from './examReview';
 import { readReport } from './writingReport';
 import { oralReport } from '../views/site/pages/SpeakingSession';
 import { todayIsoDate } from './storage';
-import type { ExtendedSiteState, Skill, AssetTransaction } from './types';
+import type { StatementRow } from './assetHistory';
+import type { ExtendedSiteState, Skill } from './types';
 export type Result = {
   skill: Skill;
   title: string;
@@ -42,7 +43,7 @@ export function practiceResults(study: Study, ext: ExtendedSiteState) {
       const done = items.every((p) => p.submitted);
       const qs = items.flatMap((p) => [...p.questions]).filter((q) => q.answer);
       const score =
-        done && qs.length ? qs.filter((q) => matchesAnswer(q, answers[q.id])).length + ' / ' + qs.length : undefined;
+        done && qs.length ? qs.filter((q) => matchesAnswer(q, answers[q.id], skill)).length + ' / ' + qs.length : undefined;
       rows.set(skill + id, {
         skill,
         title: first.customName || first.title,
@@ -89,12 +90,12 @@ export function accountDate(date: Date, zone?: string) {
     return date.toISOString().slice(0, 10);
   }
 }
-export function ledger(balance: number, all: AssetTransaction[], from: string, to: string, zone?: string) {
+export function ledger(balance: number, all: StatementRow[], from: string, to: string, zone?: string, currency: StatementRow['currency'] = 'AT_COIN') {
   let closing = balance,
     income = 0,
     expense = 0;
   const rows = all.filter((row) => {
-    if (row.currency !== 'AT_COIN') return false;
+    if (row.currency !== currency) return false;
     const date = accountDate(new Date(row.createdAt), zone);
     if (to && date > to) {
       closing -= row.delta;

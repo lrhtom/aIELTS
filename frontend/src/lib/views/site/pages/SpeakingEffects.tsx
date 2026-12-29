@@ -7,10 +7,11 @@ import { speechText as t } from '../../../i18n/speechAudio';
 import { requestSpeech } from '../../../site/speechAudio';
 import { applyFilters, playNoise } from './SpeakingAudio';
 
-type Props = { text: string; modifiers: Record<string, string[]> };
+type Props = { recording?: boolean; text: string; modifiers: Record<string, string[]> };
 
 export default View.component<Props>(function SpeakingEffects(input) {
   const text = View.prop(input, 'text');
+  const recording = View.prop(input, 'recording');
   const modifiers = View.prop(input, 'modifiers');
   const error = View.state('');
   const playing = View.state(false);
@@ -83,6 +84,15 @@ export default View.component<Props>(function SpeakingEffects(input) {
       }
     }
   }
+  let cachedText = text.value;
+  View.watch(() => {
+    if (cachedText !== text.value) {
+      stop();
+      cached = undefined;
+      cachedText = text.value;
+    }
+    if (recording.value) stop();
+  });
   View.onDestroy(() => {
     stop();
     mute();
@@ -95,7 +105,7 @@ export default View.component<Props>(function SpeakingEffects(input) {
         </button>
       )}
       {modifiers.value.audioquality && (
-        <button className="site-btn sm" onClick={play}>
+        <button className="site-btn sm" disabled={recording.value} onClick={play}>
           {playing.value ? s.value.stopAudio : p.value.filtered}
         </button>
       )}

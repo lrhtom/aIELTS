@@ -1,9 +1,11 @@
 import type { WritingTaskDraft, WritingTask1Type, WritingTask2Type, WritingLessonRecord } from './types';
 import { runDeterministicWorkflow, type WorkflowCallback } from './workflows';
+import { category, chartType, drillTopics, essayType, language, minimumWords, pick } from './writingOptions';
+import { countWords } from './storage';
 
 export const visuals: WritingTask1Type[] = ['line', 'bar', 'pie', 'horizontal', 'table', 'mixed', 'map', 'flowchart'];
 export const essays: WritingTask2Type[] = ['opinion_agree', 'opinion_discuss', 'opinion_advantages', 'report', 'mixed', 'innovation'];
-export const topics = ['all', 'education', 'technology', 'culture', 'urbanization', 'government', 'environment', 'media', 'society', 'abstract'];
+export const topics = ['all', ...drillTopics];
 
 type Settings = {
  jobId?:string;
@@ -15,7 +17,7 @@ type Settings = {
 
 type Question = Pick<WritingTaskDraft, 'prompt' | 'chartLabels' | 'chartSeries' | 'table' | 'flowchartSteps' | 'mapSvgNote'>;
 type Task = { kind: 'task1'; subType: WritingTask1Type } | { kind: 'task2'; subType: WritingTask2Type };
-type Lesson = Pick<WritingLessonRecord, 'kind' | 'title' | 'viewpoint' | 'customInstructions' | 'imageBase64'>;
+type Lesson = Pick<WritingLessonRecord, 'kind' | 'title' | 'viewpoint' | 'customInstructions' | 'imageBase64' | 'lang'>;
 
 function string(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
@@ -29,9 +31,6 @@ function record(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
 }
 
-function pick(items: string[]): string {
-  return items[Math.floor(Math.random() * items.length)]!;
-}
 
 export function parseQuestion(raw: unknown, kind: string, type: string): Question | null {
   if (!record(raw) || !string(raw.prompt)) return null;
@@ -91,6 +90,7 @@ function sampleVisual(type: string): Question {
 }
 
 const examples: Record<string, string> = {
+  innovation: 'allocating public space for autonomous delivery robots',
   education: 'providing free university education', technology: 'automating public services',
   culture: 'making museum entry free', urbanization: 'building high-rise housing',
   government: 'funding public transport', environment: 'banning single-use plastics',
@@ -113,15 +113,18 @@ function sampleEssay(topic: string, type: string): Question {
 
 export async function createWritingDraft(task: Task, topic: string, customInstructions: string, settings: Settings | null): Promise<WritingTaskDraft | null> {
   const kind = task.kind;
-  const subType = task.subType === 'random' ? pick(kind === 'task1' ? visuals : essays)
-    : task.subType === 'opinion' ? pick(essays.slice(0, 3)) : task.subType;
-  if (kind === 'task2' && topic === 'all') topic = pick(topics.slice(1));
+  const subType = task.kind === 'task1' ? chartType(task.subType) : essayType(task.subType);
+  const topicCategory = kind === 'task2' ? category(topic) : undefined;
+  if (kind === 'task2' && !settings && (topicCategory === 'all' || topicCategory === 'random')) topic = pick(drillTopics);
   let question: Question;
   if (settings) {
     if (subType === 'map') customInstructions = [customInstructions, mapFormat].filter(Boolean).join('\n');
     const result = await runDeterministicWorkflow({
       ...settings, endpoint: '/api/v1/workflows/generate', workflowId: 'generate:writing',
-      input: { skill: 'writing', topic, config: { mode: 'exercise', kind, subType, topic, customInstructions } },
+      input: { skill: 'writing', topic, config: {
+        mode: 'exercise', kind, subType, topic, topicCategory, customInstructions,
+        lang: language(), minWords: minimumWords(kind),
+      } },
       validateInput: () => null, preparePayload: (input) => input,
       validateSchema: (raw) => parseQuestion(raw, kind, subType),
     });
@@ -131,7 +134,7 @@ export async function createWritingDraft(task: Task, topic: string, customInstru
     question = kind === 'task1' ? sampleVisual(subType) : sampleEssay(topic, subType);
   }
   return {
-    ...question, id: crypto.randomUUID(), taskKind: kind, subType, topic,
+    ...question, id: crypto.randomUUID(), taskKind: kind, subType, topic, topicCategory,
     response: '', updatedAt: Date.now(), submittedAt: null, feedback: '', source: settings ? 'workflow' : 'local',
   };
 }
@@ -146,7 +149,11 @@ export function generateLesson(lesson: Lesson, settings: Settings, stage:'outlin
   const topic = 'lesson:' + lesson.kind + ':' + title.slice(0, 180);
   return runDeterministicWorkflow({
     ...settings, workflowId: 'generate:writing', endpoint: '/api/v1/workflows/generate',
-    input: { skill: 'writing', topic, config: { mode: 'lesson', layout: stage==='outline'?'outline':'legacy',outline,...options, topic: title } },
+    input: { skill: 'writing', topic, config: {
+      mode: 'lesson', layout: stage === 'outline' ? 'outline' : 'legacy', outline, ...options, topic: title,
+      lang: options.lang ?? language(), minWords: minimumWords(lesson.kind),
+      viewpointEnabled: lesson.kind === 'task2' && !!lesson.viewpoint?.trim(),
+    } },
     validateInput: () => string(title) ? null : 'Missing title',
     preparePayload: (input) => input,
     validateSchema(raw) {
@@ -175,7 +182,13 @@ export function assessEssay(draft: WritingTaskDraft, settings: Settings) {
   const passage = JSON.stringify({ kind, subType, chartLabels, chartSeries, flowchartSteps, mapSvgNote: mapSvgNote || (subType === 'map' ? mapNote : undefined) });
   return runDeterministicWorkflow({
     ...settings, workflowId: 'assess:writing', endpoint: '/api/v1/workflows/assess',
-    input: { skill: 'writing', mode: 'essay', prompt: prompt || 'No prompt supplied. Assess language only.', passage, table, answer: response.trim(), config: { imageBase64 } },
+    input: {
+      skill: 'writing', mode: 'essay', prompt: prompt || 'No prompt supplied. Assess language only.', passage, table, answer: response.trim(),
+      config: {
+        kind, subType, topicCategory: draft.topicCategory, lang: language(), wordCount: countWords(response),
+        minWords: minimumWords(kind), imageBase64: kind === 'task1' ? imageBase64 : undefined,
+      },
+    },
     validateInput: (input) => input.answer ? null : 'Missing answer',
     preparePayload: (input) => input,
     validateSchema(raw) {
@@ -200,7 +213,7 @@ export async function generateDrill(questionCount: number, categories: string[],
   const result = await runDeterministicWorkflow({
     ...settings, workflowId: 'generate:opinion_drill', endpoint: '/api/v1/workflows/generate',
     input: { skill: 'writing', topic: 'Opinion drill', config: {
-      mode: 'opinion_drill', kind: 'task2', categories, questionCount, customInstructions: instructions,
+      mode: 'opinion_drill', kind: 'task2', categories, questionCount, customInstructions: instructions, lang: language(),
     } },
     validateInput: () => null,
     preparePayload: (input) => input,
@@ -217,6 +230,19 @@ export async function generateDrill(questionCount: number, categories: string[],
   return result.data ?? null;
 }
 
+export function assessDrill(prompt: string, answer: string, settings: Settings, questions?: string[]) {
+  return runDeterministicWorkflow({
+    ...settings, workflowId: 'assess:writing', endpoint: '/api/v1/workflows/assess',
+    input: {
+      skill: 'writing', prompt, answer: answer.trim(), passage: questions?.join('\n'),
+      config: { mode: 'opinion_drill', lang: language(), wordCount: countWords(answer), summary: !!questions },
+    },
+    validateInput: (input) => input.answer && input.prompt.trim() ? null : 'Missing prompt or answer',
+    preparePayload: (input) => input,
+    validateSchema: (raw) => record(raw) && string(raw.feedback) ? raw.feedback.trim() : null,
+  });
+}
+
 export function reviewChat(draft: WritingTaskDraft, summarize: boolean, settings: Settings) {
   const turns = draft.chatTurns ?? [];
   const dialogue = turns.map((turn) => turn.role + ': ' + turn.text);
@@ -229,7 +255,7 @@ export function reviewChat(draft: WritingTaskDraft, summarize: boolean, settings
     input: {
       skill: 'writing', mode: 'writing_chat', prompt: prompt + ' Topic: ' + draft.prompt, answer,
       passage: summarize ? undefined : dialogue.slice(0, -1).join('\n'),
-      config: { vocabulary: draft.chatVocabulary, imageBase64: summarize ? undefined : turns.at(-1)?.imageBase64 },
+      config: { lang: language(), vocabulary: draft.chatVocabulary, imageBase64: summarize ? undefined : turns.at(-1)?.imageBase64 },
     },
     validateInput: () => null,
     preparePayload: (input) => input,

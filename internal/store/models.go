@@ -322,6 +322,12 @@ type DeckGrant struct {
 	CreatedAt time.Time `gorm:"not null" json:"created_at"`
 }
 
+// Persisted membership values used by compatibility checks and data migration.
+const (
+	RoleEditor = "editor"
+	RoleReader = "reader"
+)
+
 func (DeckGrant) TableName() string { return "deck_grants" }
 
 // Media stores metadata only; the bytes live on the local filesystem, with the path determined by sha256.

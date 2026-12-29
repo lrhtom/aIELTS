@@ -39,10 +39,12 @@ describe('Speaking practice', () => {
     appendAnswer(session, 73400);
     expect(oralConfig(session)).toEqual({
       part: 'full',
+      summary: true,
       unanswered: [3],
       recordedSeconds: [{ question: 2, seconds: 73 }],
     });
-    expect(oralConfig(session, undefined, 'part1')).toEqual({ part: 'part1', unanswered: [], recordedSeconds: [] });
+    expect(oralConfig(session, undefined, 'part1')).toEqual({ part: 'part1', summary: true, unanswered: [], recordedSeconds: [] });
+    expect(oralConfig(session, session.turns.find((turn) => turn.role === 'candidate'))?.summary).toBe(false);
     expect(partReports(session).map((r) => r.answer)).toEqual(['#1 In the city.', '#2 The park is quiet.', '']);
     expect(session.feedback).toBe('');
     expect(session.partFeedback).toEqual({ part3: 'existing' });
@@ -50,6 +52,7 @@ describe('Speaking practice', () => {
     session.continuedPart3 = true;
     session.prompts = ['A park', 'Part 3 · Green spaces?'];
     openPrompt(session, 1);
+    expect(oralConfig(session, session.turns.find((turn) => turn.role === 'candidate'))?.summary).toBe(false);
     expect(partReports(session).map((r) => r.part)).toEqual(['part2', 'part3']);
   });
 

@@ -19,20 +19,25 @@ type TutorQueue struct {
 }
 
 type TutorTask struct {
-	Thread  string   `json:"thread"`
-	ID      string   `json:"id"`
-	Goal    string   `json:"goal"`
-	Model   string   `json:"model"`
-	Status  string   `json:"status"`
-	Steps   []string `json:"steps"`
-	Outputs []string `json:"outputs"`
-	Result  string   `json:"result"`
-	Problem string   `json:"problem"`
-	Created int64    `json:"created"`
-	Updated int64    `json:"updated"`
+	MockSets  int      `json:"mockSets,omitempty"`
+	SavedSets int      `json:"savedSets,omitempty"`
+	Thread    string   `json:"thread"`
+	ID        string   `json:"id"`
+	Goal      string   `json:"goal"`
+	Model     string   `json:"model"`
+	Status    string   `json:"status"`
+	Steps     []string `json:"steps"`
+	Outputs   []string `json:"outputs"`
+	Result    string   `json:"result"`
+	Retries   int      `json:"retries,omitempty"`
+	Problem   string   `json:"problem"`
+	Created   int64    `json:"created"`
+	Updated   int64    `json:"updated"`
 }
 
 type TutorMailbox struct {
+	// Partial papers stay encrypted and are never included in progress responses.
+	MockParts    []json.RawMessage
 	UserID       uint64
 	Revision     uint64
 	Session      string

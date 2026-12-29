@@ -90,12 +90,12 @@ func (r TutorReply) ReadOnly() bool {
 }
 
 func parseTutorCall(id, name, args, answer, reasoningJSON string) (TutorReply, error) {
-	if len(id) > 256 || len(name) > 32 || len(args) > 16384 || len(answer) > tutorReplyBytes || strings.ContainsAny(id, "\r\n\x00") {
-		return TutorReply{}, errTutor
+	if len(id) > 256 || len(name) > 32 || len(args) > 16384 || len(answer) > MaxGenerationBytes || strings.ContainsAny(id, "\r\n\x00") {
+		return TutorReply{}, ErrTutorResponse
 	}
 	fields, err := tutorFields(args)
 	if err != nil {
-		return TutorReply{}, errTutor
+		return TutorReply{}, ErrTutorResponse
 	}
 	reply, err := validateTutorTool(name, fields, answer)
 	if err != nil {
@@ -105,8 +105,8 @@ func parseTutorCall(id, name, args, answer, reasoningJSON string) (TutorReply, e
 		id = "call_" + uuid.NewString()
 	}
 	call := tutorCall{id: id, name: name, args: args}
-	if reasoningJSON != "" && (json.Unmarshal([]byte(reasoningJSON), &call.reasoning) != nil || len(call.reasoning) > tutorReplyBytes) {
-		return TutorReply{}, errTutor
+	if reasoningJSON != "" && (json.Unmarshal([]byte(reasoningJSON), &call.reasoning) != nil || len(call.reasoning) > MaxGenerationBytes) {
+		return TutorReply{}, ErrTutorResponse
 	}
 	reply.call = call
 	return reply, nil
@@ -115,6 +115,7 @@ func parseTutorCall(id, name, args, answer, reasoningJSON string) (TutorReply, e
 // TutorTrace belongs to one in-flight request. It is never persisted in
 // TutorWindow or serialized to the browser.
 type TutorTrace struct {
+	Repair   bool
 	messages []openai.ChatCompletionMessageParamUnion
 	Final    bool
 }

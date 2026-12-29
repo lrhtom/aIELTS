@@ -1504,7 +1504,7 @@ export const ja: LocaleCatalog = {
   'notetype.preview.back': '裏面',
   'notetype.preview.unavailable': 'プレビューするテンプレートを選択してください。',
   'notetype.answer.title': '答えの仕様',
-  'notetype.answer.hint': '「答えのコントロールなし」では自己採点のカードとなり、めくって自分で評価します。コントロール（単一選択、数値など）を使うと engram が答えを採点します。コントロールの各ロールを値を与えるフィールドに割り当て、表面テンプレートにタイプ用のプレースホルダーをちょうど1つ置いてください。',
+  'notetype.answer.hint': '「答えのコントロールなし」では自己採点のカードとなり、めくって自分で評価します。コントロール（単一選択、数値など）を使うと aIELTS が答えを採点します。コントロールの各ロールを値を与えるフィールドに割り当て、表面テンプレートにタイプ用のプレースホルダーをちょうど1つ置いてください。',
   'notetype.answer.none': '答えのコントロールなし',
   'notetype.answer.control.choice_single': '単一選択',
   'notetype.answer.control.choice_multi': '複数選択',
@@ -1888,7 +1888,7 @@ export const ja: LocaleCatalog = {
   'note_edit.cloze_alternatives.unlinked_invalid_group_warning': 'この関連付けのない穴埋め番号には無効なデータが含まれています。明示的に削除するまで保持されます。',
   // ---- M20-3: built-in metadata field and the package export switch ----
   'package.export.include_engram_meta': '穴埋めの別解を含める',
-  'package.export.include_engram_meta_hint': 'オフにするとパッケージに穴埋めの別解が含まれず、engram に戻しても復元できません。',
+  'package.export.include_engram_meta_hint': 'オフにするとパッケージに穴埋めの別解が含まれず、aIELTS に戻しても復元できません。',
   'notetype.fields.meta_locked': '組み込みのフィールド。名前とオプションは固定で、穴埋めの別解を保存します。',
   // ---- M21-1: deck card preview ----
   'deck.preview.open': 'カードをプレビュー',

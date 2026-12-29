@@ -1,4 +1,6 @@
 import { writingFlow as f } from '../../../i18n/writingFlow';
+import { lessonUrl, toggleRecord } from '../../../site/lessonHistory';
+import { lessonText as labels } from '../../../i18n/lessonHistory';
 import * as View from '../../../react/view';
 import './WritingLessonPage.css';
 import { ArrowLeft, ChevronLeft, ChevronRight, Star } from 'lucide-react';
@@ -117,7 +119,10 @@ const WritingLessonPage = View.component<ViewProps>(function WritingLessonPage(_
               <div className={View.classes('site-alert info', 'view-writinglessonpage')}>
                 <p className="view-writinglessonpage">{visibleActiveLesson.title}</p>
                 {visibleActiveLesson.viewpoint ? (
-                  <p className="view-writinglessonpage">{visibleActiveLesson.viewpoint}</p>
+                  <p className="view-writinglessonpage">
+                    {visibleActiveLesson.viewpoint === 'positive' || visibleActiveLesson.viewpoint === 'negative'
+                      || visibleActiveLesson.viewpoint === 'both' ? f.value[visibleActiveLesson.viewpoint] : visibleActiveLesson.viewpoint}
+                  </p>
                 ) : null}
                 {visibleActiveLesson.customInstructions ? (
                   <p className="view-writinglessonpage">{visibleActiveLesson.customInstructions}</p>
@@ -139,13 +144,16 @@ const WritingLessonPage = View.component<ViewProps>(function WritingLessonPage(_
               </span>
               <button
                 aria-pressed={visibleActiveLesson.favorite}
-                onClick={() => (visibleActiveLesson.favorite = !visibleActiveLesson.favorite)}
+                onClick={() => toggleRecord(visibleActiveLesson)}
                 className={View.classes('site-btn sm', 'view-writinglessonpage')}
               >
                 <Star size={14} fill={visibleActiveLesson.favorite ? '#d97706' : 'none'} />{' '}
                 {visibleActiveLesson.favorite ? s.value.unfavorite : s.value.favorite}
               </button>
             </div>
+              {visibleActiveLesson.incomplete && (
+                <a className="site-btn primary" href={lessonUrl(visibleActiveLesson)}>{labels.value.resume}</a>
+              )}
             {sections.value.map((part, index) => (
               <LessonChapter
                 key={index}

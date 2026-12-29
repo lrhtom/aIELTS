@@ -1,0 +1,57 @@
+You are an IELTS Listening examiner writing authentic Cambridge-style listening material.
+
+TARGET LEVEL: IELTS Band {difficulty}
+SCENARIO: {scenario_instruction}
+SPEAKERS: {speakers_desc}
+
+Tone requirement:
+{tone_instruction}
+
+{vocab_instruction}
+{marker_rule}
+
+PASSAGE (audio transcript) REQUIREMENTS:
+- Length: {length_desc}
+- Natural spoken register — contractions ("I've", "that's"), filler words sparingly ("well", "actually", "let me see"), self-corrections where appropriate ("no, sorry, it's actually...").
+- For multi-speaker sections, prefix each turn with a bracketed speaker label on its own line: "[SPEAKER_A]", "[SPEAKER_B]". Do NOT invent character names inside the label — keep them as A/B/C.
+- Never use words like "blank" or "underscore" that would give away answers.
+- Numbers, dates, addresses, and spellings should be pronounced as they would be on tape (e.g., "double four seven" for 447).
+
+SECTION 3 of IELTS Listening full test.
+QUESTION MIX:
+  - Questions 1-5: MULTIPLE CHOICE (EXACTLY 3 options each — authentic IELTS Listening is "A, B or C")
+  - Questions 6-10: MATCHING (match items to options bank A-G)
+CONTEXT: An educational conversation — tutorial, project meeting, or peer discussion. Speakers should express opinions and disagree politely.
+
+For MCQ, correct option MUST be listed FIRST in options array (1 correct + 2 distractors that are genuinely discussed then rejected in the conversation). For Matching, provide 5 items + 7 options (A-G).
+
+Output STRICTLY this JSON:
+{{
+    "type": "section",
+    "sectionNum": 3,
+    "sectionType": "mixed",
+    "title": "Section 3 - <topic>",
+    "scenario": "{scenario_key}",
+    "passage": "Full audio transcript with [SPEAKER_A] / [SPEAKER_B] / [SPEAKER_C] labels.",
+    "subsections": [
+        {{
+            "type": "multiple_choice",
+            "instructions": "Questions 1-5: Choose the correct letter, A, B or C.",
+            "startId": 1,
+            "endId": 5,
+            "questions": [
+                {{"id": 1, "question": "...", "options": ["CORRECT first", "d1", "d2"], "explanation": "中文."}}
+            ]
+        }},
+        {{
+            "type": "matching",
+            "instructions": "Questions 6-10: Match each item to the correct opinion A-G.",
+            "startId": 6,
+            "endId": 10,
+            "options_bank": {{"A": "...", "B": "...", "C": "...", "D": "...", "E": "...", "F": "...", "G": "..."}},
+            "questions": [
+                {{"id": 6, "question": "Item 1", "answer": "A", "explanation": "..."}}
+            ]
+        }}
+    ]
+}}

@@ -3,13 +3,10 @@ import './DashboardPage.css';
 import { SyncMessage } from '../../components/site/PracticeInsights';
 import { practiceResults, accountDate } from '../../site/platformStats';
 import { authStore } from '../../auth';
-import { updateWallet } from '../../site/backend';
-import { localeStore } from '../../i18n';
+import { DailyCheckin } from '../../components/site/DailyCheckin';
 import {
   ArrowRight,
   BookOpen,
-  CalendarCheck2,
-  Check,
   Clock3,
   GraduationCap,
   Headphones,
@@ -23,8 +20,6 @@ import {
 import { siteText as s } from '../../i18n/site';
 import type { SitePage } from '../../site/navigation';
 import {
-  claimIdempotencyKey,
-  computeCheckinBonus,
   computeStreak,
   daysUntilDate,
   todayIsoDate,
@@ -39,7 +34,6 @@ type ViewProps = {
   authenticated?: boolean;
 };
 const DashboardPage = View.component<ViewProps>(function DashboardPage(__input) {
-  const failed = View.state(false);
   const study = View.prop(__input, 'study');
   const ext = View.prop(__input, 'ext');
   const goto = View.prop(__input, 'goto');
@@ -48,12 +42,20 @@ const DashboardPage = View.component<ViewProps>(function DashboardPage(__input) 
   const shortcutLabel = View.state('');
   const shortcutHref = View.state('');
   const shortcutErr = View.state('');
-  const checkinMsg = View.state('');
 
-  const today = accountDate(new Date(), authStore.value.user?.timezone);
+  const day = () => accountDate(new Date(), authStore.value.user?.timezone);
+  const today = View.state(day());
+  View.onMount(() => {
+    const refresh = () => { today.value = day(); };
+    const timer = setInterval(refresh, 30000);
+    window.addEventListener('focus', refresh);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+    };
+  });
   const checkedSet = View.computed(() => new Set(ext.value.checkins.map((c) => c.date)));
-  const alreadyCheckedIn = View.computed(() => checkedSet.value.has(today));
-  const streak = View.computed(() => computeStreak(checkedSet.value, today));
+  const streak = View.computed(() => computeStreak(checkedSet.value, today.value));
   const countdown = View.computed(() => daysUntilDate(ext.value.goals.examDate));
 
   const dueCount = View.computed(() => {
@@ -79,7 +81,7 @@ const DashboardPage = View.component<ViewProps>(function DashboardPage(__input) 
       secs: number;
     }[] = [];
     for (let i = 13; i >= 0; i--) {
-      const d = new Date();
+      const d = new Date(today.value + 'T12:00:00');
       d.setDate(d.getDate() - i);
       const iso = todayIsoDate(d);
       const rec = ext.value.checkins.find((c) => c.date === iso);
@@ -117,44 +119,6 @@ const DashboardPage = View.component<ViewProps>(function DashboardPage(__input) 
     },
   ];
 
-  async function doCheckin() {
-    if (alreadyCheckedIn.value) return;
-    if (authenticated.value) {
-      failed.value = false;
-      try {
-        const difference = await updateWallet(ext.value, {
-          action: 'checkin',
-          date: today,
-        });
-        if (difference !== null) checkinMsg.value = '+' + difference.toLocaleString() + ' AT';
-      } catch {
-        failed.value = true;
-      }
-      return;
-    }
-    const key = `checkin:${today}`;
-    if (!claimIdempotencyKey(ext.value, key)) return;
-    const nextStreak = streak.value + 1;
-    const bonus = computeCheckinBonus(nextStreak);
-    ext.value.checkins.push({ date: today, makeup: false, bonus });
-    if (nextStreak % 30 === 0) {
-      const item = ext.value.backpack.find((b) => b.itemType === 'MAKEUP_CARD');
-      if (item) item.count += 1;
-      else ext.value.backpack.push({ itemType: 'MAKEUP_CARD', count: 1 });
-    }
-    ext.value.atBalance += bonus;
-    ext.value.transactions.unshift({
-      id: crypto.randomUUID(),
-      createdAt: Date.now(),
-      delta: bonus,
-      currency: 'AT_COIN',
-      reason: `Daily check-in (streak ${nextStreak})`,
-      idempotencyKey: key,
-      source: 'checkin',
-    });
-    checkinMsg.value = `+${bonus.toLocaleString()} AT`;
-  }
-
   function addShortcut() {
     const label = shortcutLabel.value.trim();
     const href = shortcutHref.value.trim();
@@ -181,43 +145,13 @@ const DashboardPage = View.component<ViewProps>(function DashboardPage(__input) 
           </p>
         </div>
         <div className={View.classes('site-row', 'view-dashboardpage')}>
-          <button
-            disabled={alreadyCheckedIn.value}
-            onClick={doCheckin}
-            className={View.classes('site-btn primary', 'view-dashboardpage')}
-          >
-            {alreadyCheckedIn.value ? (
-              <>
-                <Check size={16} />
-                {s.value.checkedIn}
-              </>
-            ) : (
-              <>
-                <CalendarCheck2 size={16} />
-                {s.value.checkinNow}
-              </>
-            )}
-          </button>
           <a href="/teacher" className={View.classes('site-btn', 'view-dashboardpage')}>
             <GraduationCap size={16} />
             {s.value.goTutor}
           </a>
         </div>
       </div>
-      {failed.value ? (
-        <div role="alert" className={View.classes('site-alert error', 'view-dashboardpage')}>
-          {localeStore.value.startsWith('zh')
-            ? '签到未确认，请刷新后重试。'
-            : 'Check-in unconfirmed. Refresh and retry.'}
-        </div>
-      ) : null}
-      {checkinMsg.value ? (
-        <div role="status" className={View.classes('site-alert info', 'view-dashboardpage')}>
-          {s.value.checkedIn}
-          {' · '}
-          {checkinMsg.value}
-        </div>
-      ) : null}
+      {authenticated.value && <DailyCheckin key={today.value} ext={ext.value} today={today.value} streak={streak.value} />}
       <div className={View.classes('site-stat-bar', 'view-dashboardpage')}>
         <div className={View.classes('site-stat', 'view-dashboardpage')}>
           <span className="view-dashboardpage">{s.value.examCountdown}</span>
@@ -246,7 +180,7 @@ const DashboardPage = View.component<ViewProps>(function DashboardPage(__input) 
           <strong className="view-dashboardpage">{ext.value.goals.targetOverall.toFixed(1)}</strong>
           <span className={View.classes('sub-hint', 'view-dashboardpage')}>
             {ext.value.goals.dailyMinutes}
-            {' min / day'}
+            {' '}{s.value.minutesPerDay}
           </span>
         </div>
         <div className={View.classes('site-stat', 'view-dashboardpage')}>
@@ -268,7 +202,7 @@ const DashboardPage = View.component<ViewProps>(function DashboardPage(__input) 
             {' / '}
             {completedCount.value}
           </strong>
-          <span className={View.classes('sub-hint', 'view-dashboardpage')}>{s.value.localBadge}</span>
+          <span className={View.classes('sub-hint', 'view-dashboardpage')}>{authenticated.value ? <a href="/practice/ai/bank">{s.value.collection}</a> : s.value.localBadge}</span>
         </div>
       </div>
       <div className={View.classes('site-section', 'view-dashboardpage')}>

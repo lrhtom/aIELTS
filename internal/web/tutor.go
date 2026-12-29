@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/subtle"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/url"
 	"os"
@@ -71,7 +72,7 @@ func (s *Server) agentSocket(c *gin.Context) {
 		// Bound the entire inbound turn, including handshake and approval.
 		decoder := json.NewDecoder(io.LimitReader(ws, 1<<20))
 		decoder.DisallowUnknownFields()
-		deadline := time.Now().Add(4 * time.Minute)
+		deadline := time.Now().Add(2 * time.Hour)
 		if session.ExpiresAt.Before(deadline) {
 			deadline = session.ExpiresAt
 		}
@@ -136,6 +137,22 @@ func (s *Server) agentSocket(c *gin.Context) {
 			send(gin.H{"id": 3, "error": gin.H{"code": -32002, "message": "Tutor input too long"}})
 			return
 		}
+		// Newly created threads have server-issued UUIDs and cannot be resumed
+		// until their first turn is stored. Existing threads need a shared lease.
+		release := func() {}
+		if rev != 0 {
+			release, err = s.holdTutorThread(ctx, user.ID, id, cancel)
+			if err == nil {
+				defer release()
+				err = s.checkTutorThread(ctx, user.ID, id, rev)
+			}
+			if err != nil {
+				if errors.Is(err, errTutorThreadBusy) {
+					send(gin.H{"id": 3, "error": gin.H{"code": -32005, "message": "Conversation busy"}})
+				}
+				return
+			}
+		}
 		if init.Params.ClientInfo.Name == "aielts" && init.Params.ClientInfo.Version == "1.0.0" {
 			// Old tabs cannot answer a read challenge. Show a refresh notice before
 			// sending anything to a provider, even if the old tab cannot parse new errors.
@@ -195,15 +212,24 @@ func (s *Server) agentSocket(c *gin.Context) {
 		}()
 		// Only stable presentation categories cross this channel, never a tool
 		// name, arguments, retrieved data or an internal failure message.
-		activity := func(phase string) bool {
+		activity := func(phase, subject string) bool {
 			if phase == "" {
 				return true
 			}
 			return send(gin.H{"method": "item/activity", "params": gin.H{
-				"threadId": id, "turnId": turn, "phase": phase,
+				"threadId": id, "turnId": turn, "phase": phase, "subject": subject,
 			}})
 		}
-		attempts := tutorAttempts{active: stillActive, wait: tutorBackoff, retrying: func() bool { return activity("retrying") }}
+		var operation ielts.TutorReply
+		report := func(proposal ielts.TutorReply) bool {
+			operation = proposal
+			return activity(tutorActivity(proposal), tutorSubject(proposal))
+		}
+		attempts := tutorAttempts{active: stillActive, wait: tutorBackoff, retrying: func(n int) bool {
+			return send(gin.H{"method": "item/activity", "params": gin.H{
+				"threadId": id, "turnId": turn, "phase": "retrying", "subject": tutorSubject(operation), "retry": n,
+			}})
+		}}
 		approve := func(proposal ielts.TutorReply) (bool, error) {
 			if !stillActive() {
 				return false, context.Canceled
@@ -251,8 +277,13 @@ func (s *Server) agentSocket(c *gin.Context) {
 			}
 		}
 		agent := tutorAgent{attempts: &attempts, approve: approve}
-		agent.lookup = func(proposal ielts.TutorReply) (any, error) {
-			if !activity(tutorActivity(proposal)) {
+		agent.lookup = func(proposal ielts.TutorReply) (result any, failure error) {
+			defer func() {
+				if failure != nil && ctx.Err() == nil {
+					activity("failed", tutorSubject(proposal))
+				}
+			}()
+			if !report(proposal) {
 				return nil, context.Canceled
 			}
 			switch proposal.Action {
@@ -284,8 +315,18 @@ func (s *Server) agentSocket(c *gin.Context) {
 				return nil, ctx.Err()
 			}
 		}
+		mockSets := requestedMockSets(input.Text)
 		first := true
 		agent.decide = func(trace ielts.TutorTrace, prompt int) (ielts.TutorReply, error) {
+			if first && mockSets > 0 {
+				// A bounded batch needs a single learner approval, not competing
+				// paid tool proposals. No provider call is needed to build the preview.
+				first = false
+				settle(1)
+				model.Tokens = new(int64)
+				return mockProposal(mockSets), nil
+			}
+			operation = ielts.TutorReply{}
 			requestID := c.Writer.Header().Get("X-Request-ID")
 			if !first {
 				current, _, e := s.readModels(ctx, user.ID)
@@ -308,7 +349,7 @@ func (s *Server) agentSocket(c *gin.Context) {
 			first = false
 			track := s.measureRequest(c, requestID, user.ID, "tutor", &model)
 			step, e := model.TutorStep(ctx, window.Messages, trace, delta)
-			settle(*model.Tokens)
+			settleTutorUsage(settle, *model.Tokens, e)
 			if e != ielts.ErrUnavailable {
 				track(e)
 			}
@@ -319,7 +360,7 @@ func (s *Server) agentSocket(c *gin.Context) {
 			return
 		}
 		if err != nil {
-			reason, _ := tutorReason(err)
+			reason := attempts.message(err)
 			send(gin.H{"id": 3, "error": gin.H{"code": -32004, "message": reason}})
 			return
 		}
@@ -328,7 +369,7 @@ func (s *Server) agentSocket(c *gin.Context) {
 		var background *store.TutorMailbox
 		switch proposal.Action {
 		case "", ielts.TutorPanel:
-			if !activity(tutorActivity(proposal)) {
+			if !report(proposal) {
 				return
 			}
 			if proposal.Action == "" {
@@ -336,12 +377,15 @@ func (s *Server) agentSocket(c *gin.Context) {
 			}
 			if proposal.Operation == "long_task" {
 				if attempts.count != 0 || len(proposal.Related) != 0 {
+					activity("failed", tutorSubject(proposal))
 					answer = "请直接告诉我完整的学习目标。 / Please provide the complete study goal."
 					break
 				}
 				background, answer = s.planBackground(ctx, user.ID, session.ID, id, turn, input.Text, settings.Selected, model)
 				if background != nil {
 					panel = gin.H{"operation": "long_task", "text": turn}
+				} else if !activity("failed", tutorSubject(proposal)) {
+					return
 				}
 				break
 			}
@@ -354,16 +398,36 @@ func (s *Server) agentSocket(c *gin.Context) {
 			if !approved {
 				panel = gin.H{"operation": "declined"}
 				answer = "[Cancelled]"
-			} else if !activity(tutorActivity(proposal)) {
-				return
+			} else if mockSets > 0 && proposal.Operation == mockOperation {
+				if !activity("planning", "mock") {
+					return
+				}
+				background, answer = s.planBackground(ctx, user.ID, session.ID, id, turn, input.Text, settings.Selected, model)
+				if background != nil {
+					setupMockSets(background, mockSets)
+					panel = gin.H{"operation": "long_task", "text": turn}
+				} else if !activity("failed", "mock") {
+					return
+				}
 			} else if proposal.Action == ielts.TutorWorkflow {
-				result, e := s.tutorWorkflow(ctx, c, model, proposal, &attempts)
+				operation = proposal
+				status := func(phase string) bool { return activity(phase, tutorSubject(proposal)) }
+				if !status("checking") {
+					return
+				}
+				result, e := s.tutorWorkflow(ctx, c, model, proposal, &attempts, status)
 				if e != nil {
+					if !activity("failed", tutorSubject(proposal)) {
+						return
+					}
 					answer = attempts.message(e)
 				} else {
 					panel = gin.H{"operation": proposal.Operation, "approved": true, "result": result}
 				}
 			} else {
+				if !report(proposal) {
+					return
+				}
 				op := proposal.Operation
 				if op == "" {
 					op = strings.TrimPrefix(proposal.Action, "study.")
@@ -401,6 +465,7 @@ func (s *Server) agentSocket(c *gin.Context) {
 		if !stillActive() || !send(gin.H{"method": "item/completed", "params": gin.H{"threadId": id, "turnId": turn, "item": gin.H{"type": "agentMessage", "id": itemID, "text": answer}}}) {
 			return
 		}
+		release()
 		send(gin.H{"method": "turn/completed", "params": gin.H{
 			"threadId": id, "turn": gin.H{"id": turn, "status": "completed"},
 			"panel": panel,

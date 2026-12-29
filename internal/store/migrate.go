@@ -862,3 +862,14 @@ func setVersion(tx *gorm.DB, version int) error {
 	}
 	return nil
 }
+
+// nextFreeSuffixedName returns the first "base (N)" candidate with N starting at 2 that taken does not hold.
+// It never returns base itself: callers use it when base is already taken or must not be written as the final name.
+func nextFreeSuffixedName(base string, taken map[string]bool) string {
+	for i := 2; ; i++ {
+		candidate := fmt.Sprintf("%s (%d)", base, i)
+		if !taken[candidate] {
+			return candidate
+		}
+	}
+}

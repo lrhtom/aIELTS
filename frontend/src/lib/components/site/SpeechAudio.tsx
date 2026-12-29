@@ -15,6 +15,8 @@ type ViewProps = {
   compact: boolean;
   useBrowser: () => void;
   motion?: ExaminerMotion;
+  onStart?: () => void;
+  onFinished?: () => void;
 };
 const SpeechAudio = View.component<ViewProps>(function SpeechAudio(__input) {
   const text = View.prop(__input, 'text');
@@ -22,6 +24,8 @@ const SpeechAudio = View.component<ViewProps>(function SpeechAudio(__input) {
   const compact = View.prop(__input, 'compact');
   const useBrowser = View.prop(__input, 'useBrowser');
   const motion = View.prop(__input, 'motion');
+  const onFinished = View.prop(__input, 'onFinished');
+  const onStart = View.prop(__input, 'onStart');
 
   const speed = View.state(1);
   const loading = View.state(false);
@@ -104,10 +108,10 @@ const SpeechAudio = View.component<ViewProps>(function SpeechAudio(__input) {
       </select>
       {url.value ? (
         <audio
-          onPlaying={() => motion.value?.talk(true)}
+          onPlaying={() => { motion.value?.talk(true); onStart.value?.(); }}
           onWaiting={() => motion.value?.talk(false)}
           onPause={() => motion.value?.talk(false)}
-          onEnded={() => motion.value?.talk(false)}
+          onEnded={() => { motion.value?.talk(false); onFinished.value?.(); }}
           onTimeUpdate={(event) => {
             const { currentTime, duration } = event.currentTarget;
             motion.value?.progress(text.value, currentTime, duration);

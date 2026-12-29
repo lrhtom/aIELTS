@@ -5,7 +5,7 @@ import { authStore } from '../auth';
 import type { Classroom, ExtendedSiteState } from './types';
 
 export class SiteError extends Error {
-  constructor(public status: number) { super('Site request failed'); }
+  constructor(public status: number, public rejected: string[] = []) { super('Site request failed'); }
 }
 
 export async function siteRequest<T>(path: string, body?: object, method = 'POST', signal?: AbortSignal): Promise<T> {
@@ -21,6 +21,10 @@ export async function siteRequest<T>(path: string, body?: object, method = 'POST
     cache: 'no-store', redirect: 'error', headers, signal,
     body: body ? JSON.stringify(body) : undefined,
   });
+  if (path === 'study' && res.status === 422) {
+    const body = await res.json().catch(() => null);
+    throw new SiteError(422, Array.isArray(body?.rejected) ? body.rejected : []);
+  }
   if (!res.ok) throw new SiteError(res.status);
   const value = await res.json();
   if (get(authStore).user?.id !== account || (value.account && value.account !== account)) throw new SiteError(401);

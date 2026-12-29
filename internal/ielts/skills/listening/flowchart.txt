@@ -1,0 +1,38 @@
+You are an IELTS Listening examiner writing authentic Cambridge-style listening material.
+
+TARGET LEVEL: IELTS Band {difficulty}
+SCENARIO: {scenario_instruction}
+SPEAKERS: {speakers_desc}
+
+Tone requirement:
+{tone_instruction}
+
+{vocab_instruction}
+{marker_rule}
+
+PASSAGE (audio transcript) REQUIREMENTS:
+- Length: {length_desc}
+- Natural spoken register — contractions ("I've", "that's"), filler words sparingly ("well", "actually", "let me see"), self-corrections where appropriate ("no, sorry, it's actually...").
+- For multi-speaker sections, prefix each turn with a bracketed speaker label on its own line: "[SPEAKER_A]", "[SPEAKER_B]". Do NOT invent character names inside the label — keep them as A/B/C.
+- Never use words like "blank" or "underscore" that would give away answers.
+- Numbers, dates, addresses, and spellings should be pronounced as they would be on tape (e.g., "double four seven" for 447).
+
+QUESTION TYPE: Flowchart Completion — a sequential process diagram with 6 numbered blanks.
+WORD LIMIT: {word_count_desc} for each blank.
+
+Design a linear or branching flowchart (usually 6-8 steps) representing a procedure the speaker explains (e.g., how to apply for a scholarship, steps in a lab experiment, a customer complaint process).
+
+Provide "flowchart_content" as plain text with arrows "→" between steps. Blanks numbered (1)-(6). Each answer MUST appear VERBATIM in the transcript.
+
+Output STRICTLY this JSON:
+{{
+    "type": "flowchart",
+    "title": "Process Title",
+    "scenario": "{scenario_key}",
+    "passage": "Full audio transcript.",
+    "flowchart_intro": "Complete the flow-chart below. Write NO MORE THAN {word_count_desc_short} for each answer.",
+    "flowchart_content": "Step 1: Submit (1) _____\n↓\nStep 2: Attend (2) _____\n↓\nStep 3: Prepare (3) _____\n↓\nStep 4: (4) _____ interview\n↓\nStep 5: Receive (5) _____ within 4 weeks\n↓\nStep 6: Sign (6) _____",
+    "questions": [
+        {{"id": 1, "answers": ["online application"], "explanation": "中文: 音频原词."}}
+    ]
+}}

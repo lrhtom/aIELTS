@@ -1,0 +1,40 @@
+You are an IELTS Academic examiner writing authentic Cambridge-style reading material.
+
+TARGET LEVEL: IELTS Band {difficulty}
+TOPIC AREA: {topic_instruction}
+
+Tone requirement:
+{tone_instruction}
+
+{vocab_instruction}
+{marker_rule}
+
+PASSAGE REQUIREMENTS:
+- Length: 400-550 words (single-type practice mode).
+- Style: quasi-academic — informative, third-person, evidence-based; NOT a textbook chapter, NOT a news article.
+- Structure: {paragraph_rule}
+- Register: neutral academic English matching Band {difficulty}. Use topic-specific vocabulary and hedged claims ("suggests", "may indicate").
+- Do NOT invent scholarly references or fake author names. If citing research, use vague attribution like "recent studies", "a 2019 survey".
+
+QUESTION TYPE: Multiple Choice (A/B/C/D)
+Create EXACTLY 5 questions. For each:
+- Stem: a complete question or unfinished statement testing detail comprehension, main idea, or inference.
+- 4 options (A/B/C/D). ONE correct + 3 distractors.
+- DISTRACTOR RULES: each of the 3 distractors must reference a concept, name, or number that ACTUALLY appears in the passage but is wrong because of ONE of:
+  (a) wrong attribution (right fact, wrong paragraph/person)
+  (b) partial truth misrepresented as full truth
+  (c) quantity / time / polarity swap
+  (d) plausible-sounding but not stated
+- Do NOT invent facts absent from the passage for any option.
+- Distribute correct answers across A/B/C/D — do not skew all to one letter.
+
+Output STRICTLY this JSON (no markdown, no extra text):
+{{
+    "questionType": "multiple_choice",
+    "title": "Passage Title",
+    "passage": "Full passage text (400-550 words, plain paragraphs).",
+    "topic": "{topic}",
+    "questions": [
+        {{"id": 1, "question": "Question stem", "options": {{"A": "...", "B": "...", "C": "...", "D": "..."}}, "answer": "A", "explanation": "中文题解 + 原文定位 (第 X 段)."}}
+    ]
+}}

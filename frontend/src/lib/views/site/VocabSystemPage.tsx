@@ -16,7 +16,10 @@ import {
 } from '../../site/fsrs';
 import { onMount } from '../../react/view';
 import { navigate, routeStore } from '../../router';
-import { rateWord, undoWord, answerGoal } from '../../site/planPractice';
+import VocabReadAloud from '../../components/site/VocabReadAloud';
+import VocabCopy from '../../components/site/VocabCopy';
+import { wordPracticeText } from '../../i18n/wordPractice';
+import { rateWord, undoWord, answerGoal, spellingOutcome, type CopyAnswer } from '../../site/planPractice';
 import { deckQuota } from '../../site/vocabSessions';
 import { wordKey, includesWord, parseCardBatch, makeCards, toggleFavorite, favoriteFirst, sortedWords,
   selectWords, transferWords, type SourceWord } from '../../site/vocabulary';
@@ -158,6 +161,8 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
   const descending = View.state(false);
   const admin = View.computed(() => authStore.value.user?.role === 'admin');
   const quick = View.state(false);
+  const assisted = View.state(false);
+  const retrySpelling = View.state(false);
   const favoritesOnly = View.state(false);
   const planPage = View.state(0);
   const choice = View.state('');
@@ -235,12 +240,8 @@ const extraCards = View.computed(() => parseCardBatch(append.value));
     void planId.value;
     void studyingPlanId.value;
     void reviewOnly.value;
-    quick.value = false;
+    resetAnswer();
     reviewIndex.value = 0;
-    choice.value = '';
-    revealed.value = false;
-    spellingInput.value = '';
-    spellingResult.value = 'idle';
     planPage.value = 0;
     planSearch.value = '';
     favoritesOnly.value = false;
@@ -509,12 +510,13 @@ const extraCards = View.computed(() => parseCardBatch(append.value));
 
   function resetAnswer() {
     choice.value = '';
+    assisted.value = retrySpelling.value = false;
     revealed.value = quick.value = false;
     spellingInput.value = '';
     spellingResult.value = 'idle';
   }
 
-  function ratePlanWord(rating: Rating, id: string, version: number) {
+  function ratePlanWord(rating: Rating, id: string, version: number, copy?: CopyAnswer) {
     const plan = activePlan.value;
     if (!plan || currentPlanWord.value?.id !== id || currentPlanWord.value.fsrs.version !== version) {
       errorMsg.value = sessionText.value.changed;
@@ -523,7 +525,7 @@ const extraCards = View.computed(() => parseCardBatch(append.value));
     if (reviewOnly.value) reviewIndex.value++;
     else {
       today.value = todayIsoDate();
-      const snap = rateWord(plan, id, version, rating, today.value, quick.value);
+      const snap = rateWord(plan, id, version, rating, today.value, quick.value, Date.now(), copy);
       if (!snap) { errorMsg.value = sessionText.value.changed; return; }
       ext.value.lastUndo = snap;
     }
@@ -541,8 +543,24 @@ const extraCards = View.computed(() => parseCardBatch(append.value));
 
   function checkSpelling() {
     if (!currentPlanWord.value || revealed.value || !spellingInput.value.trim()) return;
-    spellingResult.value = wordKey(spellingInput.value) === wordKey(currentPlanWord.value.word) ? 'ok' : 'bad';
-    revealed.value = true;
+    const result = spellingOutcome(spellingInput.value, currentPlanWord.value.word, assisted.value);
+    if (result === 'retry') {
+      spellingInput.value = '';
+      retrySpelling.value = true;
+      return;
+    }
+    retrySpelling.value = false;
+    spellingResult.value = result;
+    revealed.value = result !== 'idle';
+  }
+
+  function selfAssess(known: boolean) {
+    if (revealed.value || assisted.value || spellingInput.value.trim()) return;
+    if (known) {
+      quick.value = true;
+      spellingResult.value = 'ok';
+      revealed.value = true;
+    } else assisted.value = true;
   }
 
   onMount(() => {
@@ -552,13 +570,11 @@ const extraCards = View.computed(() => parseCardBatch(append.value));
       const target = event.target instanceof Element ? event.target : document.activeElement;
       if (target?.closest('textarea,select,[contenteditable],button,a,[role=dialog]')) return;
       const mode = studyMode.value;
-      if (mode === 'spelling' && !revealed.value && !spellingInput.value.trim() &&
+      if (mode === 'spelling' && !assisted.value && !revealed.value && !spellingInput.value.trim() &&
           (!target?.closest('input') || target.matches('[data-spelling]')) &&
           (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
         event.preventDefault();
-        quick.value = event.key === 'ArrowUp';
-        spellingResult.value = quick.value ? 'ok' : 'bad';
-        revealed.value = true;
+        selfAssess(event.key === 'ArrowUp');
         return;
       }
       if (target?.closest('input') || !['flashcard', 'simple_flashcard'].includes(mode)) return;
@@ -739,8 +755,8 @@ const extraCards = View.computed(() => parseCardBatch(append.value));
     }
     const visibleCurrentPlanWord = currentPlanWord.value;
     const shownVersion = visibleCurrentPlanWord?.fsrs.version ?? 0;
-    const rateShown = (rating: Rating) => visibleCurrentPlanWord &&
-      ratePlanWord(rating, visibleCurrentPlanWord.id, shownVersion);
+    const rateShown = (rating: Rating, copy?: CopyAnswer) => visibleCurrentPlanWord &&
+      ratePlanWord(rating, visibleCurrentPlanWord.id, shownVersion, copy);
     const visibleActivePlan = activePlan.value;
     const visibleActiveNb = activeNb.value;
     const visibleActiveDeck = activeDeck.value;
@@ -1061,11 +1077,7 @@ const extraCards = View.computed(() => parseCardBatch(append.value));
                                     <button
                                       onClick={() => {
                                         visibleActivePlan.studyMode = m.id;
-                                        quick.value = false;
-                                        revealed.value = false;
-                                        spellingResult.value = 'idle';
-                                        choice.value = '';
-                                        spellingInput.value = '';
+                                        resetAnswer();
                                       }}
                                       className={View.classes(
                                         'site-btn sm',
@@ -1079,7 +1091,26 @@ const extraCards = View.computed(() => parseCardBatch(append.value));
                                 </View.Fragment>
                               ))}
                             </div>
-                            {studyMode.value === 'gaze' && visibleCurrentPlanWord ? (
+                            {studyMode.value === 'read_aloud' && visibleCurrentPlanWord ? (
+                              <VocabReadAloud
+                                key={visibleCurrentPlanWord.id + ':' + shownVersion}
+                                word={visibleCurrentPlanWord}
+                                intervals={previewIntervals(visibleCurrentPlanWord.fsrs)}
+                                reviewOnly={reviewOnly.value}
+                                rate={rateShown}
+                              />
+                            ) : studyMode.value === 'copy' && visibleCurrentPlanWord ? (
+                              <VocabCopy
+                                key={visibleCurrentPlanWord.id + ':' + shownVersion}
+                                word={visibleCurrentPlanWord}
+                                remaining={Math.max(1, answerGoal(visibleActivePlan, visibleCurrentPlanWord, today.value)
+                                  - (visibleCurrentPlanWord.progress?.mode === 'copy' && visibleCurrentPlanWord.progress.day === today.value
+                                    ? visibleCurrentPlanWord.progress.correct : 0))}
+                                defaultDays={visibleActivePlan.copyReviewDays ?? 2}
+                                reviewOnly={reviewOnly.value}
+                                submit={(copy) => rateShown(3, copy)}
+                              />
+                            ) : studyMode.value === 'gaze' && visibleCurrentPlanWord ? (
                               <GazePractice
                                 labels={gazeText.value}
                                 site={s.value}
@@ -1104,11 +1135,11 @@ const extraCards = View.computed(() => parseCardBatch(append.value));
                                     </small>
                                     {studyMode.value === 'flashcard' && <small className="site-note">{sessionText.value.keys}</small>}
                                     {studyMode.value === 'spelling' && <small className="site-note">{sessionText.value.quick}</small>}
-                                    {!reviewOnly.value && ['spelling', 'copy', 'choice'].includes(studyMode.value) &&
+                                    {!reviewOnly.value && ['spelling', 'choice'].includes(studyMode.value) &&
                                       <small>{sessionText.value.position} {visibleCurrentPlanWord.progress?.mode === studyMode.value
                                         && visibleCurrentPlanWord.progress.day === today.value ? visibleCurrentPlanWord.progress.correct : 0}
                                         {' / '}{answerGoal(visibleActivePlan, visibleCurrentPlanWord, today.value)}</small>}
-                                    {studyMode.value === 'spelling' || studyMode.value === 'copy' ? (
+                                    {studyMode.value === 'spelling' ? (
                                       <>
                                         <p
                                           className="view-vocabsystempage"
@@ -1116,17 +1147,25 @@ const extraCards = View.computed(() => parseCardBatch(append.value));
                                         >
                                           {visibleCurrentPlanWord.meaning}
                                         </p>
-                                        {studyMode.value === 'copy' ? (
-                                          <div className={View.classes('site-pill', 'view-vocabsystempage')}>
-                                            {visibleCurrentPlanWord.word}
+                                        {assisted.value && !revealed.value && (
+                                          <div className="revealed view-vocabsystempage" role="status">
+                                            <strong>{visibleCurrentPlanWord.word}</strong>
+                                            <p>{retrySpelling.value ? wordPracticeText.value.wrong : wordPracticeText.value.repeat}</p>
                                           </div>
-                                        ) : null}
+                                        )}
+                                        {!assisted.value && !revealed.value && !spellingInput.value.trim() && (
+                                          <div className="site-row">
+                                            <button className="site-btn sm" onClick={() => selfAssess(true)}>{wordPracticeText.value.known}</button>
+                                            <button className="site-btn sm" onClick={() => selfAssess(false)}>{wordPracticeText.value.unknown}</button>
+                                          </div>
+                                        )}
                                         <div
                                           className={View.classes('site-row', 'view-vocabsystempage')}
                                           style={View.style('width:min(360px,100%);')}
                                         >
                                           <input
                                             data-spelling=""
+                                            autoComplete="off" autoCapitalize="none" spellCheck={false}
                                             disabled={revealed.value}
                                             placeholder={s.value.wordInput}
                                             onKeyDown={(e) => {
@@ -1250,7 +1289,7 @@ const extraCards = View.computed(() => parseCardBatch(append.value));
                                             >
                                               {s.value.nextPage}
                                             </button>
-                                          ) : ['spelling', 'copy', 'choice'].includes(studyMode.value) ? (
+                                          ) : ['spelling', 'choice'].includes(studyMode.value) ? (
                                             <button className="site-btn primary sm" onClick={() => {
                                               const correct = studyMode.value === 'choice' ? choice.value === visibleCurrentPlanWord.meaning : spellingResult.value === 'ok';
                                               rateShown(correct ? (quick.value ? 4 : 3) : 1);
@@ -1297,7 +1336,7 @@ const extraCards = View.computed(() => parseCardBatch(append.value));
                                           )}
                                         </div>
                                       </>
-                                    ) : studyMode.value === 'copy' ? null : (
+                                    ) : studyMode.value === 'spelling' || studyMode.value === 'choice' ? null : (
                                       <button
                                         onClick={() => (revealed.value = true)}
                                         className={View.classes('site-btn primary', 'view-vocabsystempage')}

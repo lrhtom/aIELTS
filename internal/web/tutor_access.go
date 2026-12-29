@@ -150,10 +150,10 @@ func (s *Server) reserveTutor(ctx context.Context, c *gin.Context, requestID str
 }
 func (s *Server) reserveTutorFor(ctx context.Context, owner uint64, requestID string, prompt int) (func(int64), error) {
 	id, err := uuid.Parse(requestID)
-	if owner == 0 || err != nil || id == uuid.Nil || id.String() != requestID || prompt <= 0 || prompt > ielts.TutorContextLimit-ielts.TutorReplyLimit {
+	if owner == 0 || err != nil || id == uuid.Nil || id.String() != requestID || prompt <= 0 || prompt > ielts.TutorContextLimit-ielts.MaxGenerationTokens {
 		return nil, errTutorDenied
 	}
-	reserve := int64(prompt + ielts.TutorReplyLimit)
+	reserve := int64(prompt + ielts.MaxGenerationTokens)
 	now := time.Now().Unix()
 	update := func(ctx context.Context, actual int64) error {
 		for range 4 {
@@ -187,7 +187,10 @@ func (s *Server) reserveTutorFor(ctx context.Context, owner uint64, requestID st
 				retained = append(retained, r)
 			}
 			if actual == 0 {
-				if recent >= 30 || len(retained) >= 500 || total+reserve > tutorTokenLimit() {
+				if recent >= 30 {
+					return errTutorRate
+				}
+				if len(retained) >= 500 || total+reserve > tutorTokenLimit() {
 					return errTutorDenied
 				}
 				retained = append(retained, tutorReservation{requestID, now, reserve})

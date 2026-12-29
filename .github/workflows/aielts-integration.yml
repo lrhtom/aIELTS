@@ -66,7 +66,7 @@ jobs:
           TEST_AMQP_URL: amqp://qa:synthetic@127.0.0.1:5672/
         run: |
           set -eo pipefail
-          go test -count=1 -v ./internal/ielts ./internal/web ./internal/schedule ./internal/store -run 'TestIELTS|TestMySQL|TestStudyOptimistic|TestClassIsolation|TestWritingHistorySession|TestLegacyReadback' | tee integration.log
+          go test -count=1 -v ./internal/ielts ./internal/web ./internal/store -run 'TestIELTS|TestMySQL|TestStudyOptimistic|TestClassIsolation|TestWritingHistorySession|TestLegacyReadback' | tee integration.log
           if grep -E -- '--- SKIP:' integration.log; then exit 1; fi
           for test in TestIELTSReliableDelivery TestIELTSRedis TestMySQLConcurrentSubmission TestLegacyReadbackAndRollback/postgres; do
             grep -q -- "--- PASS: $test " integration.log

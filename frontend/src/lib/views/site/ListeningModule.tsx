@@ -1,24 +1,26 @@
+import { OrientationFeatures } from '../../components/site/ListeningMaterial';
 import * as View from '../../react/view';
 import './ListeningModule.css';
 import { tick, onMount } from '../../react/view';
 import listeningMap from '../../site/catalog/listening-map.jpg';
 import { practiceParts, practicePath } from '../../site/bank';
-import { ArrowLeft, WandSparkles } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { jobText } from '../../i18n/paperJobs';
 import { activeRun, addPaperJob, canGenerate, failureMessage, runPaperJob, type PaperJob } from '../../site/paperJobs';
 import { siteText as s } from '../../i18n/site';
 import { navigate, routeStore } from '../../router';
-import { paperLabel, questionHint, sectionForType, sectionScenarios } from '../../i18n/paperLabels';
+import { paperLabel } from '../../i18n/paperLabels';
 import { examText as e } from '../../i18n/exam';
-import { validWordRange, listeningTypes } from '../../site/paperWorkflow';
+import { validWordRange } from '../../site/paperWorkflow';
 import { confirmSubmission, matchesAnswer, samplePractice } from '../../site/examReview';
-import ExamVocabularyConfig from '../../components/site/ExamVocabularyConfig';
+import PaperOptions from '../../components/site/PaperOptions';
+import { missingVocabulary, preparePaperConfig } from '../../site/paperOptions';
 import WorkflowPipelineBar from '../../components/site/WorkflowPipelineBar';
 import { ExamUnderline } from '../../components/site/ExamTools';
 import PracticeBottomBar from '../../components/site/PracticeBottomBar';
 import ListeningPlayer from '../../components/site/ListeningPlayer';
 import MatchingLetterGrid from '../../components/site/MatchingLetterGrid';
-import type { DifficultyBand, ExtendedSiteState } from '../../site/types';
+import type { ExtendedSiteState } from '../../site/types';
 type ViewProps = { paperJobs?: PaperJob[]; ext: ExtendedSiteState; initialTab?: 'practice' | 'config' };
 const ListeningModule = View.component<ViewProps>(function ListeningModule(__input) {
   const ext = View.prop(__input, 'ext');
@@ -30,13 +32,6 @@ const ListeningModule = View.component<ViewProps>(function ListeningModule(__inp
   const busy = View.computed(() => Boolean(currentRun.value));
   const initialTab = View.prop(__input, 'initialTab', () => 'config' as const);
 
-  const difficulties: DifficultyBand[] = ['6.0', '6.5', '7.0', '7.5', '8.0', '8.5'];
-  const sectionNumbers = [1, 2, 3, 4] as const;
-  const singlePart = View.computed(() => sectionForType[ext.value.listeningConfig.practiceType] ?? 1);
-  const scenarios = View.computed(() => sectionScenarios[singlePart.value]);
-  const selectedScenario = View.computed(() => scenarios.value.includes(ext.value.listeningConfig.scenario)
-    ? ext.value.listeningConfig.scenario : 'random');
-  const singleSection = View.computed(() => ext.value.listeningConfig.fullScope === 'single');
   const isPractice = View.computed(() => initialTab.value === 'practice');
   const query = View.computed(() => routeStore.value.query);
   const parts = View.computed(() => practiceParts(ext.value.listeningSections, query.value));
@@ -149,16 +144,10 @@ const ListeningModule = View.component<ViewProps>(function ListeningModule(__inp
   }
 
   async function generateViaWorkflow() {
-    if (busy.value || !validWordRange(ext.value.listeningConfig)) return;
+    if (busy.value || !validWordRange(ext.value.listeningConfig) || missingVocabulary(ext.value.listeningConfig)) return;
     if (!canGenerate()) return;
     errorMsg.value = '';
-    const config = View.snapshot(ext.value.listeningConfig);
-    if (config.mode === 'single') {
-      config.scenario = selectedScenario.value;
-      config.sectionNum = singlePart.value;
-    }
-    config.fullScope ??= 'all';
-    config.sectionNum ??= 1;
+    const config = preparePaperConfig(View.snapshot(ext.value.listeningConfig));
     const jobs = paperJobs.value;
     const job = addPaperJob(jobs, config);
     const id = await runPaperJob(jobs, job, ext.value);
@@ -203,250 +192,8 @@ const ListeningModule = View.component<ViewProps>(function ListeningModule(__inp
             </>
           )}
         {!isPractice.value ? (
-          <div
-            className={View.classes('site-panel', 'view-listeningmodule')}
-            style={View.style('display:grid;gap:16px;')}
-          >
-            <div className={View.classes('site-row', 'view-listeningmodule')}>
-              <button
-                onClick={() => (ext.value.listeningConfig.mode = 'single')}
-                className={View.classes(
-                  'site-btn sm',
-                  ext.value.listeningConfig.mode === 'single' && 'primary',
-                  'view-listeningmodule',
-                )}
-              >
-                {s.value.singleMode}
-              </button>
-              <button
-                onClick={() => (ext.value.listeningConfig.mode = 'full')}
-                className={View.classes(
-                  'site-btn sm',
-                  ext.value.listeningConfig.mode === 'full' && 'primary',
-                  'view-listeningmodule',
-                )}
-              >
-                {s.value.fullFourSections}
-              </button>
-              <label
-                className={View.classes('site-row', 'view-listeningmodule')}
-                style={View.style('margin-left:auto;font-size:13px;')}
-              >
-                <input
-                  type="checkbox"
-                  className="view-listeningmodule"
-                  checked={ext.value.listeningConfig.absurdMode}
-                  onChange={(__event) => {
-                    ext.value.listeningConfig.absurdMode = __event.currentTarget.checked;
-                  }}
-                />
-                {s.value.absurdMode}
-              </label>
-            </div>
-            <div className={View.classes('site-grid-2', 'view-listeningmodule')}>
-              <label className={View.classes('site-field', 'view-listeningmodule')}>
-                <span className="view-listeningmodule">{s.value.difficulty}</span>
-                <select
-                  className="view-listeningmodule"
-                  value={ext.value.listeningConfig.difficulty ?? ''}
-                  onChange={(__event) => {
-                    ext.value.listeningConfig.difficulty = View.inputValue(
-                      __event.currentTarget,
-                      ext.value.listeningConfig.difficulty,
-                    );
-                  }}
-                >
-                  {View.items(difficulties).map((d, __index) => (
-                    <View.Fragment key={View.keyFor(__index)}>
-                      {
-                        <option value={d} className="view-listeningmodule">
-                          {d}
-                        </option>
-                      }
-                    </View.Fragment>
-                  ))}
-                </select>
-              </label>
-              {ext.value.listeningConfig.mode === 'single' ? (
-                <>
-                  <label className={View.classes('site-field', 'view-listeningmodule')}>
-                    <span className="view-listeningmodule">{s.value.questionType}</span>
-                    <select
-                      className="view-listeningmodule"
-                      value={ext.value.listeningConfig.practiceType ?? ''}
-                      onChange={(__event) => {
-                        ext.value.listeningConfig.scenario = 'random';
-                        ext.value.listeningConfig.practiceType = View.inputValue(
-                          __event.currentTarget,
-                          ext.value.listeningConfig.practiceType,
-                        );
-                      }}
-                    >
-                      {View.items(listeningTypes).map((qt, __index) => (
-                        <View.Fragment key={View.keyFor(__index)}>
-                          {
-                            <option value={qt} className="view-listeningmodule">
-                              {paperLabel(qt)}
-                            </option>
-                          }
-                        </View.Fragment>
-                      ))}
-                    </select>
-                  </label>
-                  <label className={View.classes('site-field', 'view-listeningmodule')}>
-                    <span className="view-listeningmodule">Section {singlePart.value} · {e.value.scenario}</span>
-                    <select
-                      className="view-listeningmodule"
-                      value={selectedScenario.value}
-                      onChange={(__event) => {
-                        ext.value.listeningConfig.scenario = View.inputValue(
-                          __event.currentTarget,
-                          ext.value.listeningConfig.scenario,
-                        );
-                      }}
-                    >
-                      {View.items(scenarios.value).map((scenario, __index) => (
-                        <View.Fragment key={View.keyFor(__index)}>
-                          {
-                            <option value={scenario} className="view-listeningmodule">
-                              {paperLabel(scenario)}
-                            </option>
-                          }
-                        </View.Fragment>
-                      ))}
-                    </select>
-                  </label>
-                </>
-              ) : (
-                <>
-                  <label className={View.classes('site-field', 'view-listeningmodule')}>
-                    <span className="view-listeningmodule">{e.value.scope}</span>
-                    <select
-                      className="view-listeningmodule"
-                      value={(() => ext.value.listeningConfig.fullScope ?? 'all')() ?? ''}
-                      onChange={(__event) => {
-                        ((v) => (ext.value.listeningConfig.fullScope = v))(
-                          View.inputValue(
-                            __event.currentTarget,
-                            (() => ext.value.listeningConfig.fullScope ?? 'all')(),
-                          ),
-                        );
-                      }}
-                    >
-                      <option value="all" className="view-listeningmodule">
-                        {e.value.paper}
-                      </option>
-                      <option value="single" className="view-listeningmodule">
-                        {e.value.section}
-                      </option>
-                    </select>
-                  </label>
-                  {singleSection.value ? (
-                    <label className={View.classes('site-field', 'view-listeningmodule')}>
-                      <span className="view-listeningmodule">{e.value.section}</span>
-                      <select
-                        className="view-listeningmodule"
-                        value={(() => ext.value.listeningConfig.sectionNum ?? 1)() ?? ''}
-                        onChange={(__event) => {
-                          ((v) => (ext.value.listeningConfig.sectionNum = v))(
-                            View.inputValue(__event.currentTarget, (() => ext.value.listeningConfig.sectionNum ?? 1)()),
-                          );
-                        }}
-                      >
-                        {View.items(sectionNumbers).map((n, __index) => (
-                          <View.Fragment key={View.keyFor(__index)}>
-                            {
-                              <option value={n} className="view-listeningmodule">
-                                {'Section '}
-                                {n}
-                              </option>
-                            }
-                          </View.Fragment>
-                        ))}
-                      </select>
-                    </label>
-                  ) : null}
-                  {View.items(sectionNumbers).map((n, __index) => (
-                    <View.Fragment key={View.keyFor(__index)}>
-                      {
-                        <>
-                          {!singleSection.value || (ext.value.listeningConfig.sectionNum ?? 1) === n
-                            ? (() => {
-                                const key = `scenarioS${n}` as const;
-                                return (
-                                  <label className={View.classes('site-field', 'view-listeningmodule')}>
-                                    <span className="view-listeningmodule">
-                                      {'Section '}
-                                      {n}
-                                      {' · '}
-                                      {e.value.scenario}
-                                    </span>
-                                    <select
-                                      className="view-listeningmodule"
-                                      value={ext.value.listeningConfig[key] ?? ''}
-                                      onChange={(__event) => {
-                                        ext.value.listeningConfig[key] = View.inputValue(
-                                          __event.currentTarget,
-                                          ext.value.listeningConfig[key],
-                                        );
-                                      }}
-                                    >
-                                      {View.items(sectionScenarios[n]).map((sc, __index) => (
-                                        <View.Fragment key={View.keyFor(__index)}>
-                                          {
-                                            <option value={sc} className="view-listeningmodule">
-                                              {paperLabel(sc)}
-                                            </option>
-                                          }
-                                        </View.Fragment>
-                                      ))}
-                                    </select>
-                                  </label>
-                                );
-                              })()
-                            : null}
-                        </>
-                      }
-                    </View.Fragment>
-                  ))}
-                </>
-              )}
-            </div>
-            {ext.value.listeningConfig.mode === 'single' && (
-              <p className="site-note" aria-live="polite">
-                <strong>{paperLabel(ext.value.listeningConfig.practiceType)}</strong> · {questionHint(ext.value.listeningConfig.practiceType)}
-              </p>
-            )}
-            <ExamVocabularyConfig plans={ext.value.plans} config={ext.value.listeningConfig} />
-            <label className={View.classes('site-field', 'view-listeningmodule')}>
-              <span className="view-listeningmodule">{s.value.customPrompt}</span>
-              <textarea
-                rows={2}
-                className="view-listeningmodule"
-                value={ext.value.listeningConfig.customPrompt ?? ''}
-                onInput={(__event) => {
-                  ext.value.listeningConfig.customPrompt = View.inputValue(
-                    __event.currentTarget,
-                    ext.value.listeningConfig.customPrompt,
-                  );
-                }}
-              />
-            </label>
-            <div className={View.classes('site-row', 'view-listeningmodule')}>
-              <button onClick={startSample} className={View.classes('site-btn primary', 'view-listeningmodule')}>
-                {s.value.startListeningPractice}
-              </button>
-              <button
-                disabled={busy.value || !validWordRange(ext.value.listeningConfig)}
-                onClick={generateViaWorkflow}
-                className={View.classes('site-btn', 'view-listeningmodule')}
-              >
-                <WandSparkles size={15} />
-                {s.value.generateWorkflow}
-              </button>
-              <span className={View.classes('site-note', 'view-listeningmodule')}>{e.value.sample}</span>
-            </div>
-          </div>
+          <PaperOptions config={ext.value.listeningConfig} plans={ext.value.plans} busy={busy.value}
+            startSample={startSample} generate={generateViaWorkflow} />
         ) : (
           <>
             {visibleSection ? (
@@ -507,7 +254,7 @@ const ListeningModule = View.component<ViewProps>(function ListeningModule(__inp
                       </table>
                     </div>
                   ) : null}
-                  {visibleSection.mapLabels ? (
+                  {visibleSection.mapLabels && !visibleSection.hasMap ? (
                     <div className={View.classes('map-box', 'view-listeningmodule')}>
                       <p className={View.classes('site-note', 'view-listeningmodule')}>{s.value.mapHint}</p>
                       <svg
@@ -526,7 +273,7 @@ const ListeningModule = View.component<ViewProps>(function ListeningModule(__inp
                           stroke="#cbd5e1"
                           className="view-listeningmodule"
                         />
-                        {visibleSection.source !== 'workflow' ? (
+                        {visibleSection.source !== 'workflow' && !visibleSection.copyOf?.startsWith('legacy:') ? (
                           <>
                             <rect
                               x="24"
@@ -621,6 +368,7 @@ const ListeningModule = View.component<ViewProps>(function ListeningModule(__inp
                             </text>
                           </>
                         ) : null}
+                        <OrientationFeatures points={visibleSection.mapFeatures} />
                         {View.items(visibleSection.mapLabels).map((pt, __index) => (
                           <View.Fragment key={View.keyFor(__index)}>
                             {(() => {
@@ -667,7 +415,7 @@ const ListeningModule = View.component<ViewProps>(function ListeningModule(__inp
                     />
                   ) : null}
                   {visibleSection.number === 4 &&
-                  visibleSection.source !== 'workflow' && visibleSection.scenario === 'science_lecture' &&
+                  visibleSection.source !== 'workflow' && !visibleSection.copyOf?.startsWith('legacy:') && visibleSection.scenario === 'science_lecture' &&
                   visibleSection.questions.some((q) => q.type === 'flowchart') ? (
                     <div
                       aria-label={s.value.flowchartTitle}
@@ -688,7 +436,7 @@ const ListeningModule = View.component<ViewProps>(function ListeningModule(__inp
                         <>
                           {!formIds.value.has(q.id)
                             ? (() => {
-                                const ok = matchesAnswer(q, ext.value.listeningAnswers[q.id]);
+                                const ok = matchesAnswer(q, ext.value.listeningAnswers[q.id], 'listening');
                                 return (
                                   <div
                                     id={`ls-card-${q.id}`}

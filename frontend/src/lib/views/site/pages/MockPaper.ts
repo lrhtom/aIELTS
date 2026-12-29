@@ -90,7 +90,7 @@ function prepareSlot(exam: PreparedExam, ext: ExtendedSiteState, slot: MockSlot)
           } : { ...(config.readingOptions??ext.readingConfig), topic: readingTopic, questionTypes: undefined };
           const result = await generatePaper({
             ...paperConfig, mode: 'full', fullScope: 'all', difficulty, absurdMode, customName: '',
-            customPrompt: '', customVocab: '', wordCountMin: 1, wordCountMax: 3,
+            customPrompt: '', customVocab: '', customDescription: '', useCustomVocab: false, wordCountMin: 1, wordCountMax: 3,
           }, settings.csrfToken, settings.signal, settings.onUpdate, settings.maxRetries,settings.jobId);
           if (!result.ok || !result.data?.[0]?.paperId) throw new Error('No complete exam paper');
           paper = result.data;
@@ -169,7 +169,7 @@ export function correctCount(part: ExamPart) {
   if (!part.paper) return part.tasks.filter((task) => task.feedback === 'correct').length;
   const responses = new Map(part.tasks.map((task) => [task.id, task.response]));
   return part.paper.reduce((sum, page) => sum + page.questions.filter((question) =>
-    matchesAnswer(question, responses.get(question.id))).length, 0);
+    matchesAnswer(question, responses.get(question.id), part.skill)).length, 0);
 }
 
 // Only report a band for a complete paper or a genuinely assessed response.

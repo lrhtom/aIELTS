@@ -201,7 +201,7 @@ func TestListReadableMediaExcludesOtherUsersDecks(t *testing.T) {
 			}
 
 			// grant only grantedDeck: the bytes it references appear with the grant, while ungranted ones still do not appear.
-			if err := NewGrantStore(db).Grant(ctx, grantedDeck, owner, RoleReader, Ptr(other)); err != nil {
+			if err := addTestReader(ctx, db, grantedDeck, owner, Ptr(other)); err != nil {
 				t.Fatalf("grant: %v", err)
 			}
 			got := listAllReadable(t, db, owner, 10)
@@ -240,14 +240,13 @@ func TestListReadableMediaDropsAfterGrantRevoked(t *testing.T) {
 			}
 			saveRefNote(t, db, deck, Ptr(owner), refFront(sha))
 
-			grants := NewGrantStore(db)
-			if err := grants.Grant(ctx, deck, viewer, RoleReader, Ptr(owner)); err != nil {
+			if err := addTestReader(ctx, db, deck, viewer, Ptr(owner)); err != nil {
 				t.Fatalf("grant: %v", err)
 			}
 			if got := listAllReadable(t, db, viewer, 10); len(got) != 1 || got[0] != sha {
 				t.Fatalf("viewer readable before revoke = %v, want [%s]", got, sha)
 			}
-			if err := grants.Revoke(ctx, deck, viewer); err != nil {
+			if err := removeTestReader(ctx, db, deck, viewer); err != nil {
 				t.Fatalf("revoke: %v", err)
 			}
 			if got := listAllReadable(t, db, viewer, 10); len(got) != 0 {

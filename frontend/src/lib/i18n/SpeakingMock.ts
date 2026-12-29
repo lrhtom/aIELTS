@@ -2,6 +2,8 @@ import { derived } from '../react/store';
 import { localeStore } from './index';
 
 const zh = {
+  confirmStart: '正在确认开考时间，连接恢复后会自动继续。',
+  skipped: '未在 5 秒内开始作答，本题记为未答。',
   grammar: '语法', vocab: '词汇', relevance: '切题度', coherence: '连贯性', depth: '深度',
   overall: '综合估分', language: '文本估分', exportReport: '导出报告', previousStep: '上一步',
   candidate: '我的回答', examiner: '考官', previous: '上一题', next: '下一题', read: '朗读问题',
@@ -23,6 +25,8 @@ const zh = {
 };
 
 const en: typeof zh = {
+  confirmStart: 'Confirming the start time. The exam will continue automatically when connected.',
+  skipped: 'No response started within 5 seconds. This question was left unanswered.',
   grammar: 'Grammar', vocab: 'Vocabulary', relevance: 'Relevance', coherence: 'Coherence', depth: 'Depth',
   overall: 'Estimated overall band', language: 'Text estimate', exportReport: 'Export report', previousStep: 'Previous step',
   candidate: 'My answer', examiner: 'Examiner', previous: 'Previous', next: 'Next', read: 'Read question',

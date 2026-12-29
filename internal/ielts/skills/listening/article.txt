@@ -1,0 +1,32 @@
+You are an IELTS examiner. Create an IELTS listening passage (Band {difficulty} difficulty) {vocab_instruction}
+
+Tone requirement:
+{tone_instruction}
+
+RULES:
+1. CRITICAL WORD LIMIT: Each blank answer MUST be {word_count_desc}. Answers exceeding this word limit are WRONG.
+2. "passage": the COMPLETE audio transcript. {marker_rule}
+3. "blanked_passage": the EXACT SAME text as "passage", but replace exactly 10 key words/phrases with "_____". These 10 blanks are the questions. Each blank replaces {word_count_desc}.
+4. "questions": an array of EXACTLY 10 objects (id 1-10). Each has "question" (include _____ in it), "answers" (at least 2 acceptable variations, each MUST be {word_count_desc}), and "explanation" in Chinese.
+5. The passage should be a lecture, conversation, or monologue typical of IELTS listening.
+{answer_priority_rule}
+
+Output ONLY valid JSON, no markdown, no comments:
+{{
+    "type": "article",
+    "title": "The Title",
+    "passage": "Full text with **target** words marked...",
+    "blanked_passage": "Same text with _____ replacing 10 words/phrases...",
+    "questions": [
+        {{"id": 1, "question": "Blank 1: The speaker mentions that _____ is important.", "answers": ["{example_answer}"], "explanation": "解析?.."}},
+        {{"id": 2, "question": "Blank 2: ...", "answers": ["{example_answer}"], "explanation": "解析?.."}},
+        {{"id": 3, "question": "Blank 3: ...", "answers": ["{example_answer}"], "explanation": "解析?.."}},
+        {{"id": 4, "question": "Blank 4: ...", "answers": ["{example_answer}"], "explanation": "解析?.."}},
+        {{"id": 5, "question": "Blank 5: ...", "answers": ["{example_answer}"], "explanation": "解析?.."}},
+        {{"id": 6, "question": "Blank 6: ...", "answers": ["{example_answer}"], "explanation": "解析?.."}},
+        {{"id": 7, "question": "Blank 7: ...", "answers": ["{example_answer}"], "explanation": "解析?.."}},
+        {{"id": 8, "question": "Blank 8: ...", "answers": ["{example_answer}"], "explanation": "解析?.."}},
+        {{"id": 9, "question": "Blank 9: ...", "answers": ["{example_answer}"], "explanation": "解析?.."}},
+        {{"id": 10, "question": "Blank 10: ...", "answers": ["{example_answer}"], "explanation": "解析?.."}}
+    ]
+}}

@@ -1,3 +1,5 @@
+import type { StudyResult } from './tutorWorkflowResult';
+import { workspaceTurns } from './tutorTurns';
 import { learningObservation } from './learnerPanel';
 import * as View from '../../react/view';
 import { onDestroy, onMount, tick, untrack } from '../../react/view';
@@ -6,7 +8,7 @@ import { setLanguageInURL } from '../../i18n/url';
 import { localeStore, ensureCatalog, setLocale } from '../../i18n';
 import { teacherText as t } from '../../i18n/teacher';
 import { examples, type Thread } from './study';
-import { runTutorTurn, type TutorActivity, TutorFailure } from './harness';
+import { runTutorTurn, TutorFailure } from './harness';
 import { studentData } from '../../site/student';
 
 import { createTutorModels } from './tutorModels';
@@ -47,12 +49,14 @@ export function createTutorSession() {
   const draft = View.state('');
   const attachment = View.state('');
   let attachmentRevision = 0;
-  const status = View.state('');
+  let mounted = true;
   const notice = View.state('');
-  const pending = View.state(false);
-  const taskRevision = View.state(0);
-  const activity = View.state<TutorActivity | null>(null);
-  let controller: AbortController | undefined;
+  const turns = workspaceTurns(data);
+  const { taskRevision } = turns;
+  const visible = View.computed(() => turns.get(threadId.value));
+  const pending = View.computed(() => visible.value?.pending.value ?? false);
+  const steps = View.computed(() => visible.value?.steps.value ?? []);
+  const promptTokens = View.computed(() => visible.value?.promptTokens.value ?? 0);
   let timer: ReturnType<typeof setTimeout>;
   const input = View.state<HTMLTextAreaElement>();
   const pickerFile = View.state<HTMLInputElement>();
@@ -60,18 +64,63 @@ export function createTutorSession() {
   const samples = View.computed(() => examples(t.value));
   const thread = View.computed(() => study.threads.find((entry) => entry.id === threadId.value));
 
-  const models = createTutorModels(pending, extSnapshot, mode, input, notify);
+  // Do not unlock a newly queued task between the WebSocket reply and the first poll.
+  const activeTaskThread = View.state<string | null | undefined>(undefined);
+  const blocked = View.computed(() => {
+    if (pending.value) return true;
+    const chat = thread.value;
+    if (!chat?.remoteId) return false;
+    if (activeTaskThread.value === undefined) return Boolean(chat.messages.at(-1)?.taskId);
+    return activeTaskThread.value === chat.remoteId;
+  });
+
+  const status = View.computed(() => {
+    if (pending.value) return '';
+    return (
+      visible.value?.error.value ||
+      (thread.value?.messages.at(-1)?.role === 'user' ? t.value.interrupted : '')
+    );
+  });
+  const models = createTutorModels(turns.busy, extSnapshot, mode, input, notify);
   const { selection, selectedModel, canSend, refreshModelsIfNeeded } = models;
   const output = createTutorOutput(notify);
   const { live, nearBottom, scrollDown, showStream, clearStream } = output;
   const tools = createTutorTools(data, attachment, key, scrollDown);
-  const { panel, settleApproval } = tools;
-  const promptTokens = View.state(0);
-  const contextLimit = View.computed(() => selection.value?.tutorContextLimit ?? 100_000);
+  const panel = {
+    get value() {
+      return visible.value?.tools.panel.value ?? null;
+    },
+    set value(next) {
+      const turn = visible.value;
+      if (turn) turn.tools.panel.value = next;
+    },
+  };
+  const pendingApproval = View.computed(() => visible.value?.tools.pendingApproval.value ?? null);
+  function settleApproval(approved: boolean) {
+    visible.value?.tools.settleApproval(approved);
+  }
+  View.watch(() => {
+    const value = visible.value?.live.value;
+    if (value) showStream(value);
+    else clearStream();
+  });
+  View.watch(() => {
+    if (!turns.busy.value) refreshModelsIfNeeded();
+  });
+  View.watch(() => {
+    const step = steps.value.at(-1);
+    if (step && pending.value && nearBottom()) void scrollDown();
+  });
+  const contextLimit = View.computed(() => selection.value?.tutorContextLimit ?? 256_000);
+  const generationLimit = View.computed(() => selection.value?.maxGenerationTokens);
   const streamingUsage = View.computed(() => pending.value && promptTokens.value > 0);
   const usedTokens = View.computed(() =>
     streamingUsage.value
-      ? promptTokens.value + Math.min(10_000, Math.ceil(new TextEncoder().encode(live.value).length / 3))
+      ? promptTokens.value +
+        Math.min(
+          generationLimit.value ?? contextLimit.value,
+          Math.ceil(new TextEncoder().encode(live.value).length / 3),
+        )
       : (thread.value?.context?.totalTokens ?? 0),
   );
   const estimate = View.computed(() => streamingUsage.value || thread.value?.context?.estimated);
@@ -81,7 +130,7 @@ export function createTutorSession() {
   );
   const contextLabel = View.computed(
     () =>
-      `${t.value.context} ${usageText.value} (${usedTokens.value.toLocaleString()} tokens) · ${t.value.contextHint}`,
+      `${t.value.context} ${usageText.value} (${usedTokens.value.toLocaleString()} tokens) · ${generationLimit.value ? t.value.contextHint.replace('{limit}', formatTokens(generationLimit.value)) : ''}`,
   );
 
   function formatTokens(tokens: number) {
@@ -117,14 +166,7 @@ export function createTutorSession() {
   }
 
   function halt() {
-    settleApproval(false);
-    activity.value = null;
-    controller?.abort();
-    controller = undefined;
-    pending.value = false;
-    refreshModelsIfNeeded();
-    clearStream();
-
+    turns.stop(threadId.value);
     output.stopSpeech();
   }
 
@@ -164,7 +206,9 @@ export function createTutorSession() {
     return () => window.removeEventListener('pagehide', rememberChat);
   });
   onDestroy(() => {
-    halt();
+    mounted = false;
+    clearStream();
+    output.stopSpeech();
     clearTimeout(timer);
     rememberChat();
   });
@@ -172,11 +216,10 @@ export function createTutorSession() {
   function select(index?: number, chat?: Thread) {
     attachmentRevision++;
     attachment.value = '';
-    halt();
-    panel.value = null;
+    output.stopSpeech();
+    clearStream();
     sampleIndex.value = index;
     threadId.value = chat?.id ?? '';
-    status.value = chat?.messages.at(-1)?.role === 'user' ? t.value.interrupted : '';
     drawer.value = picker.value = mode.value = translated.value = search.value = false;
     draft.value = query.value = '';
     output.scrollToStart();
@@ -227,7 +270,7 @@ export function createTutorSession() {
   }
 
   async function attach() {
-    if (!pickerFile.value) return;
+    if (blocked.value || !pickerFile.value) return;
     const file = pickerFile.value.files?.[0];
     pickerFile.value.value = '';
     if (!file) return;
@@ -238,7 +281,7 @@ export function createTutorSession() {
     try {
       const revision = ++attachmentRevision;
       const content = await file.text();
-      if (revision !== attachmentRevision) return;
+      if (blocked.value || revision !== attachmentRevision) return;
       attachment.value = content;
       draft.value += (draft.value ? '\n' : '') + content;
       input.value?.focus();
@@ -248,7 +291,7 @@ export function createTutorSession() {
   }
 
   async function send(retry = false) {
-    if (pending.value || !canSend.value || !selectedModel.value) return;
+    if (blocked.value || !canSend.value || !selectedModel.value) return;
     if (retry && thread.value?.messages.at(-1)?.role !== 'user') return;
     const text = retry ? thread.value?.messages.at(-1)?.content : draft.value.trim();
     if (!text) return;
@@ -268,28 +311,31 @@ export function createTutorSession() {
             '\n',
           )
         : text;
-    const active = new AbortController();
+    const id = current.id;
+    const material = { value: attachment.value };
+    const selected = () => mounted && threadId.value === id;
+    const handlers = createTutorTools(data, material, key, async () => {
+      if (selected()) await scrollDown();
+    });
+    const turn = turns.start(id, handlers);
+    const active = turn.controller;
+    const valid = () =>
+      !active.signal.aborted && turns.get(id) === turn && study.threads.some((chat) => chat.id === id);
     let remoteId = current.remoteId;
     let taskId: string | undefined;
-    controller = active;
-    status.value = live.value = '';
-    panel.value = null;
-    promptTokens.value = 0;
+    let outcome: { ref: StudyResult; summary: string } | undefined;
     picker.value = mode.value = false;
-    pending.value = true;
     void scrollDown();
     try {
       const reply = await runTutorTurn({
         threadId: current.remoteId,
         modelId: selectedModel.value.id,
         modelRevision: selection.value?.modelRevision,
-        onActivity: (phase) => {
-          if (controller !== active || active.signal.aborted) return;
-          activity.value = phase;
-          if (phase && nearBottom()) void scrollDown();
+        onProgress: (next) => {
+          if (valid()) turn.steps.value = next;
         },
         onRead: (request) => {
-          if (active.signal.aborted || current?.id !== threadId.value) throw new Error('Interrupted');
+          if (!valid()) throw new Error('Interrupted');
           const fullPlan =
             /评价|分析|评估|全部|完整|详细|看完|所有|逐[个条一]|review|evaluat|analy[sz]|entire|detail|in full|all (words|entries)/i.test(
               text,
@@ -298,7 +344,7 @@ export function createTutorSession() {
             request,
             study,
             extSnapshot,
-            attachment.value,
+            material.value,
             localeStore.value.startsWith('zh'),
             current.id,
             fullPlan,
@@ -306,20 +352,20 @@ export function createTutorSession() {
         },
 
         onPanel: (request) => {
-          if (active.signal.aborted) return;
+          if (!valid()) return;
           if (request.operation === 'long_task') {
             taskId = request.text;
             return;
           }
-          tools.showPanel(request);
+          outcome = handlers.showPanel(request);
         },
         onPromptTokens: (tokens) => {
-          if (!active.signal.aborted) promptTokens.value = tokens;
+          if (valid()) turn.promptTokens.value = tokens;
         },
         onContext: (usage) => {
-          if (active.signal.aborted || !current) return;
+          if (!valid() || !current) return;
           current.context = usage;
-          if (usage.truncated) notify(t.value.replyLimit);
+          if (usage.truncated && selected()) notify(t.value.replyLimit);
         },
         text: context,
         signal: active.signal,
@@ -327,36 +373,47 @@ export function createTutorSession() {
           remoteId = id;
         },
 
-        onApproved: (action, content) =>
-          active.signal.aborted ? undefined : tools.applyApproved(action, content),
-        onApproval: (req) => (active.signal.aborted ? Promise.resolve(false) : tools.requestApproval(req)),
+        onApproved: (action, content) => (valid() ? handlers.applyApproved(action, content) : undefined),
+        onApproval: (req) => (valid() ? handlers.requestApproval(req) : Promise.resolve(false)),
         onDelta: (value) => {
-          if (!active.signal.aborted) showStream(value);
+          if (valid()) turn.live.value = value;
         },
       });
-      if (!active.signal.aborted) {
+      if (valid()) {
         current.remoteId = remoteId;
         current.messages.push({
           role: 'assistant',
-          content: reply,
+          content: outcome?.summary ?? reply,
+          studyResult: outcome?.ref,
           taskId,
+          steps: turn.steps.value,
         });
         data.save();
         if (taskId) {
+          activeTaskThread.value = remoteId;
           taskRevision.value++;
-          void data.flush();
         }
-        rememberChat();
+        void data.flush();
+        if (selected()) rememberChat();
       }
     } catch (error) {
-      if (controller === active) {
-        if (error instanceof RangeError) {
+      if (valid()) {
+        if (error instanceof Error && error.message === 'Tutor busy') {
+          if (!retry) current.messages.pop();
+          if (selected()) {
+            if (!retry) draft.value = text;
+            notify(t.value.waitForReply);
+          }
+          taskRevision.value++;
+          return;
+        }
+        if (error instanceof RangeError && selected()) {
           if (!retry) current.messages.pop();
           draft.value = text;
           notify(t.value.tooLong);
           return;
         }
-        status.value = active.signal.aborted
+        turn.error.value = active.signal.aborted
           ? t.value.interrupted
           : error instanceof Error && error.message === 'Tutor version'
             ? t.value.refreshTutor
@@ -368,18 +425,16 @@ export function createTutorSession() {
                   ? t.value.requestDenied
                   : t.value.unavailable;
 
-        void models.loadModels();
+        if (mounted) void models.loadModels();
       }
     } finally {
-      if (controller === active) {
-        const follow = nearBottom();
-        activity.value = null;
-        pending.value = false;
-        refreshModelsIfNeeded();
-        clearStream();
-
-        settleApproval(false);
-        controller = undefined;
+      if (turns.get(id) === turn) {
+        const follow = selected() && nearBottom();
+        turn.live.value = '';
+        handlers.settleApproval(false);
+        turn.pending.value = false;
+        material.value = '';
+        if (!turn.error.value && !handlers.panel.value && !active.signal.aborted) turns.forget(id);
         if (follow) void scrollDown();
       }
     }
@@ -387,9 +442,16 @@ export function createTutorSession() {
 
   return {
     taskRevision,
+    syncExams: data.load,
+    activeTaskThread,
+    blocked,
     ...output,
     ...models,
     ...tools,
+    turns,
+    panel,
+    pendingApproval,
+    settleApproval,
     study,
     extSnapshot,
     showStatsCard,
@@ -411,7 +473,7 @@ export function createTutorSession() {
     status,
     notice,
     pending,
-    activity,
+    steps,
     input,
     pickerFile,
     searchBox,

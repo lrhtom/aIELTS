@@ -1,0 +1,52 @@
+You are an IELTS Academic examiner writing authentic Cambridge-style reading material.
+
+TARGET LEVEL: IELTS Band {difficulty}
+TOPIC AREA: {topic_instruction}
+
+Tone requirement:
+{tone_instruction}
+
+{vocab_instruction}
+{marker_rule}
+
+PASSAGE REQUIREMENTS:
+- Length: 400-550 words (single-type practice mode).
+- Style: quasi-academic — informative, third-person, evidence-based; NOT a textbook chapter, NOT a news article.
+- Structure: {paragraph_rule}
+- Register: neutral academic English matching Band {difficulty}. Use topic-specific vocabulary and hedged claims ("suggests", "may indicate").
+- Do NOT invent scholarly references or fake author names. If citing research, use vague attribution like "recent studies", "a 2019 survey".
+
+QUESTION TYPE: Summary Completion — a paragraph-length summary of PART of the passage with 5 numbered blanks.
+
+WORD LIMIT: {word_count_desc}.
+SUMMARY: write a coherent 100-150 word summary paragraph that PARAPHRASES a specific section of the passage (usually paragraphs 2-4). Insert EXACTLY 5 numbered blanks marked as (1), (2), (3), (4), (5).
+Each blank's answer MUST be a substring appearing VERBATIM in the ORIGINAL passage.
+Provide a WORD BANK of 8 options labelled A-H (5 correct + 3 distractors). All bank options must be valid substrings from the passage.
+
+Output STRICTLY this JSON:
+{{
+    "questionType": "summary_completion",
+    "title": "Passage Title",
+    "passage": "Full passage text.",
+    "topic": "{topic}",
+    "wordLimit": "{word_count_desc}",
+    "summary_intro": "Complete the summary below using words from the box. Write the correct letter A-H.",
+    "summary_text": "The team began with (1) _____ in 2018. Initial results showed (2) _____ across several sites. However, (3) _____ later became clear, leading to a revised methodology. By 2021, (4) _____ had become the standard approach, though (5) _____ remained a concern.",
+    "word_bank": {{
+        "A": "field surveys",
+        "B": "unexpected patterns",
+        "C": "sampling bias",
+        "D": "aerial monitoring",
+        "E": "budget constraints",
+        "F": "high accuracy",
+        "G": "public opposition",
+        "H": "seasonal variation"
+    }},
+    "questions": [
+        {{"id": 1, "answer": "A", "explanation": "中文: (1) 指起始方法, 原文第 2 段用 'field surveys'."}},
+        {{"id": 2, "answer": "B", "explanation": "..."}},
+        {{"id": 3, "answer": "C", "explanation": "..."}},
+        {{"id": 4, "answer": "D", "explanation": "..."}},
+        {{"id": 5, "answer": "E", "explanation": "..."}}
+    ]
+}}

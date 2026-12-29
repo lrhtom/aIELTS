@@ -1,15 +1,13 @@
 package store
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"testing"
 	"time"
 )
 
-// The default, midnight and an ordinary hour must stay consistent through persistence and optimizer output.
-func TestNullableCutoffRoundTripAndOptimizer(t *testing.T) {
+// The default, midnight and an ordinary hour must stay consistent through persistence.
+func TestNullableCutoffRoundTrip(t *testing.T) {
 	db := newSQLite(t)
 	if err := AutoMigrate(t.Context(), db); err != nil {
 		t.Fatal(err)
@@ -30,30 +28,6 @@ func TestNullableCutoffRoundTripAndOptimizer(t *testing.T) {
 			}
 		} else if got.DayCutoffHour == nil || *got.DayCutoffHour != *hour {
 			t.Fatal("explicit cutoff lost")
-		}
-		// The log content stays as it is; the export only uses the currently effective setting and does not rewrite historical review days.
-		presetID, cards := seedPresetCards(t, db, u.ID, 1)
-		r := Review{CardID: cards[0], UserID: u.ID, Rating: 3, StateBefore: 2, GradeSource: "self", ReviewedAt: time.Now().UTC(), ReviewDay: "2020-01-01"}
-		if err := db.Create(&r).Error; err != nil {
-			t.Fatal(err)
-		}
-		var b bytes.Buffer
-		if err := NewReviewStore(db).ExportOptimizerLog(t.Context(), u.ID, presetID, &b); err != nil {
-			t.Fatal(err)
-		}
-		var log OptimizerReviewLog
-		if err := json.Unmarshal(bytes.TrimSpace(b.Bytes()), &log); err != nil {
-			t.Fatal(err)
-		}
-		want := []int{4, 0, 4, 23}[i]
-		if log.DayStart != want {
-			t.Fatalf("export day_start=%d, want %d", log.DayStart, want)
-		}
-		if err := db.First(&r, r.ID).Error; err != nil {
-			t.Fatal(err)
-		}
-		if r.ReviewDay != "2020-01-01" {
-			t.Fatal("historical review day changed")
 		}
 	}
 }

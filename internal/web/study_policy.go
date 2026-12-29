@@ -45,13 +45,30 @@ func wordCounts(book privateBookPolicy) map[string]int {
 }
 
 func validStudyChange(previous, proposed []byte, admin bool, now time.Time) bool {
+	return len(rejectedStudyFields(previous, proposed, admin, now)) == 0
+}
+
+// Let clients restore only the rejected collections, keeping unrelated edits.
+// A malformed document is never accepted or reflected in an error response.
+func rejectedStudyFields(previous, proposed []byte, admin bool, now time.Time) []string {
 	var old, next learningPolicy
 	if (len(previous) > 0 && json.Unmarshal(previous, &old) != nil) || json.Unmarshal(proposed, &next) != nil {
-		return false
+		return []string{"plans", "notebooks", "exams"}
 	}
-	if !admin && (len(next.Plans) > max(3, len(old.Plans)) || len(next.Notebooks) > max(10, len(old.Notebooks))) {
-		return false
+	var fields []string
+	if (!admin && len(next.Plans) > max(3, len(old.Plans))) || !validPlanChange(old, next, now) {
+		fields = append(fields, "plans")
 	}
+	if (!admin && len(next.Notebooks) > max(10, len(old.Notebooks))) || !validNotebookChange(old, next) {
+		fields = append(fields, "notebooks")
+	}
+	if !validExamChange(old, next, now) {
+		fields = append(fields, "exams")
+	}
+	return fields
+}
+
+func validPlanChange(old, next learningPolicy, now time.Time) bool {
 	today := now.In(time.FixedZone("CST", 8*3600)).Format(time.DateOnly)
 	plans := map[string]learningPlanPolicy{}
 	for _, p := range old.Plans {
@@ -71,11 +88,15 @@ func validStudyChange(previous, proposed []byte, admin bool, now time.Time) bool
 			return false
 		}
 	}
+	return true
+}
+
+func validNotebookChange(old, next learningPolicy) bool {
 	books := map[string]privateBookPolicy{}
 	for _, book := range old.Notebooks {
 		books[book.ID] = book
 	}
-	seen = map[string]bool{}
+	seen := map[string]bool{}
 	for _, book := range next.Notebooks {
 		if book.ID == "" || seen[book.ID] {
 			return false
@@ -88,7 +109,7 @@ func validStudyChange(previous, proposed []byte, admin bool, now time.Time) bool
 			}
 		}
 	}
-	return validExamChange(old, next, now)
+	return true
 }
 
 func validExamChange(old, next learningPolicy, now time.Time) bool {

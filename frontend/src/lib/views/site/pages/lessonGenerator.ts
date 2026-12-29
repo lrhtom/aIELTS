@@ -2,7 +2,10 @@ import * as View from '../../../react/view';
 import { onDestroy, tick } from '../../../react/view';
 import { routeStore, navigate } from '../../../router';
 import { apiClient } from '../../../api';
+import { authStore } from '../../../auth';
 import { writingText as w } from '../../../i18n/writing';
+import { lessonText as labels } from '../../../i18n/lessonHistory';
+import { language } from '../../../site/writingOptions';
 import { generateLesson as requestLesson } from '../../../site/writingWorkflow';
 import type { ExtendedSiteState, WorkflowRunMeta, WritingLessonRecord } from '../../../site/types';
 
@@ -22,12 +25,36 @@ export function createLessonGenerator(ext: () => ExtendedSiteState, kind: () => 
 
   onDestroy(() => controller.abort());
 
+  const resume = View.computed(() => routeStore.value.query.resume);
+  View.onMount(() => {
+    if (routeStore.value.query.copy === '1') {
+      try {
+        const key = 'aielts:lesson:copy:' + (authStore.value.user?.id ?? 'guest');
+        const copy = JSON.parse(sessionStorage.getItem(key) || 'null');
+        sessionStorage.removeItem(key);
+        if (copy?.kind === kind() && typeof copy.title === 'string') lessonTopic.value = copy.title;
+      } catch { errorMsg.value = labels.value.missing; }
+    }
+    if (!resume.value) return;
+    const draft = ext().writingLessons.find((item) => item.id === resume.value && item.kind === kind());
+    if (!draft?.incomplete) {
+      errorMsg.value = labels.value.missing;
+      return;
+    }
+    preview.value = draft;
+    lessonTopic.value = draft.title;
+    customInstructions.value = draft.customInstructions ?? '';
+    imageBase64.value = draft.imageBase64 ?? '';
+    viewpoint.value = draft.viewpoint ?? '';
+  });
+
   async function generateLesson() {
     const title = lessonTopic.value.trim();
     if (!title || busy.value || processing.value) return;
     const path = routeStore.value.path;
     const lesson = {
       title,
+      lang: resume.value && preview.value?.lang ? preview.value.lang : language(),
       kind: kind(),
       customInstructions: customInstructions.value.trim(),
       viewpoint: kind() === 'task2' ? viewpoint.value.trim() : undefined,
@@ -49,13 +76,18 @@ export function createLessonGenerator(ext: () => ExtendedSiteState, kind: () => 
     try {
       let draft = ext().writingLessons.find(
         (item) =>
-          item.incomplete &&
+          item.incomplete && (!resume.value || item.id === resume.value) &&
           item.title === title &&
           item.kind === lesson.kind &&
-          item.customInstructions === lesson.customInstructions &&
-          item.viewpoint === lesson.viewpoint &&
+          (!item.lang || item.lang === lesson.lang) &&
+          (item.customInstructions ?? '') === lesson.customInstructions &&
+          (item.viewpoint ?? '') === (lesson.viewpoint ?? '') &&
           item.imageBase64 === lesson.imageBase64,
       );
+      if (resume.value && !draft) {
+        errorMsg.value = labels.value.missing;
+        return;
+      }
       preview.value = draft;
       if (!draft) {
         const first = await requestLesson(lesson, settings, 'outline');
@@ -78,6 +110,7 @@ export function createLessonGenerator(ext: () => ExtendedSiteState, kind: () => 
       }
       if (stale()) return;
       if (draft.incomplete) {
+        draft.lang ??= lesson.lang;
         const result = await requestLesson(
           lesson,
           { ...settings, jobId: draft.id },

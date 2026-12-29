@@ -1,3 +1,4 @@
+import { oralReport } from './SpeakingSession';
 import * as View from '../../../react/view';
 import { SpeakingScoresView } from './SpeakingScoresView';
 import './MockResultPage.css';
@@ -50,18 +51,18 @@ const MockResultPage = View.component<ViewProps>(function MockResultPage(__input
         items.push({
           id: section.oral.id,
           label: t.value.speaking + ' · ' + m.value.full,
-          unavailable: !answered ? t.value.unanswered : section.oral.feedback ? labels.value.unscored : undefined,
+          unavailable: !answered ? t.value.unanswered : undefined,
           request: () => review(section),
         });
         continue;
       }
       section.tasks.forEach((task, index) => {
         const writing = section.skill === 'writing';
-        if (task.feedback && (!writing || readReport(task.feedback, index === 0).overall)) return;
+        if (task.feedback && (writing ? readReport(task.feedback, index === 0).overall : oralReport(task.feedback).band !== null)) return;
         items.push({
           id: task.id,
           label: t.value[section.skill] + ' · ' + (writing ? m.value.task : m.value.question) + ' ' + (index + 1),
-          unavailable: !task.response.trim() ? t.value.unanswered : task.feedback ? labels.value.unscored : undefined,
+          unavailable: !task.response.trim() ? t.value.unanswered : undefined,
           request: () => review(section, task, index),
         });
       });

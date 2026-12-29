@@ -30,6 +30,7 @@ export function TutorComposer({ session }: { session: TutorSession }) {
     mode,
     draft,
     pending,
+    blocked,
     input,
     pickerFile,
     contextLimit,
@@ -137,12 +138,13 @@ export function TutorComposer({ session }: { session: TutorSession }) {
           />
           <textarea
             rows={1}
-            placeholder={t.value.ask}
+            placeholder={blocked.value ? t.value.waitForReply : t.value.ask}
+            readOnly={blocked.value}
             aria-label={t.value.ask}
             onKeyDown={(event) => {
               if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
                 event.preventDefault();
-                void send();
+                if (!blocked.value) void send();
               }
             }}
             className="field-frame-body"
@@ -156,6 +158,7 @@ export function TutorComposer({ session }: { session: TutorSession }) {
           />
           <div className="toolbar">
             <button
+              disabled={blocked.value}
               aria-label={t.value.add}
               title={t.value.add}
               aria-expanded={picker.value}
@@ -224,7 +227,7 @@ export function TutorComposer({ session }: { session: TutorSession }) {
             ) : (
               <button
                 aria-label={t.value.send}
-                disabled={!canSend.value || !draft.value.trim()}
+                disabled={blocked.value || !canSend.value || !draft.value.trim()}
                 onClick={() => send()}
                 className="send"
               >

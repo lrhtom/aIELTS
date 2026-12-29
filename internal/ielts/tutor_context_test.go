@@ -30,7 +30,7 @@ func TestIELTSTutorWindow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if w.Finish("more", prompt, 99_900) != 99_900 {
+	if w.Finish("more", prompt, 255_900) != 255_900 {
 		t.Fatal("lost provider usage")
 	}
 	data, _ := json.Marshal(w)
@@ -39,7 +39,7 @@ func TestIELTSTutorWindow(t *testing.T) {
 		t.Fatal(err)
 	}
 	prompt, err = restored.Prepare("one", "last")
-	if err != nil || prompt > 90_000 || len(restored.Messages) >= 33 || restored.Messages[0].Role != "user" || restored.Messages[len(restored.Messages)-1].Content != "last" {
+	if err != nil || prompt > 156_000 || len(restored.Messages) >= 33 || restored.Messages[0].Role != "user" || restored.Messages[len(restored.Messages)-1].Content != "last" {
 		t.Fatal("restored history did not roll by whole turns")
 	}
 	if _, err := w.Prepare("other", "new model"); err != nil || len(w.Messages) != 33 {
@@ -49,20 +49,20 @@ func TestIELTSTutorWindow(t *testing.T) {
 
 func TestIELTSTutorLongInput(t *testing.T) {
 	var w TutorWindow
-	for i := 0; i < 12; i++ {
+	for i := 0; i < 19; i++ {
 		w.Messages = append(w.Messages, Message{"user", strings.Repeat(" hello", 5000)}, Message{"assistant", strings.Repeat(" world", 5000)})
 	}
 	prompt, err := w.Prepare("test", "newest")
-	if err != nil || prompt > 90_000 || prompt < 75_000 || len(w.Messages)%2 != 1 {
+	if err != nil || prompt > 156_000 || prompt < 140_000 || len(w.Messages)%2 != 1 {
 		t.Fatalf("prompt=%d messages=%d err=%v", prompt, len(w.Messages), err)
 	}
-	if _, err := new(TutorWindow).Prepare("test", strings.Repeat(" hello", 91_000)); err != ErrInput {
+	if _, err := new(TutorWindow).Prepare("test", strings.Repeat(" hello", 157_000)); err != ErrInput {
 		t.Fatal("accepted oversized question")
 	}
 }
 
 func TestIELTSTutorReplyLimit(t *testing.T) {
-	text := strings.Repeat("好", 9000)
+	text := strings.Repeat("好", 95_000)
 	event := fmt.Sprintf("data: {\"choices\":[{\"delta\":{\"content\":%q},\"finish_reason\":\"length\"}]}\n\ndata: [DONE]\n", text)
 	reply, err := (Model{}).readTutor(strings.NewReader(event), func(string) error { return nil })
 	if err != nil || !reply.Truncated || reply.Answer != text {
@@ -72,7 +72,7 @@ func TestIELTSTutorReplyLimit(t *testing.T) {
 		var req struct {
 			MaxTokens int `json:"max_tokens"`
 		}
-		if json.NewDecoder(r.Body).Decode(&req) != nil || req.MaxTokens != 10000 {
+		if json.NewDecoder(r.Body).Decode(&req) != nil || req.MaxTokens != 100_000 {
 			t.Error("wrong limit")
 		}
 		raw, _ := json.Marshal(TutorReply{Answer: text})

@@ -1,13 +1,19 @@
 import * as View from '../../react/view';
 import { authStore } from '../../auth';
 import { platformText as t } from '../../i18n/platform';
-import { accountDate, ledger } from '../../site/platformStats';
-import { SiteError, updateWallet } from '../../site/backend';
-import { Backpack, CalendarCheck2, Coins, ShoppingCart, Trash2 } from 'lucide-react';
+import { accountDate } from '../../site/platformStats';
+import { routeStore } from '../../router';
+import { assetText as a } from '../../i18n/assetHistory';
+import { makeupDates, type ActivityArchive } from '../../site/assetHistory';
+import { AssetBackpack, AssetCalendar } from './pages/AssetCalendar';
+import AssetLedger from './pages/AssetLedger';
+import './pages/AssetHistory.css';
+import { siteRequest, SiteError, updateWallet } from '../../site/backend';
+import { Backpack, CalendarCheck2, Coins, ShoppingCart, Trash2, Minus, Plus } from 'lucide-react';
 import { localeStore } from '../../i18n';
 import { siteText as s } from '../../i18n/site';
 import { STORE_PRODUCTS } from '../../site/seed';
-import { claimIdempotencyKey, computeCheckinBonus, computeStreak, todayIsoDate } from '../../site/storage';
+import { claimIdempotencyKey, computeCheckinBonus, computeStreak } from '../../site/storage';
 import type { ExtendedSiteState } from '../../site/types';
 type ViewProps = {
   initialTab?: 'assets' | 'store';
@@ -23,34 +29,43 @@ const AssetsStorePage = View.component<ViewProps>(function AssetsStorePage(__inp
     tab.value = initialTab.value;
   });
 
+  const archive = View.rawState<ActivityArchive | undefined>(undefined);
+  const historyFailed = View.state(false);
+  View.watch(() => {
+    const account = authStore.value.user?.id;
+    archive.value = undefined;
+    historyFailed.value = false;
+    if (!account || tab.value !== 'assets') return;
+    const abort = new AbortController();
+    void siteRequest<{archive: ActivityArchive}>('wallet/history', undefined, 'GET', abort.signal)
+      .then((result) => {
+        if (!abort.signal.aborted && authStore.value.user?.id === account) archive.value = result.archive;
+      })
+      .catch(() => { if (!abort.signal.aborted) historyFailed.value = true; });
+    return () => abort.abort();
+  });
   const statusMsg = View.state('');
   const errorMsg = View.state('');
   const isZh = View.computed(() => localeStore.value.startsWith('zh'));
-  const timezone = authStore.value.user?.timezone;
-  const today = accountDate(new Date(), timezone);
-  const from = View.state(''),
-    to = View.state('');
-  const invalid = View.computed(() => !!to.value && from.value > to.value);
-  const totals = View.computed(() =>
-    ledger(ext.value.atBalance, ext.value.transactions, from.value, to.value, timezone),
-  );
+  const timezone = View.computed(() => authStore.value.user?.timezone);
+  const now = View.state(Date.now());
+  View.onMount(() => {
+    const timer = window.setInterval(() => { now.value = Date.now(); }, 30000);
+    return () => window.clearInterval(timer);
+  });
+  const day = View.computed(() => accountDate(new Date(now.value), timezone.value));
+  const panel = View.computed(() => {
+    const value = routeStore.value.query.panel;
+    return value === 'calendar' || value === 'backpack' || value === 'ledger' ? value : 'overview';
+  });
+  const registered = View.computed(() => authStore.value.user
+    ? (ext.value as ExtendedSiteState & { registeredOn?: string }).registeredOn ?? '' : undefined);
   const busy = View.state(false);
   const checkedSet = View.computed(() => new Set(ext.value.checkins.map((c) => c.date)));
-  const streak = View.computed(() => computeStreak(checkedSet.value, today));
+  const streak = View.computed(() => computeStreak(checkedSet.value, day.value));
   const makeupCount = View.computed(() => ext.value.backpack.find((b) => b.itemType === 'MAKEUP_CARD')?.count ?? 0);
 
-  const last7Missed = View.computed(() => {
-    const out: string[] = [];
-    for (let i = 1; i <= 7; i++) {
-      const d = new Date(today + 'T12:00:00');
-      d.setDate(d.getDate() - i);
-      const iso = todayIsoDate(d);
-      const registered = (ext.value as ExtendedSiteState & { registeredOn?: string }).registeredOn;
-      if (authStore.value.user && (!registered || iso < registered)) continue;
-      if (!checkedSet.value.has(iso)) out.push(iso);
-    }
-    return out;
-  });
+  const last7Missed = View.computed(() => makeupDates(day.value, checkedSet.value, registered.value));
 
   function grantMakeupCard(amount: number) {
     const item = ext.value.backpack.find((b) => b.itemType === 'MAKEUP_CARD');
@@ -125,6 +140,7 @@ const AssetsStorePage = View.component<ViewProps>(function AssetsStorePage(__inp
   }
 
   function checkinToday() {
+    const today = day.value;
     if (authStore.value.user) {
       void submit({ action: 'checkin', date: today });
       return;
@@ -150,6 +166,7 @@ const AssetsStorePage = View.component<ViewProps>(function AssetsStorePage(__inp
   }
 
   function makeup(dateStr: string) {
+    if (busy.value || !last7Missed.value.includes(dateStr)) return;
     if (authStore.value.user) {
       void submit({ action: 'makeup', date: dateStr });
       return;
@@ -207,11 +224,40 @@ const AssetsStorePage = View.component<ViewProps>(function AssetsStorePage(__inp
     statusMsg.value = s.value.done;
   }
 
-  function addToCart(productId: string) {
-    if (busy.value || STORE_PRODUCTS.find((p) => p.id === productId)?.priceCurrency !== 'AT_COIN') return;
-    const existing = ext.value.cart.find((c) => c.productId === productId);
-    if (existing) existing.quantity += 1;
-    else ext.value.cart.push({ productId, quantity: 1 });
+  const basket = View.computed(() => {
+    let cards = 0;
+    let cost = 0;
+    let quantity = 0;
+    let valid = true;
+    for (const line of ext.value.cart) {
+      const product = STORE_PRODUCTS.find((item) => item.id === line.productId);
+      quantity += line.quantity;
+      if (!product || product.priceCurrency !== 'AT_COIN') {
+        valid = false;
+        continue;
+      }
+      cards += product.rewardAmount * line.quantity;
+      cost += product.priceAmount * line.quantity;
+    }
+    return { cards, cost, quantity, valid };
+  });
+
+  function changeQuantity(productId: string, delta: number) {
+    if (busy.value) return;
+    const product = STORE_PRODUCTS.find((item) => item.id === productId);
+    const existing = ext.value.cart.find((line) => line.productId === productId);
+    if (delta > 0) {
+      if (!product || product.priceCurrency !== 'AT_COIN') return;
+      if (basket.value.cards + product.rewardAmount * delta > 100) {
+        errorMsg.value = t.value.limit;
+        return;
+      }
+    }
+    const quantity = (existing?.quantity ?? 0) + delta;
+    errorMsg.value = statusMsg.value = '';
+    if (quantity <= 0) ext.value.cart = ext.value.cart.filter((line) => line.productId !== productId);
+    else if (existing) existing.quantity = quantity;
+    else ext.value.cart.push({ productId, quantity });
     const orderId = crypto.randomUUID();
     for (const item of ext.value.cart as Line[]) item.orderId = orderId;
   }
@@ -265,17 +311,24 @@ const AssetsStorePage = View.component<ViewProps>(function AssetsStorePage(__inp
           {' AT'}
         </span>
       </div>
-      <div className="site-tabs">
-        <button aria-pressed={tab.value === 'assets'} onClick={() => (tab.value = 'assets')} className="site-tab">
-          {s.value.assets}
-        </button>
-        <button aria-pressed={tab.value === 'store'} onClick={() => (tab.value = 'store')} className="site-tab">
-          {s.value.store}
-          {' ('}
-          {ext.value.cart.length}
-          {')'}
-        </button>
-      </div>
+      <nav className="site-tabs">
+        {(['overview', 'calendar', 'backpack', 'ledger'] as const).map((key) => {
+          const active = tab.value === 'assets' && panel.value === key;
+          return (
+            <a key={key} className={active ? 'site-tab active' : 'site-tab'}
+              aria-current={active ? 'page' : undefined}
+              href={key === 'overview' ? '/assets' : '/assets?panel=' + key}>
+              {key === 'ledger' ? a.value.finance : a.value[key]}
+            </a>
+          );
+        })}
+        <a href="/store" className={tab.value === 'store' ? 'site-tab active' : 'site-tab'}
+          aria-current={tab.value === 'store' ? 'page' : undefined}>
+          {s.value.store} ({basket.value.quantity})
+        </a>
+        <a href="/profile" className="site-tab">{a.value.back}</a>
+      </nav>
+      {historyFailed.value && <p role="status" className="site-note">{a.value.unavailableHistory}</p>}
       {statusMsg.value ? (
         <div role="status" className="site-alert info">
           {statusMsg.value}
@@ -314,106 +367,24 @@ const AssetsStorePage = View.component<ViewProps>(function AssetsStorePage(__inp
           </div>
           <div className="site-row" style={View.style('margin-bottom:16px;')}>
             <button
-              disabled={busy.value || checkedSet.value.has(today)}
+              disabled={busy.value || checkedSet.value.has(day.value)}
               onClick={checkinToday}
               className="site-btn primary"
             >
               <CalendarCheck2 size={15} />
-              {checkedSet.value.has(today) ? s.value.checkedIn : s.value.checkinNow}
+              {checkedSet.value.has(day.value) ? s.value.checkedIn : s.value.checkinNow}
             </button>
             <span className="site-note">{s.value.checkinRewardHint}</span>
           </div>
-          {last7Missed.value.length ? (
-            <div className="site-section">
-              <h2>
-                {s.value.makeupAction}
-                {' (7d)'}
-              </h2>
-              <div className="site-row">
-                {View.items(last7Missed.value).map((d, __index) => (
-                  <View.Fragment key={View.keyFor(__index)}>
-                    {
-                      <button disabled={busy.value} onClick={() => makeup(d)} className="site-btn sm">
-                        {d}
-                        {' · '}
-                        {s.value.makeupAction}
-                      </button>
-                    }
-                  </View.Fragment>
-                ))}
-              </div>
-            </div>
-          ) : null}
-          <div className="site-section">
-            <h2>{s.value.txHistory}</h2>
-            <div className="site-row">
-              <label className="site-field">
-                {t.value.currency}
-                <select defaultValue="AT">
-                  <option>AT</option>
-                  <option disabled>CNY</option>
-                </select>
-              </label>
-              <label className="site-field">
-                {t.value.from}
-                <input type="date" value={from.value} onChange={(e) => (from.value = e.currentTarget.value)} />
-              </label>
-              <label className="site-field">
-                {t.value.to}
-                <input type="date" value={to.value} onChange={(e) => (to.value = e.currentTarget.value)} />
-              </label>
-            </div>
-            <p className="site-note">
-              {t.value.ledger} {timezone}
-            </p>
-            {invalid.value ? (
-              <p role="alert">{t.value.invalid}</p>
-            ) : (
-              <div className="site-stat-bar">
-                {(['opening', 'income', 'expense', 'closing'] as const).map((key) => (
-                  <div key={key} className="site-stat">
-                    <span>{t.value[key]}</span>
-                    <strong>{totals.value[key].toLocaleString()}</strong>
-                  </div>
-                ))}
-              </div>
-            )}
-            <div className="site-table-wrap">
-              <table className="site-table">
-                <thead>
-                  <tr>
-                    <th>{'Time'}</th>
-                    <th>{'Reason'}</th>
-                    <th>{'Delta'}</th>
-                    <th>{'Source'}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {View.items(invalid.value ? [] : totals.value.rows).map((tx, __index) => (
-                    <View.Fragment key={View.keyFor(tx.id)}>
-                      {
-                        <tr>
-                          <td>
-                            {new Date(tx.createdAt).toLocaleString(localeStore.value, {
-                              timeZone: timezone === undefined ? undefined : timezone || 'UTC',
-                            })}
-                          </td>
-                          <td>{tx.reason}</td>
-                          <td>
-                            <span className={View.classes('site-pill', tx.delta > 0 && 'green', tx.delta < 0 && 'red')}>
-                              {tx.delta > 0 ? `+${tx.delta}` : tx.delta}
-                              {' AT'}
-                            </span>
-                          </td>
-                          <td>{tx.source}</td>
-                        </tr>
-                      }
-                    </View.Fragment>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          {(panel.value === 'calendar' || panel.value === 'overview') && (
+            <AssetCalendar history={archive.value?.days} today={day.value} registered={registered.value} ext={ext.value} />
+          )}
+          {(panel.value === 'backpack' || panel.value === 'overview') && (
+            <AssetBackpack cards={makeupCount.value} missed={last7Missed.value} busy={busy.value} makeup={makeup} />
+          )}
+          {(panel.value === 'ledger' || panel.value === 'overview') && (
+            <AssetLedger archive={archive.value} today={day.value} timezone={timezone.value} ext={ext.value} />
+          )}
         </>
       ) : (
         <>
@@ -442,14 +413,12 @@ const AssetsStorePage = View.component<ViewProps>(function AssetsStorePage(__inp
                         className="site-btn primary sm"
                       >
                         {prod.priceCurrency === 'CNY'
-                          ? localeStore.value.startsWith('zh')
-                            ? '暂未开放'
-                            : 'Unavailable'
+                          ? a.value.unavailable
                           : s.value.buyNow}
                       </button>
                       <button
                         disabled={busy.value || prod.priceCurrency === 'CNY'}
-                        onClick={() => addToCart(prod.id)}
+                        onClick={() => changeQuantity(prod.id, 1)}
                         className="site-btn sm"
                       >
                         <ShoppingCart size={13} />
@@ -465,7 +434,7 @@ const AssetsStorePage = View.component<ViewProps>(function AssetsStorePage(__inp
             <h2>
               {s.value.cart}
               {' ('}
-              {ext.value.cart.length}
+              {basket.value.quantity}
               {')'}
             </h2>
             {ext.value.cart.length ? (
@@ -479,32 +448,39 @@ const AssetsStorePage = View.component<ViewProps>(function AssetsStorePage(__inp
                           <div className="site-list-row">
                             <span>
                               {prod ? (isZh.value ? prod.nameZh : prod.nameEn) : s.value.unavailableProduct}
-                              {' × '}
-                              {ci.quantity}
                             </span>
-                            <button
-                              disabled={busy.value}
-                              onClick={() =>
-                                (ext.value.cart = ext.value.cart.filter((x) => x.productId !== ci.productId))
-                              }
-                              className="site-btn sm"
-                            >
-                              <Trash2 size={13} />
-                            </button>
+                            <div className="site-row">
+                              {prod?.priceCurrency === 'AT_COIN' && (
+                                <strong>{(prod.priceAmount * ci.quantity).toLocaleString()} AT</strong>
+                              )}
+                              <button className="site-btn sm" aria-label={a.value.decrease}
+                                disabled={busy.value || ci.quantity <= 1}
+                                onClick={() => changeQuantity(ci.productId, -1)}>
+                                <Minus size={14} />
+                              </button>
+                              <span>{ci.quantity}</span>
+                              <button className="site-btn sm" aria-label={a.value.increase}
+                                disabled={busy.value || prod?.priceCurrency !== 'AT_COIN'}
+                                onClick={() => changeQuantity(ci.productId, 1)}>
+                                <Plus size={14} />
+                              </button>
+                              <button className="site-btn sm" disabled={busy.value} aria-label={s.value.delete}
+                                onClick={() => changeQuantity(ci.productId, -ci.quantity)}>
+                                <Trash2 size={13} />
+                              </button>
+                            </div>
                           </div>
                         );
                       })()}
                     </View.Fragment>
                   ))}
                 </div>
-                <button
-                  disabled={busy.value}
-                  onClick={checkoutCart}
-                  className="site-btn primary"
-                  style={View.style('margin-top:12px;')}
-                >
-                  {s.value.checkout}
-                </button>
+                <div className="asset-title">
+                  {basket.value.valid && <strong>{a.value.amount} · {basket.value.cost.toLocaleString()} AT</strong>}
+                  <button disabled={busy.value} onClick={checkoutCart} className="site-btn primary">
+                    {s.value.checkout}
+                  </button>
+                </div>
               </>
             ) : (
               <div className="site-empty">{s.value.noData}</div>

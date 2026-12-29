@@ -32,6 +32,47 @@ function text(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
+type ListeningBindings = Pick<ListeningSectionData, 'mapLabels' | 'formRows'>;
+
+// Canonicalise section-local slots to paper-wide numbering before rendering.
+// A form must have one and only one slot for each of its text answers.
+function bindListening(
+  { formRows, mapLabels }: ListeningBindings,
+  questions: { type: string; number: number; answer: string; options?: string[] }[],
+  offset: number,
+): ListeningBindings | null {
+  const labels = mapLabels?.map(({ key, label, x, y }) => ({ key: key.trim().toUpperCase(), label, x, y }));
+  const keys = new Set(labels?.map((item) => item.key));
+  if (labels && (keys.size !== labels.length ||
+    new Set(labels.map(({ x, y }) => x + ',' + y)).size !== labels.length)) return null;
+  const form = new Set<number>();
+  for (const question of questions) {
+    if (question.type === 'form') {
+      if (question.options?.length) return null;
+      form.add(question.number);
+    }
+    if (question.type !== 'map') continue;
+    const answer = question.answer.toUpperCase();
+    if (keys.size < 2 || !keys.has(answer)) return null;
+    const choices = question.options?.length ? question.options.map((key) => key.toUpperCase()) : [...keys];
+    if (choices.length < 2 || new Set(choices).size !== choices.length ||
+        !choices.includes(answer) || choices.some((key) => !keys.has(key))) return null;
+    question.options = choices;
+    question.answer = answer;
+  }
+  const token = /\[Q(\d+)\]/gi;
+  const refs = (formRows ?? []).flatMap((row) => [...row.value.matchAll(token)].map((match) => Number(match[1])));
+  if (refs.length !== form.size || new Set(refs).size !== refs.length) return null;
+  const shift = refs.every((n) => form.has(n)) ? 0 : offset;
+  if (refs.some((n) => !form.has(n + shift))) return null;
+  return {
+    mapLabels: labels,
+    formRows: formRows?.map(({ label, value }) => ({
+      label, value: value.replace(token, (_, n) => '[Q' + (Number(n) + shift) + ']'),
+    })),
+  };
+}
+
 // Keep local attempt metadata out of generated content. The wire format contains no trusted IDs.
 export function parsePaper<C extends Config>(raw: unknown, config: C): Part<C>[] | null {
   const reading = 'questionType' in config;
@@ -46,6 +87,7 @@ export function parsePaper<C extends Config>(raw: unknown, config: C): Part<C>[]
   let count = 0;
   for (const part of raw.parts) {
     if (!object(part) || !text(part.title) || !Array.isArray(part.questions) || !part.questions.length) return null;
+    if (full && part.questions.length !== (reading ? [13, 13, 14][parts.length] : 10)) return null;
     const questions = [];
     for (const q of part.questions) {
       if (!object(q) || !text(q.type) || !allowed.includes(q.type) || !text(q.prompt) || !text(q.answer)) return null;
@@ -76,6 +118,7 @@ export function parsePaper<C extends Config>(raw: unknown, config: C): Part<C>[]
     }
     const base = {
       customName: config.customName?.trim(),
+      customDescription: config.customDescription?.trim(),
       targetVocab: config.customVocab.trim(),
       id: crypto.randomUUID(), paperId, createdAt, submitted: false, source: 'workflow',
       title: part.title.trim(), questions,
@@ -90,22 +133,27 @@ export function parsePaper<C extends Config>(raw: unknown, config: C): Part<C>[]
         paragraphs: part.paragraphs.map(({ key, text }) => ({ key, text })),
       });
     } else {
-      const number = full ? parts.length + 1 : config.mode === 'full' ? config.sectionNum ?? 1 : part.number ?? 1;
+      const number = full ? parts.length + 1 : config.sectionNum ?? part.number ?? 1;
       if (!text(part.transcript) || typeof number !== 'number' || ![1, 2, 3, 4].includes(number)) return null;
-      const { formRows, mapLabels } = part;
- if(questions.some(q=>q.type==='map') && (!Array.isArray(mapLabels)||mapLabels.length<2||new Set(mapLabels.map(m=>m?.key)).size!==mapLabels.length))return null
- if(questions.some(q=>q.type==='form') && (!Array.isArray(formRows)||!formRows.length))return null
- 
+      const { formRows, mapLabels, mapFeatures } = part;
+      if (mapFeatures != null && (!Array.isArray(mapFeatures) || mapFeatures.length > 20 ||
+        !mapFeatures.every((point) => object(point) && text(point.label) && point.label.length <= 80 &&
+          typeof point.x === 'number' && point.x >= 0 && point.x <= 100 &&
+          typeof point.y === 'number' && point.y >= 0 && point.y <= 100))) return null;
       if (formRows != null && (!Array.isArray(formRows) || !formRows.every((r) =>
         object(r) && text(r.label) && typeof r.value === 'string'))) return null;
       if (mapLabels != null && (!Array.isArray(mapLabels) || !mapLabels.every((m) =>
         object(m) && text(m.key) && text(m.label) && typeof m.x === 'number' && m.x >= 0 && m.x <= 100
         && typeof m.y === 'number' && m.y >= 0 && m.y <= 100))) return null;
+      const bindings = bindListening({
+        mapLabels: Array.isArray(mapLabels) ? mapLabels : undefined,
+        formRows: Array.isArray(formRows) ? formRows : undefined,
+      }, questions, count - questions.length);
+      if (!bindings) return null;
       parts.push({
-        ...base, number, transcript: part.transcript,
-        scenario: text(part.scenario) ? part.scenario : config.scenario,
-        formRows: Array.isArray(formRows) ? formRows.map(({ label, value }) => ({ label, value })) : undefined,
-        mapLabels: Array.isArray(mapLabels) ? mapLabels.map(({ key, label, x, y }) => ({ key, label, x, y })) : undefined,
+        ...base, ...bindings, mapFeatures, number, transcript: part.transcript,
+        scenario: text(part.scenario) ? part.scenario : config.mode === 'single' ? config.scenario
+          : config[`scenarioS${number as ListeningSectionData['number']}`],
       });
     }
   }
@@ -117,7 +165,8 @@ export function generatePaper<C extends Config>(
   config: C, csrfToken: string | null, signal: AbortSignal, onUpdate: WorkflowCallback, maxRetries: number,jobId?:string,
 ) {
   const skill = 'questionType' in config ? 'reading' : 'listening';
-  const topic = 'questionType' in config ? config.topic : config.scenario;
+  const topic = 'questionType' in config ? config.topic : config.mode === 'single' ? config.scenario
+    : config.fullScope === 'single' ? config[`scenarioS${config.sectionNum ?? 1}`] : 'random';
   return runDeterministicWorkflow({
     workflowId: 'generate:' + skill,
     endpoint: '/api/v1/workflows/generate',

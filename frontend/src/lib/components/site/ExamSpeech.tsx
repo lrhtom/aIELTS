@@ -14,11 +14,13 @@ import { examText as e } from '../../i18n/exam';
 import { speechText as a } from '../../i18n/speechAudio';
 import { voices, type SpeechVoice } from '../../site/speechAudio';
 import SpeechAudio from './SpeechAudio';
-type ViewProps = { transcript: string; compact?: boolean; motion?: ExaminerMotion };
+type ViewProps = { transcript: string; compact?: boolean; motion?: ExaminerMotion; onFinished?: () => void; onStart?: () => void };
 const ExamSpeech = View.component<ViewProps>(function ExamSpeech(__input) {
   const transcript = View.prop(__input, 'transcript');
   const compact = View.prop(__input, 'compact', () => false);
   const motion = View.prop(__input, 'motion');
+  const onFinished = View.prop(__input, 'onFinished');
+  const onStart = View.prop(__input, 'onStart');
   const autoRead = View.state(motion.value?.autoRead ?? false);
   const voice = View.state<'browser' | SpeechVoice>('browser');
   const sentences = View.computed(() =>
@@ -66,6 +68,7 @@ const ExamSpeech = View.component<ViewProps>(function ExamSpeech(__input) {
 
   function start() {
     stop();
+    onStart.value?.();
     const text = sentences.value[position.value];
     if (!text || !window.speechSynthesis || !window.SpeechSynthesisUtterance) {
       warning.value = s.value.ttsUnavailable;
@@ -118,6 +121,7 @@ const ExamSpeech = View.component<ViewProps>(function ExamSpeech(__input) {
       } else {
         stop();
         position.value = 0;
+        onFinished.value?.();
       }
     };
     utterance.onerror = () => {
@@ -192,6 +196,8 @@ const ExamSpeech = View.component<ViewProps>(function ExamSpeech(__input) {
         <View.Fragment key={View.keyFor(voice.value + transcript.value)}>
           {
             <SpeechAudio
+              onStart={onStart.value}
+              onFinished={onFinished.value}
               text={transcript.value}
               voice={voice.value}
               compact={compact.value}

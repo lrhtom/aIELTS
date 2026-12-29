@@ -7,9 +7,11 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"git.nite07.com/nite/engram/internal/mail"
-	"git.nite07.com/nite/engram/internal/reminder"
 	"git.nite07.com/nite/engram/internal/store"
 )
+
+// Use the local evening when the account has no preferred time.
+const defaultReminderHour = 19
 
 // This file is the SPA's email notification preference API: the JSON version of M1-18.
 //
@@ -45,7 +47,7 @@ type notificationPrefsResponse struct {
 	Groups []notificationGroup `json:"groups"`
 	// ReminderHour null means the user has not set it (the site default applies); 0–23 is an explicitly chosen hour.
 	ReminderHour *int `json:"reminder_hour"`
-	// DefaultReminderHour is the site's default send hour (reminder.DefaultSendHour),
+	// DefaultReminderHour is the site's default send hour,
 	// so the frontend can render the "site default (HH:00)" option without copying a constant like 19 into the frontend.
 	DefaultReminderHour int    `json:"default_reminder_hour"`
 	Timezone            string `json:"timezone"`
@@ -128,7 +130,7 @@ func (s *Server) notificationPrefsPayload(c *gin.Context, userID uint64) (notifi
 	return notificationPrefsResponse{
 		Groups:              groups,
 		ReminderHour:        fresh.ReminderHour,
-		DefaultReminderHour: reminder.DefaultSendHour,
+		DefaultReminderHour: defaultReminderHour,
 		Timezone:            fresh.Timezone,
 	}, nil
 }

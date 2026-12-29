@@ -1,0 +1,40 @@
+You are an IELTS Listening examiner writing authentic Cambridge-style listening material.
+
+TARGET LEVEL: IELTS Band {difficulty}
+SCENARIO: {scenario_instruction}
+SPEAKERS: {speakers_desc}
+
+Tone requirement:
+{tone_instruction}
+
+{vocab_instruction}
+{marker_rule}
+
+PASSAGE (audio transcript) REQUIREMENTS:
+- Length: {length_desc}
+- Natural spoken register — contractions ("I've", "that's"), filler words sparingly ("well", "actually", "let me see"), self-corrections where appropriate ("no, sorry, it's actually...").
+- For multi-speaker sections, prefix each turn with a bracketed speaker label on its own line: "[SPEAKER_A]", "[SPEAKER_B]". Do NOT invent character names inside the label — keep them as A/B/C.
+- Never use words like "blank" or "underscore" that would give away answers.
+- Numbers, dates, addresses, and spellings should be pronounced as they would be on tape (e.g., "double four seven" for 447).
+
+SECTION 4 of IELTS Listening full test.
+QUESTION TYPE: Note Completion (10 blanks).
+CONTEXT: An academic monologue — lecture excerpt. Use hedged academic language ("research suggests", "one theory holds").
+WORD LIMIT: ONE WORD ONLY for each answer (authentic recent Cambridge convention for Part 4 — every answer is a single word).
+
+Design the notes as structured study notes with subheadings and bullet points. 10 blanks numbered (1)-(10). Each answer must be a SINGLE word appearing VERBATIM in the transcript (concrete nouns work best: "factories", "whale", "beaches").
+
+Output STRICTLY this JSON:
+{{
+    "type": "section",
+    "sectionNum": 4,
+    "sectionType": "note",
+    "title": "Section 4 - <lecture topic>",
+    "scenario": "{scenario_key}",
+    "passage": "Full lecture transcript (600-800 words).",
+    "note_intro": "Complete the notes below. Write ONE WORD ONLY for each answer.",
+    "note_content": "<subject heading>\n\nBackground\n• Origin: (1) _____\n• First studied in (2) _____\n\nKey findings\n• Main mechanism: (3) _____\n• Contradicted earlier work on (4) _____\n...",
+    "questions": [
+        {{"id": 1, "answers": ["<verbatim>"], "explanation": "中文原词定位."}}
+    ]
+}}

@@ -1,4 +1,5 @@
-import { mergeStudy, patchInPlace } from './mergeStudy';
+import { batch } from '@preact/signals-react';
+import { equal, mergeStudy, patchInPlace } from './mergeStudy';
 import * as View from '../react/view';
 import { getContext, setContext, onDestroy, untrack } from '../react/view';
 import { get } from '../react/store';
@@ -121,84 +122,59 @@ export function createWorkspace() {
   const ext = View.state(readSite());
 
   const metaKey = key + ':sync';
-  let ready = View.state(!user);
-  let issue = View.state<'offline' | 'conflict' | ''>('');
+  const baseKey = metaKey + ':base';
+  const ready = View.state(!user);
+  const issue = View.state<'offline' | 'rejected' | ''>('');
+  const pending = View.state(false);
+  const controller = new AbortController();
   let revision = 0;
   let baseline = '';
+  const confirmedStarts = View.rawState(new Set<string>());
+  function rememberExamStarts(exams: Study['exams'] = []) {
+    const confirmed = new Set<string>();
+    for (const exam of exams) {
+      for (const part of exam.parts) {
+        if (part.state === 'running') confirmed.add(JSON.stringify([exam.id, part.skill, part.deadline]));
+      }
+    }
+    confirmedStarts.value = confirmed;
+  }
   let latest = '';
   let dirty = false;
-  const pending = View.state(false);
-  const conflictPath = View.state('');
-  let retried = false;
-  const baseKey = metaKey + ':base';
-  function rememberBase() {
-    if (!baseline) return;
-    try {
-      localStorage.setItem(baseKey, JSON.stringify({ revision, source: baseline }));
-    } catch {
-      /* In-memory merge is still safe. */
-    }
-  }
-  function applyDocument(document: Snapshot) {
-    for (const field of siteFields)
-      if (Object.hasOwn(document, field)) {
-        if (field === 'goals') Object.assign(ext.value.goals, document.goals);
-        else Object.assign(ext.value, { [field]: patchInPlace(ext.value[field], document[field]) });
-      }
-    for (const field of studyFields)
-      if (Object.hasOwn(document, field))
-        Object.assign(study.value, { [field]: patchInPlace(study.value[field], document[field]) });
-  }
-  function reconcile(remote: Remote) {
-    if (!baseline || !remote.data) return false;
-    const next = mergeStudy(JSON.parse(baseline), JSON.parse(snapshot()), remote.data);
-    if (!next.data) {
-      conflictPath.value = next.conflict ?? '';
-      return false;
-    }
-    revision = remote.revision;
-    baseline = JSON.stringify(remote.data);
-    rememberBase();
-    applyDocument(next.data);
-    latest = '';
-    return true;
-  }
-  async function recover() {
-    if (!user) return;
-    const remote = await siteRequest<Remote>('study', undefined, 'GET', controller.signal);
-    if (!active || !remote.data) return;
-    try {
-      localStorage.setItem(metaKey + ':backup:' + Date.now(), snapshot());
-    } catch {
-      storageError.value = true;
-      return;
-    }
-    revision = remote.revision;
-    applyDocument(remote.data);
-    baseline = snapshot();
-    rememberBase();
-    dirty = false;
-    pending.value = false;
-    latest = '';
-    issue.value = '';
-    conflictPath.value = '';
-    retried = false;
-    save();
-    persistMeta();
-    window.location.reload();
-  }
-
-  let writing = false;
   let active = true;
   let clockOffset = 0;
+  let retryDelay = 1500;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const controller = new AbortController();
+  let request: Promise<boolean> | undefined;
+  let pullRequested = false;
+  let writing = false;
+  let warning: ReturnType<typeof setTimeout> | undefined;
+
+  function currentAccount() {
+    return active && !!user && get(authStore).user?.id === user.id;
+  }
 
   function snapshot() {
     const data: Record<string, unknown> = {};
-    for (const key of siteFields) data[key] = ext.value[key];
-    for (const key of studyFields) data[key] = study.value[key];
+    for (const field of siteFields) data[field] = ext.value[field];
+    for (const field of studyFields) data[field] = study.value[field];
     return JSON.stringify(data);
+  }
+
+  function readCache(name: string) {
+    try {
+      return JSON.parse(localStorage.getItem(name) ?? 'null');
+    } catch {
+      return null;
+    }
+  }
+
+  function rememberBase() {
+    try {
+      localStorage.setItem(baseKey, JSON.stringify({ revision, source: baseline }));
+    } catch {
+      // The in-memory baseline remains usable even if browser storage is full.
+    }
   }
 
   function persistMeta() {
@@ -209,108 +185,186 @@ export function createWorkspace() {
     }
   }
 
-  async function load() {
-    if (!user) return;
-    issue.value = '';
-    try {
-      const remote = await siteRequest<Remote>('study', undefined, 'GET', controller.signal);
-      if (!active) return;
-      clockOffset = remote.serverTime ? remote.serverTime - Date.now() : 0;
-      const previous = JSON.parse(localStorage.getItem(metaKey) || 'null');
-      revision = previous?.revision ?? 0;
-      dirty = previous?.dirty ?? (!!localStorage.getItem(key) || !!localStorage.getItem(extKey));
-      Object.assign(ext.value, remote.wallet);
-      if (dirty) {
-        const cached = JSON.parse(localStorage.getItem(baseKey) || 'null');
-        baseline = cached?.revision === revision ? cached.source : '';
+  function applyDocument(document: Snapshot) {
+    for (const field of siteFields)
+      if (Object.hasOwn(document, field)) {
+        if (field === 'goals') Object.assign(ext.value.goals, document.goals);
+        else Object.assign(ext.value, { [field]: patchInPlace(ext.value[field], document[field]) });
       }
-      if (revision !== remote.revision && dirty) {
-        if (!reconcile(remote)) issue.value = 'conflict';
-      } else if (!dirty && remote.data) {
-        for (const field of siteFields) {
-          if (Object.hasOwn(remote.data, field)) {
-            const value = remote.data[field];
-            if (field === 'goals') Object.assign(ext.value.goals, value);
-            else Object.assign(ext.value, { [field]: value });
-          }
-        }
-        for (const field of studyFields) {
-          if (Object.hasOwn(remote.data, field)) Object.assign(study.value, { [field]: remote.data[field] });
-        }
-        revision = remote.revision;
+    for (const field of studyFields)
+      if (Object.hasOwn(document, field))
+        Object.assign(study.value, { [field]: patchInPlace(study.value[field], document[field]) });
+  }
+
+  function restoreMeta() {
+    const meta = readCache(metaKey);
+    revision = Number.isSafeInteger(meta?.revision) ? meta.revision : 0;
+    dirty = meta?.dirty ?? Boolean(readCache(key) || readCache(extKey));
+    const saved = readCache(baseKey);
+    if (dirty && saved?.revision === revision && typeof saved.source === 'string') {
+      try {
+        const parsed = JSON.parse(saved.source);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) baseline = saved.source;
+      } catch {
+        // A missing or damaged baseline cannot authorize an overwrite.
       }
-      if (!dirty) {
-        baseline = snapshot();
-        rememberBase();
-      }
-      pending.value = dirty;
-      if (study.value.words.length || study.value.notes.length)
-        importTutorLibrary(
-          ext.value,
-          study.value,
-          get(siteText).words,
-          get(authStore).user?.role === 'admin',
-        );
-      for (const exam of study.value.exams) finishPart(exam, 'tick', Date.now() + clockOffset);
-      ready.value = true;
-    } catch {
-      if (active) issue.value = 'offline';
     }
   }
 
-  async function flush() {
-    if (
-      !user ||
-      !dirty ||
-      writing ||
-      issue.value === 'conflict' ||
-      !active ||
-      get(authStore).user?.id !== user.id
-    )
-      return;
-    writing = true;
-    const data = latest;
-    try {
-      const result = await siteRequest<{ revision: number }>(
-        'study',
-        {
-          account: user.id,
-          revision,
-          data: JSON.parse(data),
-        },
-        'PUT',
-        controller.signal,
-      );
-      if (!active) return;
-      revision = result.revision;
-      baseline = data;
-      rememberBase();
-      retried = false;
-      dirty = latest !== data;
-      persistMeta();
-      issue.value = '';
-    } catch (error) {
-      if (!active) return;
-      if (error instanceof SiteError && error.status === 409) {
-        issue.value = 'conflict';
-        if (!retried && baseline) {
-          retried = true;
-          try {
-            const remote = await siteRequest<Remote>('study', undefined, 'GET', controller.signal);
-            if (active && reconcile(remote)) {
-              issue.value = '';
-              save();
-            }
-          } catch {
-            /* Preserve the draft until the cloud can be read. */
-          }
-        }
-      } else issue.value = error instanceof SiteError && error.status === 422 ? 'conflict' : 'offline';
-    } finally {
-      writing = false;
-      pending.value = dirty;
-      if (active && dirty && !issue.value) void flush();
+  // The server owns conflicts. Never replace a divergent local draft until
+  // its account-specific recovery copy has been written successfully.
+  function reconcile(remote: Remote, rejected?: string[]) {
+    const local = snapshot();
+    const draft = JSON.parse(local);
+    const previous = baseline ? JSON.parse(baseline) : undefined;
+    const cloud = { ...(previous ?? draft), ...remote.data };
+    // A draft with no cached baseline at the same revision must be sent once.
+    // A newer server revision, however, cannot safely be overwritten.
+    const initialUpload = dirty && !previous && !rejected && revision === remote.revision;
+    let next = cloud;
+    let backup = false;
+    if (dirty && (previous || revision === remote.revision)) {
+      if (previous && revision !== remote.revision) {
+        const merged = mergeStudy(previous, draft, cloud, true);
+        next = merged.data ?? cloud;
+        backup = !!merged.conflict || !merged.data;
+      } else {
+        next = draft;
+      }
+    } else if (dirty) {
+      backup = !equal(draft, cloud);
     }
+    if (rejected) {
+      // Older servers do not identify the failed policy group.
+      const protectedFields = ['plans', 'notebooks', 'exams'] as const;
+      for (const field of protectedFields) {
+        if (rejected.length && !rejected.includes(field)) continue;
+        const accepted = remote.data?.[field] ?? [];
+        next[field] = accepted;
+        cloud[field] = accepted;
+      }
+      backup = true;
+    }
+    if (backup) {
+      try {
+        localStorage.setItem(metaKey + ':backup:' + revision, local);
+      } catch {
+        storageError.value = true;
+        throw new Error('Unable to preserve the local study draft');
+      }
+    }
+
+    batch(() => {
+      clockOffset = remote.serverTime ? remote.serverTime - Date.now() : 0;
+      revision = remote.revision;
+      Object.assign(ext.value, remote.wallet);
+      rememberExamStarts(remote.data?.exams);
+      applyDocument(next);
+      baseline = initialUpload ? '' : equal(next, cloud) ? snapshot() : JSON.stringify(cloud);
+      rememberBase();
+      latest = '';
+      if (study.value.words.length || study.value.notes.length)
+        importTutorLibrary(ext.value, study.value, get(siteText).words, user?.role === 'admin');
+      ready.value = true;
+      save();
+    });
+    if (rejected) {
+      issue.value = 'rejected';
+      clearTimeout(warning);
+      warning = setTimeout(() => {
+        if (issue.value === 'rejected') issue.value = '';
+      }, 6000);
+    }
+  }
+
+  function schedule(delay: number) {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      timer = undefined;
+      void sync(pullRequested || issue.value === 'offline');
+    }, delay);
+  }
+
+  async function pull(rejected?: string[]) {
+    const remote = await siteRequest<Remote>('study', undefined, 'GET', controller.signal);
+    if (!currentAccount()) return;
+    if (!ready.value) restoreMeta();
+    if (!ready.value || rejected || revision !== remote.revision) reconcile(remote, rejected);
+    else {
+      clockOffset = remote.serverTime ? remote.serverTime - Date.now() : 0;
+      Object.assign(ext.value, remote.wallet);
+    }
+  }
+
+  async function synchronize() {
+    let conflicts = 0;
+    let rejected = false;
+    try {
+      while (currentAccount()) {
+        if (!ready.value || pullRequested) {
+          pullRequested = false;
+          await pull();
+          if (!currentAccount()) break;
+        }
+        if (!dirty) {
+          if (issue.value === 'offline') issue.value = '';
+          retryDelay = 1500;
+          return !rejected;
+        }
+        const data = latest;
+        writing = true;
+        try {
+          const result = await siteRequest<{ revision: number }>(
+            'study',
+            { account: user!.id, revision, data: JSON.parse(data) },
+            'PUT',
+            controller.signal,
+          );
+          if (!currentAccount()) break;
+          revision = result.revision;
+          baseline = data;
+          rememberExamStarts(JSON.parse(data).exams);
+          rememberBase();
+          dirty = latest !== data;
+          pending.value = dirty;
+          persistMeta();
+        } catch (error) {
+          writing = false;
+          if (!currentAccount()) break;
+          if (!(error instanceof SiteError) || ++conflicts > 2) throw error;
+          if (error.status === 409) await pull();
+          else if (error.status === 422 && !rejected) {
+            rejected = true;
+            await pull(error.rejected);
+          } else throw error;
+        } finally {
+          writing = false;
+        }
+      }
+    } catch {
+      if (currentAccount()) {
+        issue.value = 'offline';
+        schedule(retryDelay);
+        retryDelay = Math.min(30000, retryDelay * 2);
+      }
+    }
+    return false;
+  }
+
+  function sync(refresh = false): Promise<boolean> {
+    if (!currentAccount()) return Promise.resolve(!user);
+    if (request) {
+      if (refresh) pullRequested = true;
+      return request;
+    }
+    clearTimeout(timer);
+    timer = undefined;
+    pullRequested = refresh;
+    request = synchronize().finally(() => {
+      request = undefined;
+      if (currentAccount() && issue.value !== 'offline' && (dirty || pullRequested)) schedule(0);
+    });
+    return request;
   }
 
   function save() {
@@ -324,41 +378,60 @@ export function createWorkspace() {
       }
       if (!saveExtendedState(extKey, ext.value)) storageError.value = true;
     }
-    if (!user) return;
+    if (!currentAccount()) return;
     const next = snapshot();
     if (latest === next) return;
     latest = next;
     dirty = writing || latest !== baseline;
     pending.value = dirty;
     persistMeta();
-    if (!dirty || timer) return;
-    timer = setTimeout(() => {
-      timer = undefined;
-      void flush();
-    }, 800);
+    if (dirty && !timer && !request) schedule(800);
   }
 
   View.watch(save);
+  View.onMount(() => {
+    if (!user) return;
+    const reconnect = () => void sync(true);
+    const wake = () => {
+      if (!document.hidden) reconnect();
+    };
+    const changed = (event: StorageEvent) => {
+      if (event.key !== metaKey || !event.newValue) return;
+      const meta = readCache(metaKey);
+      if (!meta?.dirty && meta?.revision > revision) reconnect();
+    };
+    window.addEventListener('online', reconnect);
+    window.addEventListener('focus', wake);
+    window.addEventListener('storage', changed);
+    document.addEventListener('visibilitychange', wake);
+    return () => {
+      window.removeEventListener('online', reconnect);
+      window.removeEventListener('focus', wake);
+      window.removeEventListener('storage', changed);
+      document.removeEventListener('visibilitychange', wake);
+    };
+  });
+
   onDestroy(() => {
     active = false;
     controller.abort();
     clearTimeout(timer);
+    clearTimeout(warning);
   });
 
   const value = {
     study: study.value,
     ext: ext.value,
     save,
-    load,
-    flush,
-    snapshot,
-    recover,
+    load: () => sync(true),
+    flush: () => sync(),
+    startConfirmed(examId: string, skill: string, deadline: number | null) {
+      return !user || confirmedStarts.value.has(JSON.stringify([examId, skill, deadline]));
+    },
+    signal: controller.signal,
     serverNow: () => Date.now() + clockOffset,
     get pending() {
       return pending.value;
-    },
-    get conflictPath() {
-      return conflictPath.value;
     },
     get ready() {
       return ready.value;

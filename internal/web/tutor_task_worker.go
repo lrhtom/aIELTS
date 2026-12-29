@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"time"
@@ -102,21 +103,32 @@ func (s *Server) runTutorCheckpoint(parent context.Context, row store.TutorQueue
 	if store.WriteTutorMailbox(parent, s.db, s.secrets, &box, now.Add(4*time.Minute).UnixMilli()) != nil {
 		return
 	}
-	problem := s.executeTutorStep(parent, box)
-	task.Updated = time.Now().UnixMilli()
-	task.Problem = problem
-	wake := int64(0)
+	var problem string
 	switch {
-	case problem == "access" || problem == "interrupted" || problem == "model":
-		task.Status = "paused"
-	case problem != "":
-		task.Status = "failed"
-	case task.Result != "":
-		task.Status = "completed"
+	case task.MockSets > 0 && task.SavedSets == task.MockSets:
+		if !s.taskLeaseValid(parent, &box) {
+			problem = "access"
+		} else {
+			task.Result = fmt.Sprintf("已生成并保存 %d 套完整雅思模考。每套包含听力、阅读、写作和口语，可从「模拟考试」开始作答。", task.SavedSets)
+		}
+	case task.MockSets > 0 && len(box.MockParts) == len(mockStages)-1:
+		err = s.publishMock(parent, box)
+		if err == nil {
+			return
+		}
+		switch {
+		case errors.Is(err, errTutorStorage):
+			problem = "storage"
+		case errors.Is(err, errTutorDenied):
+			problem = "access"
+		default:
+			problem = "temporary"
+		}
 	default:
-		task.Status = "queued"
-		wake = task.Updated
+		problem = s.executeTutorStep(parent, &box)
 	}
+	task.Updated = time.Now().UnixMilli()
+	wake := scheduleTutorStep(task, problem)
 	if wake == 0 {
 		box.Session = ""
 		box.TokenBinding = ""
@@ -128,10 +140,46 @@ func (s *Server) runTutorCheckpoint(parent context.Context, row store.TutorQueue
 	}
 }
 
-func (s *Server) executeTutorStep(parent context.Context, box store.TutorMailbox) string {
+// Persist the retry counter and wake time with the same revision as the
+// checkpoint. A retry gets a fresh lease, model check and quota reservation.
+func scheduleTutorStep(task *store.TutorTask, problem string) int64 {
+	task.Problem = problem
+	switch problem {
+	case "":
+		task.Retries = 0
+		if task.Result != "" {
+			task.Status = "completed"
+			return 0
+		}
+		task.Status = "queued"
+		return task.Updated
+	case "rate":
+		// Waiting for a rate window is not a provider call or a failed attempt.
+		task.Status = "queued"
+		task.Problem = ""
+		return task.Updated + (10 * time.Second).Milliseconds()
+	case "access", "interrupted", "model":
+		task.Status = "paused"
+		return 0
+	case "temporary", "format":
+		if task.Retries < tutorRetryLimit {
+			task.Retries++
+			task.Problem = ""
+			task.Status = "queued"
+			return task.Updated + tutorRetryDelay(task.Retries).Milliseconds()
+		}
+		if problem == "temporary" {
+			task.Problem = "provider"
+		}
+	}
+	task.Status = "failed"
+	return 0
+}
+
+func (s *Server) executeTutorStep(parent context.Context, box *store.TutorMailbox) string {
 	ctx, cancel := context.WithTimeout(parent, 190*time.Second)
 	defer cancel()
-	if !s.taskLeaseValid(ctx, &box) {
+	if !s.taskLeaseValid(ctx, box) {
 		return "access"
 	}
 	settings, _, err := s.readModels(ctx, box.UserID)
@@ -142,16 +190,20 @@ func (s *Server) executeTutorStep(parent context.Context, box store.TutorMailbox
 	}
 	input := ielts.TaskCheckpoint{Goal: task.Goal, Steps: task.Steps, Completed: task.Outputs}
 	messages, planning, prompt := input.Messages()
-	if prompt > ielts.TutorContextLimit-ielts.TutorReplyLimit {
+	if prompt > ielts.TutorContextLimit-ielts.MaxGenerationTokens {
 		return "context"
 	}
 	callID := uuid.NewString()
 	settle, err := s.reserveTutorFor(ctx, box.UserID, callID, prompt)
+	if errors.Is(err, errTutorRate) {
+		return "rate"
+	}
 	if err != nil {
 		return "quota"
 	}
 	// Keep the lease check independent of the HTTP connection. It also stops a
 	// provider request after a pause, cancellation, logout or account suspension.
+	lease := *box
 	go func() {
 		tick := time.NewTicker(time.Second)
 		defer tick.Stop()
@@ -160,7 +212,7 @@ func (s *Server) executeTutorStep(parent context.Context, box store.TutorMailbox
 			case <-ctx.Done():
 				return
 			case <-tick.C:
-				if !s.taskLeaseValid(ctx, &box) {
+				if !s.taskLeaseValid(ctx, &lease) {
 					cancel()
 					return
 				}
@@ -173,13 +225,16 @@ func (s *Server) executeTutorStep(parent context.Context, box store.TutorMailbox
 		settle(1)
 		return "model"
 	}
-	if !s.taskLeaseValid(ctx, &box) {
+	if !s.taskLeaseValid(ctx, box) {
 		settle(1)
 		return "access"
 	}
+	if task.MockSets > 0 {
+		return s.generateMockPart(ctx, box, model, callID, settle)
+	}
 	track := s.recordModelRequest(ctx, callID, box.UserID, "tutor-task", &model)
 	output, err := model.RunTaskStep(ctx, messages, planning)
-	settle(*model.Tokens)
+	settleTutorUsage(settle, *model.Tokens, err)
 	if ctx.Err() != nil {
 		track(ctx.Err())
 		return "interrupted"
@@ -189,9 +244,15 @@ func (s *Server) executeTutorStep(parent context.Context, box store.TutorMailbox
 		if errors.Is(err, ielts.ErrUnknownDelivery) {
 			return "unknown"
 		}
+		if errors.Is(err, ielts.ErrTutorResponse) {
+			return "format"
+		}
+		if _, retry := tutorReason(err); retry {
+			return "temporary"
+		}
 		return "provider"
 	}
-	if !s.taskLeaseValid(ctx, &box) {
+	if !s.taskLeaseValid(ctx, box) {
 		track(context.Canceled)
 		return "access"
 	}
@@ -205,8 +266,8 @@ func (s *Server) executeTutorStep(parent context.Context, box store.TutorMailbox
 
 func acceptTaskOutput(task *store.TutorTask, output string) error {
 	text := strings.TrimSpace(output)
-	if text == "" || !utf8.ValidString(text) {
-		return errors.New("empty task step")
+	if text == "" || len(text) > ielts.MaxGenerationBytes || !utf8.ValidString(text) {
+		return errors.New("invalid task step")
 	}
 	if len(task.Steps) == 0 {
 		steps, err := ielts.ParseTaskPlan(text)
@@ -215,14 +276,8 @@ func acceptTaskOutput(task *store.TutorTask, output string) error {
 		}
 		task.Steps = steps
 	} else if len(task.Outputs) < len(task.Steps) {
-		if len(text) > 12000 {
-			return errors.New("task step too long")
-		}
 		task.Outputs = append(task.Outputs, text)
 	} else {
-		if len(text) > 48000 {
-			return errors.New("task result too long")
-		}
 		task.Result = text
 	}
 	return nil

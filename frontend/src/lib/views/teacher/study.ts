@@ -1,3 +1,5 @@
+import type { StudyResult } from './tutorWorkflowResult';
+import type { Step } from '../../site/tutorProgress';
 import type { Labels } from '../../i18n/teacher';
 import type { Exam } from './exams';
 import type { PaperJob } from '../../site/paperJobs';
@@ -6,7 +8,7 @@ export const skills = ['listening', 'speaking', 'reading', 'writing'] as const;
 export type Skill = typeof skills[number];
 export type Tool = 'words' | 'tasks' | 'notes';
 export type Word = { term: string; meaning: string };
-export type Message = { taskId?:string; role: 'user' | 'assistant'; content: string };
+export type Message = { studyResult?: StudyResult; steps?: Step[]; taskId?:string; role: 'user' | 'assistant'; content: string };
 export type TutorContext = { messages: number; limit: number; totalTokens: number; estimated?: boolean; truncated?: boolean };
 export type Thread = { id: string; title?: string; messages: Message[]; sample?: number; remoteId?: string; context?: TutorContext };
 export type Exercise = {

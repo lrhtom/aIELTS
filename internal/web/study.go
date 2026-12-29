@@ -65,6 +65,20 @@ func (s *Server) classes(c *gin.Context) {
 	c.JSON(200, gin.H{"classes": rooms, "account": u.PublicID})
 }
 
+func (s *Server) walletHistory(c *gin.Context) {
+	c.Header("Cache-Control", "private, no-store")
+	u, ok := s.profileSessionOnly(c)
+	if !ok {
+		return
+	}
+	records, err := store.LoadActivityArchive(c.Request.Context(), s.db, s.secrets, u.ID)
+	if err != nil {
+		studyError(c, 500, api.CodeInternal)
+		return
+	}
+	c.JSON(200, gin.H{"account": u.PublicID, "archive": records})
+}
+
 func (s *Server) changeWallet(c *gin.Context) {
 	c.Header("Cache-Control", "private, no-store")
 	u, ok := s.profileSessionOnly(c)
@@ -158,8 +172,11 @@ func (s *Server) studyPut(c *gin.Context) {
 		studyError(c, 409, api.CodeConflict)
 		return
 	}
-	if !validStudyChange(prev.Data, data, u.Role == store.RoleAdmin, time.Now()) {
-		studyError(c, 422, api.CodeInvalidRequest)
+	if rejected := rejectedStudyFields(prev.Data, data, u.Role == store.RoleAdmin, time.Now()); len(rejected) > 0 {
+		c.AbortWithStatusJSON(422, gin.H{
+			"error":    gin.H{"code": api.CodeInvalidRequest, "message": api.ErrorMessage(c.Request.Context(), api.CodeInvalidRequest)},
+			"rejected": rejected,
+		})
 		return
 	}
 	value := store.StudyValue{UserID: u.ID, Name: "learning", Revision: input.Revision, Data: data}

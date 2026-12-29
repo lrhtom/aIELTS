@@ -59,8 +59,6 @@ type Deps struct {
 	Cards *store.CardStore
 	// Presets provides scheduling preset reads, for the review page to build the FSRS scheduler.
 	Presets *store.PresetStore
-	// Grants is the deck grant store; when empty, New builds it from the DB.
-	Grants *store.GrantStore
 	// Auditor is the single audit exit for all writes; when empty, nothing is audited.
 	Auditor *auth.Auditor
 	// LoginLimiter provides the escalating delay after failed logins; when empty, login is not rate limited.
@@ -77,9 +75,8 @@ type Deps struct {
 	// Secrets is the AES-GCM codec for sensitive settings; when non-empty the admin panel can write
 	// encrypted OIDC secrets and the like, and only shows "configured / not configured".
 	Secrets *store.SecretCodec
-	// Jobs is the single-concurrency executor for background jobs; when non-empty the preset page can trigger parameter optimization
-	// and the admin panel can cancel jobs. The admin job history reads the jobs table directly, so it lists rows either way.
-	Jobs *jobs.Runner
+	// Jobs can cancel an active job when an executor is configured.
+	Jobs jobCanceller
 	// Tasks is the registry of periodic workers; when non-empty the admin jobs page shows their status and can start a
 	// round by hand; when empty the task overview is empty and a manual run answers 503.
 	Tasks *worker.Registry
@@ -124,11 +121,8 @@ type Server struct {
 	notes            *store.NoteStore
 	cards            *store.CardStore
 	presets          *store.PresetStore
-	grants           *store.GrantStore
-	// access is the permission decision shared by Web and REST/MCP (the single implementation is auth.DeckAccess).
-	access       *auth.DeckAccess
-	auditor      *auth.Auditor
-	loginLimiter *auth.LoginLimiter
+	auditor          *auth.Auditor
+	loginLimiter     *auth.LoginLimiter
 	// anonLimiter rate limits anonymous requests to /register and /forgot-password (both by IP and by target email).
 	anonLimiter *auth.AnonymousLimiter
 	// totp is the second-factor service for local accounts; when empty, login has no second step.
@@ -145,10 +139,8 @@ type Server struct {
 	// mediaSizeMu/mediaSize is the sampled cache of media usage for the health page: it avoids a full recursive scan on every request.
 	mediaSizeMu sync.Mutex
 	mediaSize   *mediaSizeSample
-	// jobRunner is the job entry point (enqueue, list, cancel); jobStore lets polling read state by id.
-	// They are not merged into a single field: list and cancel only need the Runner, while polling reads the Store.
-	jobRunner *jobs.Runner
-	jobStore  *jobs.Store
+	jobRunner   jobCanceller
+	jobStore    *jobs.Store
 	// tasks is the periodic worker registry the admin jobs page reads and triggers.
 	tasks *worker.Registry
 	// mail is the mail outbox; cmd/engram starts and stops its worker.
@@ -161,9 +153,8 @@ type Server struct {
 	fingerprints *store.LoginFingerprintStore
 	// mailTemplates holds admin-defined mail templates; a missing one falls back to the built-in body.
 	mailTemplates *store.MailTemplateStore
-	// shareInvites holds pending deck sharing invites (L3 consent model); sharePolicy is the "who may share with me" policy.
+	// shareInvites holds pending invitations.
 	shareInvites *store.DeckShareInviteStore
-	sharePolicy  *store.SharePolicyStore
 	// identities / identityLink are the OIDC linking capabilities: the store serves unlinking and listing, the service runs the three branches of identity linking.
 	identities   *store.IdentityStore
 	identityLink *auth.IdentityLinkService
@@ -350,6 +341,7 @@ func New(addr string, deps Deps) (*Server, error) {
 		profile.GET("/practice/history/:id", s.writingHistory)
 		profile.GET("/speech/:file", s.speechAsset)
 		profile.GET("/study", s.studyGet)
+		profile.GET("/wallet/history", s.walletHistory)
 		profile.GET("/practice/templates", s.practiceTemplates)
 		profile.PUT("/practice/templates", deps.Sessions.CSRFMiddleware(), s.practiceTemplates)
 		profile.GET("/prompts", s.prompts)
@@ -439,13 +431,8 @@ func (s *Server) Tasks() *worker.Registry {
 	return s.tasks
 }
 
-// StopJobs cancels the job worker and waits for the job currently executing to reach a terminal state.
-// cmd/engram defers it during shutdown, so an optimisation interrupted by a signal is recorded as failed
-// instead of being left running until the next start reclaims it.
-func (s *Server) StopJobs() {
-	if s.jobRunner != nil {
-		s.jobRunner.Stop()
-	}
+type jobCanceller interface {
+	Cancel(context.Context, uint64) error
 }
 
 // Connection-level timeouts. Only request headers and idle connections are limited; there is no overall read/write timeout, because media uploads and deck package imports can have

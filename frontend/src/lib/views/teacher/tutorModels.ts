@@ -12,6 +12,7 @@ type ModelSelection = {
   models: ModelConfigItem[];
   selectedModelId: string;
   tutorContextLimit: number;
+  maxGenerationTokens: number;
 };
 
 export function createTutorModels(
@@ -34,7 +35,7 @@ export function createTutorModels(
   async function loadModels(id?: string) {
     const owner = authStore.value.user?.id;
     if (!owner) return;
-    if (pending.value || modelBusy.value) {
+    if ((pending.value && (id || selection.value)) || modelBusy.value) {
       refreshAfterTurn = true;
       return;
     }

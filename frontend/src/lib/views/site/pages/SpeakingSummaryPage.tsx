@@ -17,7 +17,7 @@ import { SpeakingScoresView, TurnPronunciation, metricName } from './SpeakingSco
 import { average, displayBand, rowFor, summaryScores, validScore, voiceKeys } from './SpeakingScores';
 import WorkflowPipelineBar from '../../../components/site/WorkflowPipelineBar';
 import type { ExtendedSiteState, SpeakingSessionRecord, WorkflowRunMeta } from '../../../site/types';
-import { assessOral, assessmentInput, dimensions, oralReport, usedTargets, oralConfig, partReports, type Part, type PartSession } from './SpeakingSession';
+import { repeatSpeaking, assessOral, assessmentInput, dimensions, oralReport, usedTargets, oralConfig, partReports, type Part, type PartSession } from './SpeakingSession';
 type ViewProps = { ext: ExtendedSiteState };
 const SpeakingSummaryPage = View.component<ViewProps>(function SpeakingSummaryPage(__input) {
   const ext = View.prop(__input, 'ext');
@@ -53,7 +53,7 @@ const SpeakingSummaryPage = View.component<ViewProps>(function SpeakingSummaryPa
         heading:t.value.overall+' · '+displayBand(average(Object.values(scores)))+' / 9',
         lines:[voiceKeys.map(key=>metricName(key)+' '+displayBand(scores[key])).join('   '),
           dimensions.map(key=>metricName(key)+' '+displayBand(scores[key])).join('   '),
-          p.value.localHint,p.value.text,oralReport(current.feedback).advice].filter(Boolean),
+          p.value.localHint,p.value.text,...oralReport(current.feedback).details,oralReport(current.feedback).advice].filter(Boolean),
       }];
       for(const report of partReports(current)) {
         const scored=oralReport(report.feedback??'');
@@ -61,7 +61,7 @@ const SpeakingSummaryPage = View.component<ViewProps>(function SpeakingSummaryPa
         sections.push({
           heading:report.part.toUpperCase()+' · '+t.value.answered+' '+(report.indices.length-report.missing.length)+'/'+report.indices.length,
           lines:[voiceKeys.map(key=>metricName(key)+' '+displayBand(metrics[key])).join('   '),
-            dimensions.map(key=>metricName(key)+' '+displayBand(metrics[key])).join('   '),scored.advice].filter(Boolean),
+            dimensions.map(key=>metricName(key)+' '+displayBand(metrics[key])).join('   '),...scored.details,scored.advice].filter(Boolean),
         });
       }
       const image=reportImage(p.value.report,sections);
@@ -79,6 +79,7 @@ const SpeakingSummaryPage = View.component<ViewProps>(function SpeakingSummaryPa
         lines.push(t.value.language + ' · ' + report.band.toFixed(1));
         dimensions.forEach((key, i) => lines.push(t.value[key] + ' · ' + report.scores[i]));
       }
+      lines.push(...report.details);
       if (report.advice) lines.push(report.advice);
     }
     feedback(session.value.feedback);
@@ -136,16 +137,9 @@ const SpeakingSummaryPage = View.component<ViewProps>(function SpeakingSummaryPa
     }
   }
   async function repeat(source: SpeakingSessionRecord) {
-    const id = crypto.randomUUID();
-    const createdAt = Date.now();
-    ext.value.speakingSessions.unshift({
-      id, createdAt, copyOf: source.id, source: source.source, mode: source.mode, part: source.part,
-      scenario: source.scenario, prompts: [...source.prompts], modifiers: View.snapshot(source.modifiers),
-      targetWords: source.targetWords ? [...source.targetWords] : undefined, voiceOnly: source.voiceOnly,
-      showSubtitles: source.showSubtitles, speechLanguage: source.speechLanguage,
-      transcriptNotes: '', feedback: '', continuedPart3: source.continuedPart3,
-      turns: [{ role: 'examiner', promptIndex: 0, text: source.prompts[0] ?? '', at: createdAt }],
-    });
+    const copy = repeatSpeaking(source);
+    const id = copy.id;
+    ext.value.speakingSessions.unshift(copy);
     await View.tick();
     navigate('/speaking/chat?' + (fromBank.value ? 'bankId=' : 'id=') + encodeURIComponent(id));
   }
@@ -183,6 +177,7 @@ const SpeakingSummaryPage = View.component<ViewProps>(function SpeakingSummaryPa
         </div>
         {errorMsg.value && <div role="alert" className="site-alert error">{errorMsg.value}</div>}
         <WorkflowPipelineBar meta={wfMeta.value} />
+        {busy.value && <button className="site-btn sm" onClick={() => request?.abort()}>{s.value.cancel}</button>}
         {!current ? <p className="site-empty">{s.value.noActiveSession}</p> : <>
           {!analysis.value && <>
             <div className="speech-hero">

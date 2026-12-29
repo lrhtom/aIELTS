@@ -95,3 +95,11 @@ func srvUserPublicID(t *testing.T, db *gorm.DB, id uint64) string {
 	}
 	return u.PublicID
 }
+
+// attachAdminMail writes effective SMTP settings and attaches an outbox to the test service; the worker is not started,
+// so enqueued mail stays in the outbox table and the test can query it directly by type (the same approach as the class A tests).
+func attachAdminMail(t *testing.T, srv *Server, db *gorm.DB) {
+	t.Helper()
+	configureSMTP(t, db)
+	srv.setMailOutbox(mail.NewOutbox(mail.Deps{DB: db, Logger: discardLogger()}), srv.baseURL)
+}

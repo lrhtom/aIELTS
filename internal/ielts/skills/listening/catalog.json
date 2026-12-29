@@ -1,0 +1,116 @@
+{
+  "scenarios": {
+    "s1": {
+      "accommodation": "Accommodation enquiry (renting a flat / student housing)",
+      "job_enquiry": "Job enquiry (part-time role / summer job / volunteering)",
+      "gym_signup": "Gym or leisure centre membership registration",
+      "travel_booking": "Travel or holiday booking (tour / hotel / flight enquiry)",
+      "library_signup": "Library or club membership sign-up",
+      "event_booking": "Event booking (concert / theatre / conference)",
+      "restaurant_booking": "Restaurant reservation with special requirements",
+      "phone_survey": "Phone survey (consumer preferences / community feedback)"
+    },
+    "s2": {
+      "museum_tour": "Museum or gallery tour introduction",
+      "campus_orientation": "University or college campus orientation talk",
+      "park_intro": "National park / botanical garden orientation talk",
+      "facility_opening": "New facility opening announcement (sports centre / community hall)",
+      "radio_show": "Local radio segment about a community event",
+      "event_announcement": "Event coordinator briefing volunteers"
+    },
+    "s3": {
+      "tutorial_discussion": "Tutorial: two students + tutor discussing an assignment",
+      "group_project": "Group project meeting between students",
+      "thesis_meeting": "Student meeting with supervisor about dissertation",
+      "assignment_review": "Peer review of essay drafts",
+      "research_planning": "Planning a joint research task"
+    },
+    "s4": {
+      "history_lecture": "History lecture (e.g., early industry, ancient trade)",
+      "science_lecture": "Science lecture (e.g., biology, physics, ecology)",
+      "social_science_lecture": "Social science lecture (economics, sociology, education)",
+      "business_lecture": "Business or management lecture",
+      "health_lecture": "Health science / medicine lecture"
+    }
+  },
+  "layout": {
+    "article": {
+      "speakers": "ONE speaker (monologue).",
+      "length": "250-350"
+    },
+    "sentence": {
+      "speakers": "ONE speaker (monologue).",
+      "length": "250-350"
+    },
+    "multiple_choice": {
+      "speakers": "ONE speaker (monologue).",
+      "length": "250-350"
+    },
+    "map": {
+      "speakers": "ONE speaker (monologue).",
+      "length": "200-300"
+    },
+    "form": {
+      "speakers": "TWO speakers labelled A and B (turn-taking dialogue).",
+      "length": "350-450"
+    },
+    "table": {
+      "speakers": "TWO speakers labelled A and B (turn-taking dialogue).",
+      "length": "350-450"
+    },
+    "flowchart": {
+      "speakers": "ONE speaker (monologue).",
+      "length": "300-400"
+    },
+    "matching": {
+      "speakers": "ONE speaker (monologue).",
+      "length": "300-400"
+    },
+    "short_answer": {
+      "speakers": "ONE speaker (monologue).",
+      "length": "250-350"
+    },
+    "section1": {
+      "speakers": "TWO speakers labelled A and B (turn-taking dialogue).",
+      "length": "550-750"
+    },
+    "section2": {
+      "speakers": "ONE speaker (monologue).",
+      "length": "550-750"
+    },
+    "section3": {
+      "speakers": "THREE speakers labelled A, B and C (natural interruptions allowed).",
+      "length": "700-900"
+    },
+    "section4": {
+      "speakers": "ONE speaker (monologue).",
+      "length": "600-800"
+    }
+  },
+  "maps": {
+    "indoor_office": {
+      "name": "Indoor — Office / Workplace (办公楼)",
+      "instructions": "INDOOR OFFICE PLAN:\nSetting: A newly built office building / open-plan workplace / corporate HQ / co-working space.\nOrientation features (add to landmarks as text-labelled): \"MAIN ENTRANCE\", \"RECEPTION\", \"LIFT LOBBY\", \"STAIRCASE\", \"MAIN CORRIDOR\", possibly \"CAR PARK\" outside.\nThings to locate (candidates for questions): meeting room, boardroom, staff canteen, coffee room, IT support, human resources, mail room, printing room, storeroom, quiet zone.\nDIRECTIONAL LANGUAGE (no compass; strictly relative + reference features):\n- \"on your left / right as you enter\", \"at the far end of the main corridor\"\n- \"opposite the reception\", \"just past the lift lobby\", \"next to the staircase\"\n- \"the block behind reception, backing onto the car park\"\n- NEVER: \"building A\" / \"block C\" / \"labelled D\" — the letter must be INFERRED."
+    },
+    "indoor_public": {
+      "name": "Indoor — Public Building (公共室内)",
+      "instructions": "INDOOR PUBLIC BUILDING PLAN:\nSetting: A library, museum, gallery, exhibition hall, sports centre, or community centre.\nOrientation features: \"MAIN ENTRANCE\", \"INFORMATION DESK\", \"LOCKERS\", \"MAIN HALL\", \"CAFÉ AREA\", \"STAIRS\", \"LIFT\".\nThings to locate: reading room, children's section, temporary exhibition, gift shop, cloakroom, changing rooms, activity hall, computer area, quiet study, first-aid room.\nDIRECTIONAL LANGUAGE:\n- \"as you come through the main entrance\", \"just to the left of the information desk\"\n- \"behind the café area\", \"through the double doors at the back of the main hall\"\n- \"in the corner where the two wings meet\"\n- Letters NEVER named directly."
+    },
+    "outdoor_campus": {
+      "name": "Outdoor — Campus (校园平面图)",
+      "instructions": "OUTDOOR CAMPUS MAP:\nSetting: A university campus, school grounds, training centre.\nOrientation features: \"MAIN GATE\", \"SPORTS FIELD\", \"CAR PARK\", \"MAIN ROAD\", \"STUDENT UNION\", \"LIBRARY BLOCK\" (if it's an orientation feature, not an answer).\nThings to locate: lecture theatre, dorm, refectory, health centre, admin office, science lab, art studio, chapel, bookshop, laundry.\nDIRECTIONAL LANGUAGE:\n- BOTH compass (\"in the north-east corner\") AND relative (\"behind the sports field\")\n- \"if you follow the main path from the gate\", \"the closer of the two blocks near the car park\"\n- \"across from the main road, backing onto the field\"\n- Letters NEVER named directly."
+    },
+    "outdoor_park": {
+      "name": "Outdoor — Park / Nature (公园/自然)",
+      "instructions": "OUTDOOR PARK MAP:\nSetting: A public park, botanical garden, nature reserve, farm, or country park.\nOrientation features: \"LAKE\", \"RIVER\", \"CAR PARK\", \"MAIN ENTRANCE\", \"PLAYGROUND\", \"PICNIC AREA\", \"BANDSTAND\".\nThings to locate: café, toilets, bicycle hire, information centre, wildlife hide, boat rental, adventure trail start, souvenir shop, tea room, memorial statue.\nDIRECTIONAL LANGUAGE:\n- \"on the north shore of the lake\", \"just across the small bridge over the river\"\n- \"beyond the playground on the west side\", \"in the wooded area behind the picnic tables\"\n- \"at the far end of the main path\"\n- Letters NEVER named directly."
+    },
+    "outdoor_resort": {
+      "name": "Outdoor — Resort / Attraction (度假区/景区)",
+      "instructions": "OUTDOOR RESORT / ATTRACTION MAP:\nSetting: A holiday resort, theme park, seaside town, hotel complex, campsite.\nOrientation features: \"BEACH\", \"POOL\", \"MAIN LODGE\", \"MARINA\", \"MAIN GATE\", \"CAR PARK\", \"MAIN PATH\".\nThings to locate: bike rental, restaurant, spa, snack bar, kids' club, laundry, souvenir shop, boat hire, tennis court, mini-golf.\nDIRECTIONAL LANGUAGE:\n- \"right on the seafront\", \"the second building along the main path from the lodge\"\n- \"opposite the pool, next to the main gate\"\n- \"in the north-west corner of the site, behind the tennis court\"\n- Letters NEVER named directly."
+    },
+    "outdoor_street": {
+      "name": "Outdoor — Street / Neighbourhood (街道街区)",
+      "instructions": "STREET / NEIGHBOURHOOD MAP:\nSetting: Town centre, redeveloped neighbourhood, high street.\nOrientation features: named roads (\"HIGH STREET\", \"PARK ROAD\", \"BRIDGE LANE\"), \"TRAFFIC LIGHTS\", \"ROUNDABOUT\", \"BRIDGE\".\nThings to locate: post office, chemist, bank, community hall, cinema, bakery, launderette, art gallery, dentist, tourist office.\nDIRECTIONAL LANGUAGE:\n- \"go straight along High Street\", \"turn left at the traffic lights\"\n- \"on the corner of Park Road and Bridge Lane\"\n- \"the third shop after the roundabout on the right\"\n- Letters NEVER named directly."
+    }
+  }
+}

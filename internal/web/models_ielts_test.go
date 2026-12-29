@@ -57,12 +57,13 @@ func TestIELTSOfficialModels(t *testing.T) {
 		t.Fatal("invalid response or leaked settings")
 	}
 	var result struct {
-		Models            []routeInfo
-		SelectedModelID   string
-		TutorContextLimit int
+		Models              []routeInfo
+		SelectedModelID     string
+		TutorContextLimit   int
+		MaxGenerationTokens int
 	}
 	decodeJSON(t, rec, &result)
-	if result.TutorContextLimit != 100_000 {
+	if result.TutorContextLimit != 256_000 || result.MaxGenerationTokens != 100_000 {
 		t.Fatal("incorrect tutor history limit")
 	}
 	if len(result.Models) != 3 || result.SelectedModelID != personal || result.Models[2].ID != personal {

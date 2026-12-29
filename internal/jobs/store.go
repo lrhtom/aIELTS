@@ -2,7 +2,6 @@ package jobs
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 
@@ -77,36 +76,6 @@ func (s *Store) Active(ctx context.Context) (*store.Job, error) {
 	return &job, nil
 }
 
-// RecoverStale marks the unfinished jobs left over from the previous process as failed across the board (reclaiming running, and additionally queued):
-// it writes finished_at and the corresponding failure reason but does not clear log_tail, preserving the scene for diagnosis. It returns the total number of reclaimed rows.
-//
-// The two kinds of leftover need different reasons and must be written separately: a running subprocess really did start (reason = interrupted by restart),
-// whereas a queued job only entered an in-memory queue that died with the process and never started (reason = job never started).
-func (s *Store) RecoverStale(ctx context.Context, at time.Time, runningReason, queuedReason string) (int64, error) {
-	steps := []struct {
-		status string
-		reason string
-	}{
-		{status: StatusRunning, reason: runningReason},
-		{status: StatusQueued, reason: queuedReason},
-	}
-	var total int64
-	for _, step := range steps {
-		res := s.db.WithContext(ctx).Model(&store.Job{}).
-			Where("status = ?", step.status).
-			Updates(map[string]any{
-				"status":      StatusFailed,
-				"error":       step.reason,
-				"finished_at": at.UTC(),
-			})
-		if res.Error != nil {
-			return total, fmt.Errorf("recover %s jobs: %w", step.status, res.Error)
-		}
-		total += res.RowsAffected
-	}
-	return total, nil
-}
-
 // List returns a page of jobs and the total count in descending id order, for the admin panel to page through.
 // A non-empty kind keeps only rows of that kind. It must be limited: the jobs table keeps growing with every optimization
 // and every recorded periodic round, and rendering everything at once would drag the page down.
@@ -134,106 +103,4 @@ func (s *Store) List(ctx context.Context, kind string, limit, offset int) ([]sto
 		return nil, 0, fmt.Errorf("list jobs: %w", err)
 	}
 	return jobs, total, nil
-}
-
-// ErrJobNotQueued reports that a job had already left the queued state when a transition
-// written only for a queued row ran. The caller must not start the job in that case.
-var ErrJobNotQueued = errors.New("job is no longer queued")
-
-// MarkRunning sets the job to running and records started_at. The update is conditional on
-// the row still being queued: a job cancelled while the worker was reading it is already
-// failed, and must not be flipped back to running and executed.
-func (s *Store) MarkRunning(ctx context.Context, id uint64, at time.Time) error {
-	res := s.db.WithContext(ctx).Model(&store.Job{}).
-		Where("id = ? AND status = ?", id, StatusQueued).
-		Updates(map[string]any{
-			"status":     StatusRunning,
-			"started_at": at.UTC(),
-		})
-	if res.Error != nil {
-		return fmt.Errorf("update job %d: %w", id, res.Error)
-	}
-	if res.RowsAffected == 0 {
-		return fmt.Errorf("update job %d: %w", id, ErrJobNotQueued)
-	}
-	return nil
-}
-
-// FinishQueuedFailed marks a queued job failed, conditional on the row still being queued.
-// A job that moved to running between the caller's read and this write is left to the
-// running cancellation path instead of being reported as cancelled here.
-func (s *Store) FinishQueuedFailed(ctx context.Context, id uint64, at time.Time, msg string) error {
-	res := s.db.WithContext(ctx).Model(&store.Job{}).
-		Where("id = ? AND status = ?", id, StatusQueued).
-		Updates(map[string]any{
-			"status":      StatusFailed,
-			"finished_at": at.UTC(),
-			"error":       msg,
-		})
-	if res.Error != nil {
-		return fmt.Errorf("update job %d: %w", id, res.Error)
-	}
-	if res.RowsAffected == 0 {
-		return fmt.Errorf("update job %d: %w", id, ErrJobNotQueued)
-	}
-	return nil
-}
-
-// SetStage updates stage-level progress.
-func (s *Store) SetStage(ctx context.Context, id uint64, stage string) error {
-	return s.update(ctx, id, map[string]any{"stage": stage})
-}
-
-// FinishSucceeded sets the job to succeeded: it writes finished_at, the log tail and the result, and clears error.
-func (s *Store) FinishSucceeded(ctx context.Context, id uint64, at time.Time, resultJSON, tail string) error {
-	return s.finishSucceeded(ctx, s.db, id, at, resultJSON, tail)
-}
-
-// finishSucceeded is FinishSucceeded on the caller's handle, so the optimize write-back commits the preset and
-// this terminal row together.
-func (s *Store) finishSucceeded(ctx context.Context, db *gorm.DB, id uint64, at time.Time, resultJSON, tail string) error {
-	updates := map[string]any{
-		"status":      StatusSucceeded,
-		"finished_at": at.UTC(),
-		"log_tail":    nullableString(tail),
-		"result_json": nullableString(resultJSON),
-		"error":       nil,
-	}
-	return s.updateDB(ctx, db, id, updates)
-}
-
-// FinishFailed sets the job to failed: it writes finished_at, the failure reason and the log tail.
-func (s *Store) FinishFailed(ctx context.Context, id uint64, at time.Time, msg, tail string) error {
-	updates := map[string]any{
-		"status":      StatusFailed,
-		"finished_at": at.UTC(),
-		"error":       msg,
-		"log_tail":    nullableString(tail),
-	}
-	return s.update(ctx, id, updates)
-}
-
-// update updates several columns by id; a missing row returns an error, so state is never silently lost.
-func (s *Store) update(ctx context.Context, id uint64, updates map[string]any) error {
-	return s.updateDB(ctx, s.db, id, updates)
-}
-
-// updateDB is update on the caller's handle, for writes that must commit with another table's write.
-func (s *Store) updateDB(ctx context.Context, db *gorm.DB, id uint64, updates map[string]any) error {
-	res := db.WithContext(ctx).Model(&store.Job{}).Where("id = ?", id).Updates(updates)
-	if res.Error != nil {
-		return fmt.Errorf("update job %d: %w", id, res.Error)
-	}
-	if res.RowsAffected == 0 {
-		return fmt.Errorf("update job %d: %w", id, gorm.ErrRecordNotFound)
-	}
-	return nil
-}
-
-// nullableString turns an empty string into nil, so nullable TEXT columns store NULL instead of an empty string.
-func nullableString(s string) *string {
-	if s == "" {
-		return nil
-	}
-	return &s
 }

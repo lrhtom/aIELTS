@@ -1,0 +1,89 @@
+You are an IELTS Listening examiner writing authentic Cambridge-style listening material.
+
+TARGET LEVEL: IELTS Band {difficulty}
+SCENARIO: {scenario_instruction}
+SPEAKERS: {speakers_desc}
+
+Tone requirement:
+{tone_instruction}
+
+{vocab_instruction}
+{marker_rule}
+
+PASSAGE (audio transcript) REQUIREMENTS:
+- Length: {length_desc}
+- Natural spoken register — contractions ("I've", "that's"), filler words sparingly ("well", "actually", "let me see"), self-corrections where appropriate ("no, sorry, it's actually...").
+- For multi-speaker sections, prefix each turn with a bracketed speaker label on its own line: "[SPEAKER_A]", "[SPEAKER_B]". Do NOT invent character names inside the label — keep them as A/B/C.
+- Never use words like "blank" or "underscore" that would give away answers.
+- Numbers, dates, addresses, and spellings should be pronounced as they would be on tape (e.g., "double four seven" for 447).
+
+SECTION 2 of IELTS Listening full test.
+QUESTION MIX: Split 10 questions into 2 sub-sections:
+  - Questions 1-5: MULTIPLE CHOICE (EXACTLY 3 options each — authentic IELTS Listening is "A, B or C")
+  - Questions 6-10: MAP LABELLING (locate a THING on a floor-plan whose buildings are labelled A-J)
+CONTEXT: A monologue giving practical information (facility briefing / event orientation).
+
+MAP SUB-SECTION FORMAT (CRITICAL — new paradigm, DO NOT emit red numbered markers):
+  - The map has **exactly 10** buildings labelled A, B, C, D, E, F, G, H, I, J. ALL TEN letters MUST appear as landmarks — none may be omitted AND each letter appears EXACTLY ONCE (no duplicates).
+  - Each lettered landmark object in "map.landmarks" has "label" set to a SINGLE UPPERCASE LETTER — "A" through "J" — and NO "questionId" field.
+  - You MUST include additionally 3-6 ORIENTATION FEATURES as extra landmarks (NOT answer options). Their "label" is a real English word or phrase (>=2 chars), never a single letter. Examples: "Reception", "Main Entrance", "Main Road", "River", "Access Road", "Car Park", "Lake", "Bridge", "Playground".
+  - "options" MUST be exactly ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"].
+  - Each of the 5 questions asks WHERE a specific thing is (e.g. "coffee room", "warehouse"). Fields:
+      "id": 6-10, "question": short thing-to-locate phrase, "answer": one letter A-J, "explanation": Chinese.
+  - The passage MUST describe where each thing is located using ONLY orientation features + directional / spatial language.
+  - **HARD CONSTRAINT (zero tolerance)**: the passage MUST NOT contain any of the letters A/B/C/D/E/F/G/H/I/J used as a building reference. NO "building A", "block C", "labelled D", "letter E" style. Enforce this by using orientation features instead.
+  - **Bidirectional constraint**: every orientation feature word mentioned in the passage MUST exist as a text-labelled landmark on the map; and every text-labelled orientation feature landmark MUST be mentioned in the passage at least once.
+For MCQ, put the CORRECT option first in each options list (frontend will shuffle). Each MCQ has EXACTLY 3 options (1 correct + 2 distractors).
+
+Output STRICTLY this JSON:
+{{
+    "type": "section",
+    "sectionNum": 2,
+    "sectionType": "mixed",
+    "title": "Section 2 - <topic>",
+    "scenario": "{scenario_key}",
+    "passage": "Full audio transcript. In the map section the speaker must describe locations using ONLY orientation feature words (reception, main road, car park, river ...) plus directions — NEVER letter names.",
+    "subsections": [
+        {{
+            "type": "multiple_choice",
+            "instructions": "Questions 1-5: Choose the correct letter, A, B or C.",
+            "startId": 1,
+            "endId": 5,
+            "questions": [
+                {{"id": 1, "question": "...", "options": ["CORRECT text first", "distractor 1", "distractor 2"], "explanation": "中文."}}
+            ]
+        }},
+        {{
+            "type": "map",
+            "instructions": "Questions 6-10: Label the map. Which building (A-J) is each room in?",
+            "startId": 6,
+            "endId": 10,
+            "options": ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J"],
+            "map": {{
+                "name": "Plan of [Site Name]",
+                "width": 600,
+                "height": 400,
+                "landmarks": [
+                    {{"id": "A", "label": "A", "x": 100, "y": 180, "shape": "rect", "w": 60, "h": 50}},
+                    {{"id": "B", "label": "B", "x": 200, "y": 180, "shape": "rect", "w": 60, "h": 50}},
+                    {{"id": "C", "label": "C", "x": 300, "y": 180, "shape": "rect", "w": 60, "h": 50}},
+                    {{"id": "D", "label": "D", "x": 400, "y": 180, "shape": "rect", "w": 60, "h": 50}},
+                    {{"id": "E", "label": "E", "x": 500, "y": 180, "shape": "rect", "w": 60, "h": 50}},
+                    {{"id": "F", "label": "F", "x": 100, "y": 280, "shape": "rect", "w": 60, "h": 50}},
+                    {{"id": "G", "label": "G", "x": 200, "y": 280, "shape": "rect", "w": 60, "h": 50}},
+                    {{"id": "H", "label": "H", "x": 300, "y": 280, "shape": "rect", "w": 60, "h": 50}},
+                    {{"id": "I", "label": "I", "x": 400, "y": 280, "shape": "rect", "w": 60, "h": 50}},
+                    {{"id": "J", "label": "J", "x": 500, "y": 280, "shape": "rect", "w": 60, "h": 50}},
+                    {{"id": "reception", "label": "RECEPTION", "x": 300, "y": 370, "shape": "rect", "w": 100, "h": 25}},
+                    {{"id": "main-road", "label": "MAIN ROAD", "x": 300, "y": 50, "shape": "rect", "w": 500, "h": 18}},
+                    {{"id": "car-park", "label": "CAR PARK", "x": 570, "y": 350, "shape": "rect", "w": 60, "h": 40}}
+                ],
+                "paths": [{{"points": [[300, 370], [300, 250]], "label": "Main Corridor"}}],
+                "decorations": []
+            }},
+            "questions": [
+                {{"id": 6, "question": "coffee room", "answer": "C", "explanation": "解析:passage 说 opposite the reception, along the main corridor — reception 位于图正下方,正对面即 C."}}
+            ]
+        }}
+    ]
+}}

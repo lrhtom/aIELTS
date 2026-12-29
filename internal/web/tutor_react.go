@@ -2,6 +2,7 @@ package web
 
 import (
 	"context"
+	"errors"
 	"strings"
 
 	"git.nite07.com/nite/engram/internal/ielts"
@@ -35,8 +36,7 @@ type tutorAgent struct {
 	approve  func(ielts.TutorReply) (bool, error)
 }
 
-// Each round consumes either a tool attempt or the final response. Transient
-// retries and distinct operations draw from the same per-turn allowance.
+// A model retry sees the same verified observations. It cannot re-run earlier tools.
 func (a tutorAgent) run(ctx context.Context, prompt int) (ielts.TutorReply, int, error) {
 	var trace ielts.TutorTrace
 	seen := make(map[[3]string]bool)
@@ -44,7 +44,13 @@ func (a tutorAgent) run(ctx context.Context, prompt int) (ielts.TutorReply, int,
 		if ctx.Err() != nil || !a.attempts.active() {
 			return ielts.TutorReply{}, prompt, context.Canceled
 		}
-		reply, err := a.decide(trace, prompt)
+		var reply ielts.TutorReply
+		err := a.attempts.retry(ctx, func() error {
+			var e error
+			reply, e = a.decide(trace, prompt)
+			trace.Repair = errors.Is(e, ielts.ErrTutorResponse) || errors.Is(e, ielts.ErrTutorBatch)
+			return e
+		})
 		if err != nil {
 			return ielts.TutorReply{}, prompt, err
 		}
@@ -64,7 +70,7 @@ func (a tutorAgent) run(ctx context.Context, prompt int) (ielts.TutorReply, int,
 				// Only one approval is allowed in a turn.
 				trace.Final = true
 			default:
-				if reply.Action != "" && a.attempts.count+1+len(reply.Related) > tutorAttemptLimit {
+				if reply.Action != "" && a.attempts.count+1+len(reply.Related) > ielts.MaxTutorCalls {
 					return ielts.TutorReply{}, prompt, errTutorQuota
 				}
 				return reply, prompt, nil
@@ -73,7 +79,7 @@ func (a tutorAgent) run(ctx context.Context, prompt int) (ielts.TutorReply, int,
 		batch := append([]ielts.TutorReply{reply}, reply.Related...)
 		results := make([]any, len(batch))
 		for index, query := range batch {
-			if a.attempts.count >= tutorAttemptLimit {
+			if a.attempts.count >= ielts.MaxTutorCalls {
 				results[index] = map[string]string{"status": "not executed: budget exhausted"}
 				continue
 			}
@@ -103,10 +109,10 @@ func (a tutorAgent) run(ctx context.Context, prompt int) (ielts.TutorReply, int,
 			return ielts.TutorReply{}, prompt, e
 		}
 		prompt += extra
-		if prompt > ielts.TutorContextLimit-ielts.TutorReplyLimit {
+		if prompt > ielts.TutorContextLimit-ielts.MaxGenerationTokens {
 			return ielts.TutorReply{}, prompt, ielts.ErrInput
 		}
-		if a.attempts.count >= tutorAttemptLimit {
+		if a.attempts.count >= ielts.MaxTutorCalls {
 			trace.Final = true
 		}
 	}
@@ -135,7 +141,7 @@ func tutorActivity(r ielts.TutorReply) string {
 		return "visualizing"
 	case "search_questions", "search_memory", "search_conversations", "web_search":
 		return "searching"
-	case "update_plan", "update_study_plan", "schedule_review", "create_mock_exam":
+	case "long_task", "update_plan", "update_study_plan", "schedule_review", "create_mock_exam":
 		return "planning"
 	case "generate_practice":
 		return "generating"
@@ -155,4 +161,61 @@ func tutorActivity(r ielts.TutorReply) string {
 	default:
 		return ""
 	}
+}
+
+// Public categories are independent of the provider's arguments and results.
+var tutorSubjects = map[string]string{
+	"get_user_profile":     "profile",
+	"get_study_overview":   "overview",
+	"get_score_history":    "scores",
+	"get_practice_history": "history",
+	"get_practice_detail":  "answers",
+	"get_mistakes":         "mistakes",
+	"get_study_plan":       "plan",
+	"get_todos":            "todos",
+	"get_vocabulary":       "words",
+	"get_notes":            "notes",
+	"get_due_summary":      "due",
+	"get_attempt_evidence": "evidence",
+	"search_questions":     "bank",
+	"generate_practice":    "practice",
+	"assess_writing":       "writing",
+	"assess_speaking":      "speaking",
+	"get_writing_detail":   "essays",
+	"get_speaking_detail":  "oral",
+	"create_mock_exam":     "mock",
+	"open_practice":        "entry",
+	"search_memory":        "preferences",
+	"search_conversations": "chats",
+	"read_attachment":      "file",
+	"web_search":           "sources",
+	"ask_user":             "options",
+	"update_plan":          "steps",
+	"long_task":            "background",
+	"navigate":             "link",
+	"get_at_balance":       "balance",
+	"get_at_transactions":  "ledger",
+	"render_mermaid":       "diagram",
+	"render_html":          "demo",
+	"save_note":            "newNote",
+	"create_todo":          "newTodo",
+	"update_todo":          "todoChange",
+	"draft_plan":           "newPlan",
+	"update_study_plan":    "target",
+	"add_vocabulary":       "vocabulary",
+	"create_flashcards":    "cards",
+	"add_to_mistakes":      "errorBook",
+	"schedule_review":      "review",
+	"save_memory":          "remember",
+	"batch":                "changes",
+	"save_word":            "word",
+	"draft_card":           "card",
+}
+
+func tutorSubject(reply ielts.TutorReply) string {
+	operation := reply.Operation
+	if operation == "" {
+		operation = strings.TrimPrefix(reply.Action, "study.")
+	}
+	return tutorSubjects[operation]
 }

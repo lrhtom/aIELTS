@@ -1,3 +1,4 @@
+import { platformText } from '../../i18n/platform';
 import * as View from '../../react/view';
 import { localeStore } from '../../i18n';
 import { routeStore } from '../../router';
@@ -183,11 +184,7 @@ const StudyShortcuts = View.component(function StudyShortcuts() {
               <summary>
                 <BookOpen size={15} /> {zh.value ? '使用手册与公告' : 'Guide and updates'}
               </summary>
-              <p>
-                {zh.value
-                  ? '练习会自动保存。题库可重做和收藏，个人中心可查看学习记录。登录后可在设备间同步，冲突时请先导出本地副本。'
-                  : 'Practice saves automatically. Revisit or star items from the bank. Sign in for sync and export a backup if edits conflict.'}
-              </p>
+              <p>{platformText.value.syncGuide}</p>
               <p>
                 {zh.value
                   ? '本版新增公开模板和分步写作课程。普通出题与批改不扣 AT，小 A 对话按单独规则结算。'

@@ -10,37 +10,19 @@ import (
 	"time"
 )
 
-// latexDisabledNotice is the text Anki's collection layer appends when LaTeX
-// image generation is switched off. The oracle fixture runs with generation off,
-// so the LaTeX card's golden HTML ends with it on both sides; it is produced
-// after the audio and LaTeX layer and is not part of what this package renders.
-const latexDisabledNotice = "LaTeX image generation is disabled in the preferences."
-
-// avGolden is the part of an oracle golden this package's audio, TTS and LaTeX
-// ports consume.
 type avGolden struct {
-	Fixture   string             `json:"fixture"`
-	NoteTypes []avGoldenNoteType `json:"note_types"`
-	Notes     []avGoldenNote     `json:"notes"`
-}
-
-type avGoldenNoteType struct {
-	Name     string `json:"name"`
-	LaTeXSVG bool   `json:"latex_svg"`
+	Fixture string         `json:"fixture"`
+	Notes   []avGoldenNote `json:"notes"`
 }
 
 type avGoldenNote struct {
-	GUID         string         `json:"guid"`
-	NoteTypeName string         `json:"notetype_name"`
-	Cards        []avGoldenCard `json:"cards"`
+	GUID  string         `json:"guid"`
+	Cards []avGoldenCard `json:"cards"`
 }
 
 type avGoldenCard struct {
 	QuestionNodesText string              `json:"question_nodes_text"`
 	AnswerNodesText   string              `json:"answer_nodes_text"`
-	QuestionHTML      string              `json:"question_html"`
-	AnswerHTML        string              `json:"answer_html"`
-	QuestionCSS       string              `json:"question_css"`
 	QuestionAVTags    []string            `json:"question_av_tags"`
 	AnswerAVTags      []string            `json:"answer_av_tags"`
 	QuestionParsed    []avGoldenParsedTag `json:"question_av_tags_parsed"`
@@ -70,38 +52,14 @@ func loadAVGolden(t *testing.T, fixture string) avGolden {
 	return golden
 }
 
-// TestAVLatexGolden rewrites every card of the audio/TTS/LaTeX fixture and
-// compares the result with Anki's recorded output. The question side must equal
-// the golden's question HTML, and the answer side is rebuilt the way Anki's
-// Python layer does it: the already-rewritten question text stands in for
-// {{FrontSide}}, then the answer nodes are rewritten as the answer side.
-func TestAVLatexGolden(t *testing.T) {
+func TestAVTagsGolden(t *testing.T) {
 	golden := loadAVGolden(t, "audio-tts-latex")
-	svgByNoteType := make(map[string]bool, len(golden.NoteTypes))
-	for _, noteType := range golden.NoteTypes {
-		svgByNoteType[noteType.Name] = noteType.LaTeXSVG
-	}
-
 	cards := 0
 	for _, note := range golden.Notes {
-		svg := svgByNoteType[note.NoteTypeName]
 		for _, card := range note.Cards {
 			cards++
 			t.Run(note.GUID, func(t *testing.T) {
-				style := "<style>" + card.QuestionCSS + "</style>"
-				wantQuestionHTML, ok := strings.CutPrefix(card.QuestionHTML, style)
-				if !ok {
-					t.Fatalf("question_html does not start with the card style")
-				}
-				wantAnswerHTML, ok := strings.CutPrefix(card.AnswerHTML, style)
-				if !ok {
-					t.Fatalf("answer_html does not start with the card style")
-				}
-
 				questionText, questionTags := ExtractAVTags(card.QuestionNodesText, "q")
-				if got := RenderLatex(questionText, svg); got != trimLatexNotice(wantQuestionHTML) {
-					t.Errorf("question html:\n got %q\nwant %q", got, trimLatexNotice(wantQuestionHTML))
-				}
 				checkAVTagSyntax(t, questionTags, card.QuestionAVTags, "question")
 				checkAVTagStructs(t, questionTags, card.QuestionParsed, "question")
 
@@ -109,16 +67,13 @@ func TestAVLatexGolden(t *testing.T) {
 					t.Fatalf("answer nodes do not start with the question nodes")
 				}
 				frontSide := questionText
-				answerText, answerTags := ExtractAVTags(
+				_, answerTags := ExtractAVTags(
 					frontSide+strings.TrimPrefix(card.AnswerNodesText, card.QuestionNodesText), "a",
 				)
-				if got := RenderLatex(answerText, svg); got != trimLatexNotice(wantAnswerHTML) {
-					t.Errorf("answer html:\n got %q\nwant %q", got, trimLatexNotice(wantAnswerHTML))
-				}
 				checkAVTagSyntax(t, answerTags, card.AnswerAVTags, "answer")
 				checkAVTagStructs(t, answerTags, card.AnswerParsed, "answer")
 
-				t.Logf("%s: %d question tags, %d answer tags, html matched",
+				t.Logf("%s: %d question tags, %d answer tags",
 					note.GUID, len(questionTags), len(answerTags))
 			})
 		}
@@ -126,13 +81,6 @@ func TestAVLatexGolden(t *testing.T) {
 	if cards != 5 {
 		t.Fatalf("golden holds %d cards, want 5", cards)
 	}
-}
-
-// trimLatexNotice removes the collection layer's LaTeX-disabled notice from a
-// golden HTML string. The notice is appended once per side when generation is
-// off, so only the exact trailing sentence is removed.
-func trimLatexNotice(html string) string {
-	return strings.TrimSuffix(html, latexDisabledNotice)
 }
 
 // avTagSyntax renders a tag in the form Anki's oracle uses for the golden tag

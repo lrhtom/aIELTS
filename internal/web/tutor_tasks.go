@@ -84,6 +84,15 @@ func (s *Server) tutorTasks(c *gin.Context) {
 			studyError(c, 409, api.CodeConflict)
 			return
 		}
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithCancel(ctx)
+		defer cancel()
+		release, lockErr := s.holdTutorThread(ctx, user.ID, task.Thread, cancel)
+		if lockErr != nil {
+			studyError(c, 409, api.CodeConflict)
+			return
+		}
+		defer release()
 		// A resume explicitly authorizes the displayed provider for the remaining steps.
 		box.Session = session.ID
 		box.Route = settings.Selected
@@ -91,6 +100,7 @@ func (s *Server) tutorTasks(c *gin.Context) {
 		box.TokenBinding = tokenBinding(model)
 		task.Model = model.Name
 		task.Status = "queued"
+		task.Retries = 0
 		task.Problem = ""
 		wake = now
 	case "cancel", "pause":
@@ -99,6 +109,9 @@ func (s *Server) tutorTasks(c *gin.Context) {
 			return
 		}
 		task.Status = "cancelled"
+		if command.Action == "cancel" {
+			box.MockParts = nil
+		}
 		if command.Action == "pause" {
 			task.Status = "paused"
 		}
@@ -135,7 +148,8 @@ func (s *Server) planBackground(ctx context.Context, uid uint64, sid, thread, id
 		return nil, "暂时无法读取任务。 / Task service unavailable."
 	}
 	if prev := box.Current; prev != nil {
-		if prev.Status != "cancelled" && prev.Status != "completed" {
+		replacingFailedPlan := prev.Status == "failed" && prev.MockSets == 0 && requestedMockSets(goal) > 0
+		if prev.Status != "cancelled" && prev.Status != "completed" && !replacingFailedPlan {
 			return nil, "还有一项任务未结束。请先在对话内继续或取消它。 / Finish or cancel the current task first."
 		}
 		box.Recent = append([]*store.TutorTask{prev}, box.Recent...)

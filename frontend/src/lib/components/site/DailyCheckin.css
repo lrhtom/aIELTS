@@ -1,0 +1,85 @@
+.daily-checkin { margin-bottom: 18px; }
+.daily-checkin .daily-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  padding: clamp(20px, 3vw, 32px) clamp(20px, 3vw, 36px);
+  border-radius: 24px;
+  background: #f3f7ff;
+  color: #182c50;
+}
+.daily-checkin .daily-banner h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: clamp(20px, 2.4vw, 26px);
+  letter-spacing: -0.02em;
+  font-weight: 700;
+  margin: 0;
+}
+.daily-checkin .daily-banner h2 svg,
+.daily-checkin .daily-bonus,
+.daily-checkin dd svg {
+  color: #2563d9;
+}
+.daily-checkin dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 24px;
+  margin: 14px 0 0;
+}
+.daily-checkin dl div {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+}
+.daily-checkin dt {
+  font-size: 12px;
+  color: #53647e;
+}
+.daily-checkin dd {
+  display: flex;
+  align-items: center;
+  min-height: 26px;
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.daily-checkin .site-btn {
+  min-height: 42px;
+  padding-inline: 20px;
+}
+.daily-checkin .site-btn:disabled {
+  background: #e1ebff;
+  color: #2055ac;
+  opacity: 1;
+  border-color: transparent;
+}
+.daily-checkin .daily-detail:not(:empty) {
+  padding: 12px 8px 0;
+  font-size: 14px;
+  color: #2055ac;
+}
+.daily-checkin .daily-detail p {
+  margin: 0 0 4px;
+}
+.daily-checkin .daily-error {
+  color: #a03928;
+}
+.daily-checkin small {
+  display: block;
+  color: #667085;
+  font-size: 12px;
+  line-height: 1.75;
+}
+@media (max-width: 620px) {
+  .daily-checkin .site-btn {
+    width: 100%;
+  }
+  .daily-checkin dl {
+    column-gap: 16px;
+  }
+}

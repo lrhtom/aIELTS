@@ -57,8 +57,9 @@ func RenameAccount(ctx context.Context, db *gorm.DB, codec *SecretCodec, verifie
 			return err
 		}
 		wallet.Balance -= RenameCost
+		balanceAfter := wallet.Balance
 		id := uuid.NewString()
-		entry := Movement{ID: id, CreatedAt: time.Now().UnixMilli(), Delta: -RenameCost, Currency: "AT_COIN", Source: "rename", Key: "rename:" + id, Reason: "Username change"}
+		entry := Movement{ID: id, CreatedAt: time.Now().UnixMilli(), Delta: -RenameCost, BalanceAfter: &balanceAfter, Currency: "AT_COIN", Source: "rename", Key: "rename:" + id, Reason: "Username change"}
 		wallet.Transactions = append([]Movement{entry}, wallet.Transactions...)
 		doc.Data, err = json.Marshal(wallet)
 		if err != nil {

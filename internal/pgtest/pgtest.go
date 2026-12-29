@@ -27,7 +27,7 @@ import (
 // Unset by default: both local and CI run SQLite only and start no database service (AGENTS.md §2.5). To cover the production
 // PG driver, point it at a working instance and run manually, e.g.
 //
-//	TEST_PG_DSN='postgres://user:CHANGE_ME@127.0.0.1:5432/db?sslmode=disable' go test ./internal/store/ ./internal/schedule/ ./internal/digest/
+//	TEST_PG_DSN='postgres://user:CHANGE_ME@127.0.0.1:5432/db?sslmode=disable' go test ./internal/store/ ./internal/web/
 const EnvDSN = "TEST_PG_DSN"
 
 // Open returns (nil, false) when TEST_PG_DSN is unset, letting callers skip the PG path;

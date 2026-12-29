@@ -6,10 +6,7 @@
 // Config.RunOnce, so the package imports no business package and holds no business dependency such as a DB or a mailer.
 // Persisting a round is likewise injected: the Registry is built with a record function, which cmd/engram wires to the jobs table.
 //
-// Extraction background (the verbatim diff conclusion of refactor/converge-c4): the four methods Start / Stop / loop / runAndLog of internal/reminder and
-// internal/digest are identical verbatim apart from the receiver name and runAndLog's log text;
-// their tick interval (each one's DefaultInterval = 10 minutes) and error handling (log and continue, a failed round does not exit)
-// are exactly the same too. The only behavioral difference is the failure log text, so it is injected via Config.FailMessage, keeping each original text verbatim.
+// Each worker supplies its own failure message. A failed round does not stop the next tick.
 // The mail outbox runs on the same skeleton; its extra trigger (a wake-up on every enqueue) is Config.Wake.
 package worker
 
@@ -22,9 +19,6 @@ import (
 )
 
 // DefaultInterval is the default when no polling interval is specified (10 minutes).
-//
-// The two class-C workers (reminders, weekly digest) share the same rhythm; the rationale for the default lives in the constant comments of internal/reminder and
-// internal/digest, centralized here so neither side has to write its own copy.
 const DefaultInterval = 10 * time.Minute
 
 // Periodic task kinds. They are stable English identifiers: the jobs table stores them in jobs.kind and the admin

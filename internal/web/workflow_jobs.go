@@ -77,24 +77,26 @@ func writeReceipt(c *gin.Context, key string, receipt workflowReceipt) {
 	}
 }
 
-func (s *Server) workflowStart(c *gin.Context, uid uint64, op string, model ielts.Model, in ielts.WorkflowInput) {
-	slot := c.GetHeader("X-Workflow-Slot")
-	if len(slot) > 128 {
-		studyError(c, 400, api.CodeInvalidRequest)
-		return
-	}
+type workflowJob struct {
+	doc     store.StudyValue
+	ticket  workflowReceipt
+	key     string
+	claimed bool
+}
+
+// HTTP and tutor requests claim the same account-scoped job. Authorization
+// belongs to the caller and is checked before starting any new provider work.
+func (s *Server) claimWorkflow(ctx context.Context, uid uint64, op string, model ielts.Model, in ielts.WorkflowInput, slot string, authorize func() bool) (workflowJob, error) {
 	key := workflowKey(uid, op, model, in, slot)
-	ctx := c.Request.Context()
+	job := workflowJob{key: key}
 	doc, err := store.LoadStudy(ctx, s.db, s.secrets, uid, "workflow:"+key)
 	if err != nil {
-		studyError(c, 500, api.CodeInternal)
-		return
+		return job, err
 	}
-	var prior workflowReceipt
 	if doc.Revision != 0 {
-		if json.Unmarshal(doc.Data, &prior) != nil {
-			studyError(c, 500, api.CodeInternal)
-			return
+		var prior workflowReceipt
+		if err := json.Unmarshal(doc.Data, &prior); err != nil {
+			return job, err
 		}
 		ttl := 20 * time.Second
 		if slot != "" {
@@ -105,62 +107,105 @@ func (s *Server) workflowStart(c *gin.Context, uid uint64, op string, model ielt
 		} else if prior.State != 200 {
 			ttl = 0
 		}
-		if time.Since(prior.Created) < ttl {
-			writeReceipt(c, key, prior)
-			return
+		if ttl > 0 && time.Since(prior.Created) < ttl {
+			job.ticket = prior
+			return job, nil
 		}
 	}
-	if !s.modelBudget(c, uid) {
-		return
+	if !authorize() {
+		return job, errTutorDenied
 	}
-	now := time.Now().UTC()
-	pending := workflowReceipt{TeacherOnly: in.Mode == "teacher_draft", State: 202, Created: now}
-	doc.Data, _ = json.Marshal(pending)
+	job.ticket = workflowReceipt{TeacherOnly: in.Mode == "teacher_draft", State: 202, Created: time.Now().UTC()}
+	doc.Data, _ = json.Marshal(job.ticket)
 	err = store.SaveStudy(ctx, s.db, s.secrets, doc)
 	if errors.Is(err, store.ErrVersionConflict) {
-		writeReceipt(c, key, pending)
-		return
+		return job, nil
 	}
 	if err != nil {
-		studyError(c, 500, api.CodeInternal)
-		return
+		return job, err
 	}
 	doc.Revision++
-	track := s.measureModel(c, uid, op, &model)
-	// Only the immutable input, model and usage recorder cross the request boundary.
-	go func() {
-		run, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-		defer cancel()
-		receipt := workflowReceipt{TeacherOnly: in.Mode == "teacher_draft", State: 502, Created: now}
-		defer func() {
-			if recover() != nil {
-				receipt.State = 502
-				receipt.Data = nil
-			}
-			save, stop := context.WithTimeout(context.Background(), 5*time.Second)
-			defer stop()
-			doc.Data, _ = json.Marshal(receipt)
-			if err := store.SaveStudy(save, s.db, s.secrets, doc); err != nil {
-				s.logger.Warn("workflow result unavailable")
-			}
-		}()
-		result, err := model.Run(run, op, in)
-		switch {
-		case errors.Is(err, ielts.ErrInput):
-			receipt.State = 400
-		case errors.Is(err, ielts.ErrUnavailable):
-			receipt.State = http.StatusServiceUnavailable
-		default:
-			track(err)
+	job.doc, job.claimed = doc, true
+	return job, nil
+}
+
+func (s *Server) executeWorkflow(ctx context.Context, job workflowJob, op string, model ielts.Model, in ielts.WorkflowInput, track func(error)) (out ielts.Output, err error) {
+	receipt := job.ticket
+	receipt.State = 502
+	defer func() {
+		if recover() != nil {
+			receipt.State, receipt.Data = 502, nil
+			err = ielts.ErrUnknownDelivery
+		}
+		save, stop := context.WithTimeout(context.Background(), 5*time.Second)
+		defer stop()
+		job.doc.Data, _ = json.Marshal(receipt)
+		if saveErr := store.SaveStudy(save, s.db, s.secrets, job.doc); saveErr != nil {
+			s.logger.Warn("workflow result unavailable")
+		}
+	}()
+	out, err = model.Run(ctx, op, in)
+	switch {
+	case errors.Is(err, ielts.ErrInput):
+		receipt.State = 400
+	case errors.Is(err, ielts.ErrUnavailable):
+		receipt.State = http.StatusServiceUnavailable
+	default:
+		track(err)
+		if err == nil {
+			receipt.Data, err = json.Marshal(out)
 			if err == nil {
-				receipt.Data, err = json.Marshal(result)
-				if err == nil {
-					receipt.State = 200
-				}
+				receipt.State = 200
 			}
 		}
-		// Expire only this account's workflow cache. Learning records are never pruned.
-		s.db.WithContext(run).Where("user_id = ? AND name LIKE ? AND updated_at < ?", uid, "workflow:%", now.Add(-24*time.Hour)).Delete(&store.StudyDocument{})
-	}()
-	writeReceipt(c, key, pending)
+	}
+	// Expire only the owner's workflow cache. Never prune learning records.
+	s.db.WithContext(ctx).Where("user_id = ? AND name LIKE ? AND updated_at < ?", job.doc.UserID, "workflow:%", receipt.Created.Add(-24*time.Hour)).Delete(&store.StudyDocument{})
+	return out, err
+}
+
+func (s *Server) workflowStart(c *gin.Context, uid uint64, op string, model ielts.Model, in ielts.WorkflowInput) {
+	slot := c.GetHeader("X-Workflow-Slot")
+	if len(slot) > 128 {
+		studyError(c, 400, api.CodeInvalidRequest)
+		return
+	}
+	job, err := s.claimWorkflow(c.Request.Context(), uid, op, model, in, slot, func() bool { return s.modelBudget(c, uid) })
+	if err != nil {
+		if !c.IsAborted() {
+			studyError(c, 500, api.CodeInternal)
+		}
+		return
+	}
+	if job.claimed {
+		track := s.measureModel(c, uid, op, &model)
+		go func() {
+			run, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+			defer cancel()
+			_, _ = s.executeWorkflow(run, job, op, model, in, track)
+		}()
+	}
+	writeReceipt(c, job.key, job.ticket)
+}
+
+// Join an identical request without initiating a second model call. A lost
+// receipt is ambiguous, so it must not cause another paid attempt.
+func (s *Server) awaitWorkflow(ctx context.Context, uid uint64, job workflowJob) (ielts.Output, error) {
+	receipt := job.ticket
+	for receipt.State == 202 {
+		select {
+		case <-ctx.Done():
+			return ielts.Output{}, ctx.Err()
+		case <-time.After(500 * time.Millisecond):
+		}
+		doc, err := store.LoadStudy(ctx, s.db, s.secrets, uid, "workflow:"+job.key)
+		if err != nil || json.Unmarshal(doc.Data, &receipt) != nil || time.Since(receipt.Created) > 6*time.Minute {
+			return ielts.Output{}, ielts.ErrUnknownDelivery
+		}
+	}
+	var out ielts.Output
+	if receipt.State != 200 || receipt.TeacherOnly || json.Unmarshal(receipt.Data, &out) != nil {
+		return out, ielts.ErrUnknownDelivery
+	}
+	return out, nil
 }

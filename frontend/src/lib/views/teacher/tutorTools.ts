@@ -1,5 +1,5 @@
 import { projectLearning, type LearnerPanel } from './learnerPanel';
-import { attempt, skills, type Skill } from './study';
+import { saveWorkflowResult } from './tutorWorkflowResult';
 import * as View from '../../react/view';
 import { localeStore } from '../../i18n';
 import { teacherText as t } from '../../i18n/teacher';
@@ -50,7 +50,7 @@ export function createTutorTools(
   }
 
   function requestApproval(req: TutorApprovalRequest) {
-    if (!req.afterRead && allowAdds.value && safeAdds.has(req.action)) return Promise.resolve(true);
+    if (!req.afterRead && allowAdds.value && readPermission() && safeAdds.has(req.action)) return Promise.resolve(true);
     settleApproval(false);
     return new Promise<boolean>((resolve) => {
       pendingApproval.value = { req, resolve };
@@ -58,34 +58,10 @@ export function createTutorTools(
     });
   }
   function showPanel(request: PanelRequest) {
-    const result = request.result;
-    if (request.approved && result) {
-      if (typeof result.feedback === 'string' && result.feedback.trim()) {
-        panel.value = { rows: [result.feedback] };
-        return;
-      }
-      if (
-        typeof result.prompt === 'string' &&
-        result.prompt.trim() &&
-        typeof result.skill === 'string' &&
-        skills.some((s) => s === result.skill)
-      ) {
-        const skill = result.skill as Skill;
-        const exercise = attempt({
-          prompt: result.prompt,
-          passage: typeof result.passage === 'string' ? result.passage : undefined,
-          choices: Array.isArray(result.choices)
-            ? result.choices.filter((s): s is string => typeof s === 'string')
-            : undefined,
-          correct: typeof result.correct === 'number' ? result.correct : undefined,
-          explanation: typeof result.explanation === 'string' ? result.explanation : undefined,
-        });
-        exercise.generated = true;
-        study.archive.unshift({ skill, attempt: exercise });
-        data.save();
-        panel.value = { rows: [result.prompt], href: '/practice/ai/bank?skill=' + skill };
-        return;
-      }
+    if (request.approved && request.result) {
+      const saved = saveWorkflowResult(request, study, extSnapshot);
+      data.save();
+      return saved;
     }
     panel.value = projectLearning(
       request,
@@ -94,17 +70,18 @@ export function createTutorTools(
       attachment.value,
       localeStore.value.startsWith('zh'),
     );
+    return undefined;
   }
   function applyApproved(action: string, text: string) {
     const applied = applyStudyDraft(study, extSnapshot, action, text, t.value.teacher);
     if (applied) data.save();
-    if (action === 'study.batch') return applied ? t.value.batchSaved : t.value.batchFailed;
-    if (!applied) return t.value.changeFailed;
+    if (action === 'study.batch') return { applied, answer: applied ? t.value.batchSaved : t.value.batchFailed };
+    if (!applied) return { applied, answer: t.value.changeFailed };
     panel.value = {
       rows: [t.value.changeSaved],
       href: destinations.get(action),
     };
-    return undefined;
+    return { applied };
   }
   return {
     panel,

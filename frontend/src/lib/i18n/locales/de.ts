@@ -1504,7 +1504,7 @@ export const de: LocaleCatalog = {
   'notetype.preview.back': 'Rückseite',
   'notetype.preview.unavailable': 'Wählen Sie eine Vorlage, um sie in der Vorschau zu sehen.',
   'notetype.answer.title': 'Antwortspezifikation',
-  'notetype.answer.hint': 'Mit „Keine Antwortsteuerung“ bewertet man die Karte selbst: umdrehen und selbst bewerten. Mit einer Steuerung (Einzelauswahl, Zahl, …) bewertet engram die Antwort: Binden Sie jede Rolle der Steuerung an das Feld, das sie liefert, und setzen Sie genau einen Typ-Platzhalter in die Vorderseitenvorlage.',
+  'notetype.answer.hint': 'Mit „Keine Antwortsteuerung“ bewertet man die Karte selbst: umdrehen und selbst bewerten. Mit einer Steuerung (Einzelauswahl, Zahl, …) bewertet aIELTS die Antwort: Binden Sie jede Rolle der Steuerung an das Feld, das sie liefert, und setzen Sie genau einen Typ-Platzhalter in die Vorderseitenvorlage.',
   'notetype.answer.none': 'Keine Antwortsteuerung',
   'notetype.answer.control.choice_single': 'Einzelauswahl',
   'notetype.answer.control.choice_multi': 'Mehrfachauswahl',
@@ -1888,7 +1888,7 @@ export const de: LocaleCatalog = {
   'note_edit.cloze_alternatives.unlinked_invalid_group_warning': 'Diese nicht zugeordnete Lückennummer enthält ungültige Daten. Sie bleibt erhalten, bis sie ausdrücklich entfernt wird.',
   // ---- M20-3: built-in metadata field and the package export switch ----
   'package.export.include_engram_meta': 'Lückentext-Alternativen einschließen',
-  'package.export.include_engram_meta_hint': 'Wenn aus, trägt das Paket keine Lückentext-Alternativen, und beim erneuten Import in engram lassen sie sich nicht wiederherstellen.',
+  'package.export.include_engram_meta_hint': 'Wenn aus, trägt das Paket keine Lückentext-Alternativen, und beim erneuten Import in aIELTS lassen sie sich nicht wiederherstellen.',
   'notetype.fields.meta_locked': 'Integriertes Feld: Name und Optionen sind fest, und es speichert Lückentext-Alternativen.',
   // ---- M21-1: deck card preview ----
   'deck.preview.open': 'Karten in der Vorschau',

@@ -1,0 +1,42 @@
+.teacher-app .tutor-progress {
+  margin: 4px 0 12px;
+  color: var(--sub);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.teacher-app .tutor-progress :is(summary, .step-total, li) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.teacher-app .tutor-progress summary {
+  width: fit-content;
+  max-width: 100%;
+  min-height: 28px;
+  cursor: pointer;
+  list-style: none;
+  border-radius: 4px;
+}
+.teacher-app .tutor-progress summary::-webkit-details-marker { display: none; }
+.teacher-app .tutor-progress summary:hover { color: var(--blue); }
+.teacher-app .tutor-progress[open] .step-chevron { transform: rotate(90deg); }
+.teacher-app .tutor-progress .step-count {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: #506384;
+  background: #f1f5fb;
+  padding: 0 6px;
+  border-radius: 6px;
+}
+.teacher-app .tutor-progress ol {
+  border-left: 1px solid #e2e8f2;
+  margin: 6px 0 8px 7px;
+  padding: 0 0 0 14px;
+  max-width: 26rem;
+  list-style: none;
+}
+.teacher-app .tutor-progress li { min-height: 30px; margin: 0; }
+.teacher-app .tutor-progress li small { margin-left: auto; flex-shrink: 0; }
+.teacher-app .tutor-progress li[data-status="done"] svg { color: #228362; }
+.teacher-app .tutor-progress li[data-status="failed"] { color: #a1440e; }
+.teacher-app .tutor-progress [aria-current] { color: var(--blue); }

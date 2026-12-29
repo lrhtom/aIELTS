@@ -1,9 +1,10 @@
+import { matchesAnswer } from '../lib/site/examReview';
 import { describe, expect, it } from 'vitest';
 import { createInitialExtendedState } from '../lib/site/seed';
 import type { SpeakingSessionRecord } from '../lib/site/types';
 import { currentPart, finishPart, startPart } from '../lib/views/teacher/exams';
 import { correctCount, makeExam, overallBand, sectionBand, syncSpeakingAnswers } from '../lib/views/site/pages/MockPaper';
-import { appendAnswer, assessmentInput, currentPrompt, openPrompt, oralReport, targetList, usedTargets } from '../lib/views/site/pages/SpeakingSession';
+import { insertFollowUp, repeatSpeaking, oralConfig, appendAnswer, assessmentInput, currentPrompt, openPrompt, oralReport, targetList, usedTargets } from '../lib/views/site/pages/SpeakingSession';
 
 const feedback = JSON.stringify({ grammar: 6, vocab: 7, relevance: 8, coherence: 7, depth: 7, advice: 'Give examples.' });
 
@@ -75,9 +76,9 @@ describe('Four-skill mock', () => {
     expect(exam.parts[2]?.drafts).toHaveLength(2);
     startPart(exam, 0);
     listening.tasks[0]!.response = listening.paper![0]!.questions[0]!.answer!;
-    finishPart(exam, 'tick', 32 * 60000);
+    finishPart(exam, 'tick', 32 * 60000 - 1);
     expect(listening.state).toBe('running');
-    finishPart(exam, 'tick', 32 * 60000 + 61000);
+    finishPart(exam, 'tick', 32 * 60000);
     expect(listening.state).toBe('submitted');
     expect(correctCount(listening)).toBe(1);
     expect(currentPart(exam)?.skill).toBe('reading');
@@ -105,4 +106,42 @@ describe('Four-skill mock', () => {
     expect(sectionBand(speaking)).toBe(7);
     expect(overallBand(exam.parts)).toBe(3.5);
   });
+});
+
+it('matches number words only for listening fill-in answers', () => {
+  const question = { id: 'q', type: 'short_answer' as const, prompt: 'How many?', answer: '15 | 15 minutes' };
+  expect(matchesAnswer(question,'fifteen','listening')).toBe(true);
+  expect(matchesAnswer(question,'fifteen minutes','listening')).toBe(true);
+  expect(matchesAnswer(question,'fifteen','reading')).toBe(false);
+  expect(matchesAnswer({...question, type: 'map'},'fifteen','listening')).toBe(false);
+});
+
+it('never carries scores, submission flags or answers into a fresh speaking session', () => {
+  const old = session();
+  old.transcriptNotes = 'At home';
+  appendAnswer(old, 4300);
+  old.submittedAt = 42;
+  old.feedback = feedback;
+  old.partFeedback = {part1:feedback};
+  const copy = repeatSpeaking(old);
+  expect(copy.id).not.toBe(old.id);
+  expect(copy.turns).toHaveLength(1);
+  expect(copy.turns[0]?.promptIndex).toBe(0);
+  expect(copy.submittedAt).toBeUndefined();
+  expect(copy.partFeedback).toBeUndefined();
+  expect(copy.feedback).toBe('');
+  expect(old.submittedAt).toBe(42);
+  expect(oralConfig(old)).toMatchObject({part:'part1', recordedSeconds:[{question:1,seconds:4}], unanswered:[2]});
+});
+
+it('keeps existing answer associations while inserting an immediate follow-up', () => {
+  const old = session();
+  openPrompt(old,1);
+  old.transcriptNotes = 'It is quieter.';
+  appendAnswer(old);
+  openPrompt(old,0);
+  insertFollowUp(old,0,'When?');
+  expect(old.prompts).toEqual(['Where?', 'When?', 'Why?']);
+  expect(currentPrompt(old)).toBe(1);
+  expect(assessmentInput(old).answer).toBe('#3 It is quieter.');
 });

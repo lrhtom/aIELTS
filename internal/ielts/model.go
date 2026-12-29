@@ -42,28 +42,26 @@ type Message struct {
 	Content string `json:"content"`
 }
 
+// MaxGenerationTokens is shared by chat, task checkpoints and every text
+// workflow. The independent wire bound allows multibyte text and JSON escaping.
+const (
+	MaxGenerationTokens    = 100_000
+	MaxGenerationBytes     = 1 << 20
+	maxCompletionBodyBytes = 8 << 20
+)
+
 func (m Model) Complete(ctx context.Context, messages []Message, structured bool) (string, error) {
-	return m.request(ctx, messages, structured)
+	return m.requestCompletion(ctx, messages, structured, false)
 }
 
-func (m Model) request(ctx context.Context, messages any, structured bool) (string, error) {
-	return m.requestWithLimit(ctx, messages, structured, 0)
-}
-
-func (m Model) requestWithLimit(ctx context.Context, messages any, structured bool, limit int) (string, error) {
-	return m.requestCompletion(ctx, messages, structured, limit, false)
-}
-func (m Model) requestCompletion(ctx context.Context, messages any, structured bool, limit int, requireComplete bool) (string, error) {
-	payload := map[string]any{"model": m.Name, "messages": messages, "stream": false}
-	timeout := 30 * time.Second
-	if limit > 0 {
-		payload["max_tokens"] = limit
-		timeout = 3 * time.Minute
+func (m Model) requestCompletion(ctx context.Context, messages any, structured, requireComplete bool) (string, error) {
+	payload := map[string]any{
+		"model": m.Name, "messages": messages, "stream": false, "max_tokens": MaxGenerationTokens,
 	}
 	if structured {
 		payload["response_format"] = map[string]string{"type": "json_object"}
 	}
-	ctx, cancel := context.WithTimeout(ctx, timeout)
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
 	defer cancel()
 	body, err := m.post(ctx, payload)
 	if err != nil {
@@ -79,18 +77,18 @@ func (m Model) requestCompletion(ctx context.Context, messages any, structured b
 			Finish  string  `json:"finish_reason"`
 		} `json:"choices"`
 	}
-	if json.NewDecoder(io.LimitReader(body, 2<<20)).Decode(&result) != nil || len(result.Choices) == 0 {
-		return "", errors.New("malformed model response")
+	if json.NewDecoder(io.LimitReader(body, maxCompletionBodyBytes)).Decode(&result) != nil || len(result.Choices) == 0 {
+		return "", ErrTutorResponse
 	}
 	if m.Tokens != nil && result.Usage.Total > 0 && result.Usage.Total < 1_000_000_000 {
 		*m.Tokens = result.Usage.Total
 	}
 	if requireComplete && result.Choices[0].Finish != "" && result.Choices[0].Finish != "stop" {
-		return "", errors.New("incomplete task response")
+		return "", ErrTutorResponse
 	}
 	text := strings.TrimSpace(result.Choices[0].Message.Content)
-	if text == "" {
-		return "", errors.New("empty model response")
+	if text == "" || len(text) > MaxGenerationBytes {
+		return "", ErrTutorResponse
 	}
 	return text, nil
 }
@@ -113,7 +111,13 @@ type Word struct {
 	Word    string `json:"word"`
 	Meaning string `json:"meaning"`
 }
+type OralQuestion struct {
+	Topic    string `json:"topic"`
+	Question string `json:"question"`
+}
+
 type Output struct {
+	Questions []OralQuestion `json:"questions,omitempty"`
 	WritingContent
 	Parts       []PaperPart `json:"parts,omitempty"`
 	Prompt      string      `json:"prompt,omitempty"`
@@ -126,7 +130,7 @@ type Output struct {
 	Feedback    string      `json:"feedback,omitempty"`
 }
 
-func instruction(operation string, in WorkflowInput) (string, error) {
+func workflowContract(operation string, in WorkflowInput) (string, error) {
 	if rule, ok := speakingRule(operation, in); ok {
 		return rule, nil
 	}
@@ -143,6 +147,12 @@ func instruction(operation string, in WorkflowInput) (string, error) {
 		case "speaking", "writing", "reading", "listening":
 		default:
 			return "", ErrInput
+		}
+		if skill == "writing" && in.Config["mode"] == "opinion_drill" && in.Mode == "" {
+			if in.Config["summary"] == true {
+				return "Return a concise summary of the round in feedback, considering all submitted answers.", nil
+			}
+			return "Return scores:{grammar,relevance,vocabulary} with numeric bands 0-9, numeric overall, nonempty feedback and referenceAnswer strings.", nil
 		}
 		if skill == "writing" && in.Mode == "essay" {
 			return essayRule, nil
@@ -178,6 +188,9 @@ func instruction(operation string, in WorkflowInput) (string, error) {
 		}
 		return "Generate an original IELTS exercise according to config. Return passage (or audio script), prompt, choices (2-6 nonempty strings), correct (zero-based integer), and explanation.", nil
 	case "speaking":
+		if count := oralQuestionCount(in); count > 0 {
+			return fmt.Sprintf("Return exactly %d items in questions:[{topic,question}] using nonempty English strings. No additional keys.", count), nil
+		}
 		return "Return an original IELTS speaking question in prompt. For scenario mode stay in character. For chat mode ask a natural follow-up based on the supplied history. Where appropriate elicit targetWords without revealing sample answers.", nil
 	case "writing":
 		if in.Config["mode"] == "opinion_drill" {
@@ -186,6 +199,9 @@ func instruction(operation string, in WorkflowInput) (string, error) {
 				return "", ErrInput
 			}
 			return fmt.Sprintf("Write %d original IELTS opinion questions spanning the chosen categories. Return prompt as a brief instruction and passage as a JSON-encoded string containing an array of exactly %d nonempty question strings.", int(n), int(n)), nil
+		}
+		if in.Config["mode"] == "exercise" && in.Config["kind"] == "task2" {
+			return "Return only the core question in prompt, without any paper scaffolding.", nil
 		}
 		if in.Config["mode"] == "exercise" {
 			return exerciseRule, nil
@@ -224,7 +240,8 @@ func (m Model) Run(ctx context.Context, operation string, in WorkflowInput) (Out
 	if err != nil {
 		return Output{}, ErrInput
 	}
-	text, err := m.request(ctx, messages, true)
+	// Complete papers and marked essays routinely need longer than a short chat.
+	text, err := m.requestCompletion(ctx, messages, true, true)
 	if err != nil {
 		return Output{}, err
 	}
@@ -253,6 +270,13 @@ func (m Model) Run(ctx context.Context, operation string, in WorkflowInput) (Out
 		}
 		return Output{Feedback: text}, nil
 	}
+	if operation == "assess" && in.Skill == "writing" && in.Mode == "" && in.Config["mode"] == "opinion_drill" && in.Config["summary"] != true {
+		feedback, ok := opinionFeedback(in, text)
+		if !ok {
+			return Output{}, invalid
+		}
+		return Output{Feedback: feedback}, nil
+	}
 	if json.Unmarshal([]byte(text), &out) != nil {
 		return Output{}, invalid
 	}
@@ -273,7 +297,22 @@ func (m Model) Run(ctx context.Context, operation string, in WorkflowInput) (Out
 			return Output{}, invalid
 		}
 		return Output{Prompt: out.Prompt, Passage: out.Passage, Explanation: out.Explanation}, nil
+	case "speaking":
+		if count := oralQuestionCount(in); count > 0 {
+			if len(out.Questions) != count {
+				return Output{}, invalid
+			}
+			for _, q := range out.Questions {
+				if blank(q.Topic) || blank(q.Question) {
+					return Output{}, invalid
+				}
+			}
+			return Output{Questions: out.Questions}, nil
+		}
 	case "writing":
+		if in.Config["mode"] == "exercise" && in.Config["kind"] == "task2" {
+			out.Prompt = wrapTask2(out.Prompt)
+		}
 		if !validWriting(in, out) {
 			return Output{}, invalid
 		}

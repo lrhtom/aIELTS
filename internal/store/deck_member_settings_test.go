@@ -43,7 +43,7 @@ func TestStudySettingsArePerUser(t *testing.T) {
 				return st
 			}
 
-			if err := NewGrantStore(db).Grant(ctx, deckID, member, RoleReader, &owner); err != nil {
+			if err := addTestReader(ctx, db, deckID, member, &owner); err != nil {
 				t.Fatalf("Grant() error = %v", err)
 			}
 			memberDefault := DefaultPreset(mustPresets(t, db, member))
@@ -85,7 +85,7 @@ func TestStudySettingsArePerUser(t *testing.T) {
 			}
 
 			// revoking the grant deletes the member row; when missing it falls back to the member's own defaults.
-			if err := NewGrantStore(db).Revoke(ctx, deckID, member); err != nil {
+			if err := removeTestReader(ctx, db, deckID, member); err != nil {
 				t.Fatalf("Revoke() error = %v", err)
 			}
 			var rows int64
@@ -102,7 +102,7 @@ func TestStudySettingsArePerUser(t *testing.T) {
 			if err := NewPresetStore(db).Create(ctx, &extra); err != nil {
 				t.Fatalf("create preset: %v", err)
 			}
-			if err := NewGrantStore(db).Grant(ctx, deckID, member, RoleReader, &owner); err != nil {
+			if err := addTestReader(ctx, db, deckID, member, &owner); err != nil {
 				t.Fatalf("re-grant: %v", err)
 			}
 			if err := decks.SetStudySettings(ctx, member, d, &extra.ID, nil); err != nil {

@@ -1887,7 +1887,7 @@ export const zhTW: LocaleCatalog = {
   'note_edit.cloze_alternatives.unlinked_invalid_group_warning': '此未關聯克漏字序號包含損壞資料，手動移除前將予以保留。',
   // ---- M20-3: built-in metadata field and the package export switch ----
   'package.export.include_engram_meta': '包含克漏字備選答案',
-  'package.export.include_engram_meta_hint': '關閉後匯出的封裝檔不含克漏字備選答案，重新匯入 engram 時無法還原。',
+  'package.export.include_engram_meta_hint': '關閉後匯出的封裝檔不含克漏字備選答案，重新匯入 aIELTS 時無法還原。',
   'notetype.fields.meta_locked': '系統內建欄位：名稱與選項固定，用於儲存克漏字備選答案。',
   // ---- M21-1: deck card preview ----
   'deck.preview.open': '預覽卡片',

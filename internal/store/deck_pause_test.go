@@ -44,7 +44,7 @@ func seedPauseFixture(t *testing.T, db *gorm.DB, prefix string) pauseFixture {
 		return d
 	}
 	f := pauseFixture{owner: users[0], member: users[1], shared: mk(prefix + "-shared"), ownerOther: mk(prefix + "-other")}
-	if err := NewGrantStore(db).Grant(ctx, f.shared.ID, f.member, RoleReader, &f.owner); err != nil {
+	if err := addTestReader(ctx, db, f.shared.ID, f.member, &f.owner); err != nil {
 		t.Fatalf("grant: %v", err)
 	}
 	return f
@@ -149,7 +149,7 @@ func assertPauseCleanup(t *testing.T, db *gorm.DB) {
 		return n
 	}
 
-	if err := NewGrantStore(db).Revoke(ctx, f.shared.ID, f.member); err != nil {
+	if err := removeTestReader(ctx, db, f.shared.ID, f.member); err != nil {
 		t.Fatalf("Revoke() error = %v", err)
 	}
 	if n := count("deck_id = ? AND user_id = ?", f.shared.ID, f.member); n != 0 {

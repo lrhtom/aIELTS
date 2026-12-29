@@ -10,14 +10,12 @@ import (
 )
 
 const (
-	TutorContextLimit = 100_000
-	TutorReplyLimit   = 10_000
-	tutorPromptLimit  = TutorContextLimit - TutorReplyLimit
+	TutorContextLimit = 256_000
+	tutorPromptLimit  = TutorContextLimit - MaxGenerationTokens
 	// Reserve room for the system instruction, tool schemas and chat framing.
-	tutorOverhead = 1536
+	tutorOverhead = 4096
 	// Wire bounds are independent of the token limits and allow multibyte text.
 	TutorInputBytes = 512 << 10
-	tutorReplyBytes = 256 << 10
 )
 
 // The embedded vocabulary does not send text to a tokenizer service. Models

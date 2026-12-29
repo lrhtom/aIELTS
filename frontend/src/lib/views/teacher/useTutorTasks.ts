@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { siteRequest, SiteError } from '../../site/backend';
 
-type Problem = 'unknown' | 'context' | 'access' | 'model' | 'interrupted' | 'quota' | 'provider' | 'format';
+type Problem = 'storage' | 'unknown' | 'context' | 'access' | 'model' | 'interrupted' | 'quota' | 'provider' | 'format';
 export type TutorTask = {
   thread: string;
   id: string;
@@ -12,6 +12,9 @@ export type TutorTask = {
   status: 'queued' | 'running' | 'completed' | 'cancelled' | 'paused' | 'failed';
   steps: string[];
   outputs: string[];
+  retries?: number;
+  mockSets?: number;
+  savedSets?: number;
   problem: Problem | '';
   result: string;
 };

@@ -6,8 +6,8 @@ import { examText as m } from '../../../i18n/SpeakingMock';
 import { siteText as s } from '../../../i18n/site';
 import { teacherText as t } from '../../../i18n/teacher';
 import { matchesAnswer } from '../../../site/examReview';
-import listeningMap from '../../../site/catalog/listening-map.jpg';
-import ExamSpeech from '../../../components/site/ExamSpeech';
+import ListeningMaterial from '../../../components/site/ListeningMaterial';
+import ListeningPlayer from '../../../components/site/ListeningPlayer';
 import type { ExamPart } from '../../teacher/exams';
 type ViewProps = { part: ExamPart; analysis?: boolean };
 const MockPaperView = View.component<ViewProps>(function MockPaperView(__input) {
@@ -20,7 +20,7 @@ const MockPaperView = View.component<ViewProps>(function MockPaperView(__input) 
   const answers = View.computed(() => new Map(part.value.tasks.map((task) => [task.id, task])));
   const visible = View.computed(
     () =>
-      page.value?.questions.filter((q) => !errorsOnly.value || !matchesAnswer(q, answers.value.get(q.id)?.response)) ??
+      page.value?.questions.filter((q) => !errorsOnly.value || !matchesAnswer(q, answers.value.get(q.id)?.response, part.value.skill)) ??
       [],
   );
 
@@ -92,60 +92,22 @@ const MockPaperView = View.component<ViewProps>(function MockPaperView(__input) 
                     </>
                   ) : (
                     <>
-                      <ExamSpeech transcript={visiblePage.transcript} />
+                      <ListeningPlayer key={View.keyFor(visiblePage)} transcript={visiblePage.transcript} />
                       {analysis.value ? (
                         <details className="view-mockpaperview">
                           <summary className="view-mockpaperview">{s.value.showTranscript}</summary>
                           <p className="view-mockpaperview">{visiblePage.transcript}</p>
                         </details>
                       ) : null}
-                      {visiblePage.hasMap ? (
-                        <img src={listeningMap} alt={s.value.mapHint} className="view-mockpaperview" />
-                      ) : null}
-                      {visiblePage.mapLabels?.length ? (
-                        <svg
-                          viewBox="0 0 360 240"
-                          role="img"
-                          aria-label={s.value.mapHint}
-                          className="view-mockpaperview"
-                        >
-                          <rect
-                            x="2"
-                            y="2"
-                            width="356"
-                            height="236"
-                            rx="8"
-                            fill="#f6f9ff"
-                            stroke="#d1e0fb"
-                            className="view-mockpaperview"
-                          />
-                          {View.items(visiblePage.mapLabels).map((point, __index) => (
-                            <View.Fragment key={View.keyFor(__index)}>
-                              {
-                                <text x={point.x} y={point.y} textAnchor="middle" className="view-mockpaperview">
-                                  {point.label}
-                                </text>
-                              }
-                            </View.Fragment>
-                          ))}
-                        </svg>
-                      ) : null}
-                      {visiblePage.formRows ? (
-                        <table className={View.classes('site-table', 'view-mockpaperview')}>
-                          <tbody className="view-mockpaperview">
-                            {View.items(visiblePage.formRows).map((row, __index) => (
-                              <View.Fragment key={View.keyFor(__index)}>
-                                {
-                                  <tr className="view-mockpaperview">
-                                    <th className="view-mockpaperview">{row.label}</th>
-                                    <td className="view-mockpaperview">{row.value}</td>
-                                  </tr>
-                                }
-                              </View.Fragment>
-                            ))}
-                          </tbody>
-                        </table>
-                      ) : null}
+                      <ListeningMaterial
+                        section={visiblePage}
+                        review={analysis.value}
+                        answer={(id) => answers.value.get(id)?.response ?? ''}
+                        onAnswer={(id, value) => {
+                          const task = answers.value.get(id);
+                          if (task && !analysis.value) task.response = value;
+                        }}
+                      />
                       {View.items(visiblePage.questions).map((q, i) => (
                         <View.Fragment key={View.keyFor(i)}>
                           {
@@ -217,7 +179,7 @@ const MockPaperView = View.component<ViewProps>(function MockPaperView(__input) 
                                   </div>
                                   {analysis.value ? (
                                     (() => {
-                                      const correct = matchesAnswer(q, task.response);
+                                      const correct = matchesAnswer(q, task.response, part.value.skill);
                                       return (
                                         <>
                                           <p

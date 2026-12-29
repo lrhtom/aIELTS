@@ -43,7 +43,19 @@ function normalize(value: string) {
   return value.normalize('NFKC').trim().toLowerCase().replace(/[’‘]/g, "'").replace(/\s+/g, ' ');
 }
 
-export function matchesAnswer(question: ReadingSubQuestion | ListeningQuestion, userAnswer = '') {
+const numbers = 'zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty'.split(' ');
+const tens = 'zero ten twenty thirty forty fifty sixty seventy eighty ninety'.split(' ');
+function spokenNumbers(answer: string) {
+  return answer.replace(/\b(0|[1-9]\d*|1000)\b/g, (token) => {
+    const n = Number(token);
+    if (n === 1000) return 'thousand';
+    if (n === 100) return 'hundred';
+    if (n < numbers.length) return numbers[n]!;
+    return n < 100 && n % 10 === 0 ? tens[n / 10]! : token;
+  });
+}
+
+export function matchesAnswer(question: ReadingSubQuestion | ListeningQuestion, userAnswer = '', skill?: string) {
   const answer = normalize(userAnswer);
   if (!answer || !question.answer) return false;
   const expected = normalize(question.answer);
@@ -56,7 +68,11 @@ export function matchesAnswer(question: ReadingSubQuestion | ListeningQuestion, 
     return !question.options.some((option) => normalize(option) === expected)
       && expected === String.fromCharCode(97 + choice);
   }
-  return expected.split(/\s*[|/]\s*/).includes(answer);
+  const alternatives = expected.split(/\s*[|/]\s*/);
+  if (skill === 'listening' && !['map', 'multiple_choice', 'matching'].includes(question.type)) {
+    return alternatives.some((candidate) => spokenNumbers(candidate) === spokenNumbers(answer));
+  }
+  return alternatives.includes(answer);
 }
 
 export function elapsedTime(seconds: number) {

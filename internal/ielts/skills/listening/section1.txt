@@ -1,0 +1,39 @@
+You are an IELTS Listening examiner writing authentic Cambridge-style listening material.
+
+TARGET LEVEL: IELTS Band {difficulty}
+SCENARIO: {scenario_instruction}
+SPEAKERS: {speakers_desc}
+
+Tone requirement:
+{tone_instruction}
+
+{vocab_instruction}
+{marker_rule}
+
+PASSAGE (audio transcript) REQUIREMENTS:
+- Length: {length_desc}
+- Natural spoken register — contractions ("I've", "that's"), filler words sparingly ("well", "actually", "let me see"), self-corrections where appropriate ("no, sorry, it's actually...").
+- For multi-speaker sections, prefix each turn with a bracketed speaker label on its own line: "[SPEAKER_A]", "[SPEAKER_B]". Do NOT invent character names inside the label — keep them as A/B/C.
+- Never use words like "blank" or "underscore" that would give away answers.
+- Numbers, dates, addresses, and spellings should be pronounced as they would be on tape (e.g., "double four seven" for 447).
+
+SECTION 1 of IELTS Listening full test.
+QUESTION TYPE: Form Completion (10 blanks).
+CONTEXT: A social everyday transaction. Speaker A is asking the questions (staff/agent); Speaker B is the applicant/customer.
+WORD LIMIT: ONE WORD AND/OR A NUMBER for each answer (authentic recent Cambridge convention for Part 1).
+AUTHENTIC DETAILS: at least one answer should be a name/address SPELLED OUT letter-by-letter in the audio ("that's B-R-A-X-T-O-N"), and at least two should be numbers/prices/dates pronounced naturally ("double four seven"). The form starts with ONE pre-filled example row marked "(Example)" whose value is already given — it is NOT one of the 10 numbered blanks.
+
+Output STRICTLY this JSON:
+{{
+    "type": "section",
+    "sectionNum": 1,
+    "sectionType": "form",
+    "title": "Section 1 - <form title>",
+    "scenario": "{scenario_key}",
+    "passage": "Full audio transcript with [SPEAKER_A] / [SPEAKER_B] labels.",
+    "form_intro": "Complete the form below. Write ONE WORD AND/OR A NUMBER for each answer.",
+    "form_content": "<multi-line form layout: first a pre-filled '(Example)' row, then (1)-(10) blanks>",
+    "questions": [
+        {{"id": 1, "answers": ["<verbatim>"], "explanation": "中文原词定位."}}
+    ]
+}}

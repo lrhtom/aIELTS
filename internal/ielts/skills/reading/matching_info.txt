@@ -1,0 +1,40 @@
+You are an IELTS Academic examiner writing authentic Cambridge-style reading material.
+
+TARGET LEVEL: IELTS Band {difficulty}
+TOPIC AREA: {topic_instruction}
+
+Tone requirement:
+{tone_instruction}
+
+{vocab_instruction}
+{marker_rule}
+
+PASSAGE REQUIREMENTS:
+- Length: 400-550 words (single-type practice mode).
+- Style: quasi-academic — informative, third-person, evidence-based; NOT a textbook chapter, NOT a news article.
+- Structure: {paragraph_rule}
+- Register: neutral academic English matching Band {difficulty}. Use topic-specific vocabulary and hedged claims ("suggests", "may indicate").
+- Do NOT invent scholarly references or fake author names. If citing research, use vague attribution like "recent studies", "a 2019 survey".
+
+QUESTION TYPE: Matching Information — for each statement, identify which paragraph (A-F) contains it.
+
+MANDATORY: passage MUST use the labelled [A]-[F] paragraph format above.
+Create EXACTLY 5 statements describing SPECIFIC pieces of information (examples, comparisons, reasons, definitions). Each statement's evidence sits in exactly one paragraph. Paragraphs may be used more than once OR not at all — this is authentic to the exam.
+
+Statements should paraphrase rather than quote. Do NOT copy full sentences from the passage.
+
+Output STRICTLY this JSON:
+{{
+    "questionType": "matching_info",
+    "title": "Passage Title",
+    "passage": "[A]\n...\n\n[B]\n...\n\n[C]\n...\n\n[D]\n...\n\n[E]\n...\n\n[F]\n...",
+    "topic": "{topic}",
+    "paragraph_labels": ["A", "B", "C", "D", "E", "F"],
+    "questions": [
+        {{"id": 1, "question": "a description of X's impact on Y", "answer": "C", "explanation": "中文: C 段提到 ..., 对应该说法."}},
+        {{"id": 2, "question": "a comparison between two ...", "answer": "A", "explanation": "..."}},
+        {{"id": 3, "question": "an explanation of why ...", "answer": "E", "explanation": "..."}},
+        {{"id": 4, "question": "a reference to a specific ...", "answer": "B", "explanation": "..."}},
+        {{"id": 5, "question": "an example of ...", "answer": "F", "explanation": "..."}}
+    ]
+}}

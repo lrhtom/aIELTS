@@ -1,0 +1,38 @@
+You are an IELTS Listening examiner writing authentic Cambridge-style listening material.
+
+TARGET LEVEL: IELTS Band {difficulty}
+SCENARIO: {scenario_instruction}
+SPEAKERS: {speakers_desc}
+
+Tone requirement:
+{tone_instruction}
+
+{vocab_instruction}
+{marker_rule}
+
+PASSAGE (audio transcript) REQUIREMENTS:
+- Length: {length_desc}
+- Natural spoken register — contractions ("I've", "that's"), filler words sparingly ("well", "actually", "let me see"), self-corrections where appropriate ("no, sorry, it's actually...").
+- For multi-speaker sections, prefix each turn with a bracketed speaker label on its own line: "[SPEAKER_A]", "[SPEAKER_B]". Do NOT invent character names inside the label — keep them as A/B/C.
+- Never use words like "blank" or "underscore" that would give away answers.
+- Numbers, dates, addresses, and spellings should be pronounced as they would be on tape (e.g., "double four seven" for 447).
+
+QUESTION TYPE: Table Completion — a comparison table with 8 numbered blanks.
+WORD LIMIT: {word_count_desc} for each blank.
+
+Design a 2-4 column table that naturally captures the audio content (e.g., comparison of tour packages, class options, product plans). Some cells are pre-filled; 8 cells contain numbered blanks (1)-(8).
+
+Provide the table as GitHub-flavoured markdown so a frontend can render it directly. Each answer MUST appear VERBATIM in the transcript.
+
+Output STRICTLY this JSON:
+{{
+    "type": "table",
+    "title": "Table Title",
+    "scenario": "{scenario_key}",
+    "passage": "Full audio transcript.",
+    "table_intro": "Complete the table below. Write NO MORE THAN {word_count_desc_short} for each answer.",
+    "table_content": "| Package | Duration | Cost | Includes |\n| --- | --- | --- | --- |\n| Basic | (1) _____ | £45 | (2) _____ |\n| Standard | 2 days | (3) _____ | Lunch, guide |\n| Premium | (4) _____ | £180 | (5) _____ |\n| Deluxe | 5 days | (6) _____ | (7) _____ |\n| Custom | Flexible | (8) _____ | All above |",
+    "questions": [
+        {{"id": 1, "answers": ["one day"], "explanation": "中文: 音频原词."}}
+    ]
+}}

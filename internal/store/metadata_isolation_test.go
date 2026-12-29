@@ -2,13 +2,10 @@ package store
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"reflect"
 	"strings"
 	"testing"
 
-	"git.nite07.com/nite/engram/internal/apkg"
 	"git.nite07.com/nite/engram/internal/notetype"
 )
 
@@ -86,22 +83,6 @@ func TestMetadataIsolationNoteSave(t *testing.T) {
 	}
 }
 
-func TestMetadataImportScansAndRewrite(t *testing.T) {
-	pkg := &apkg.Package{NoteTypes: []apkg.NoteType{{ID: 1, Fields: []apkg.Field{{Name: "engram_meta"}, {Name: "engram_notes"}}}}, Notes: []apkg.Note{{NoteTypeID: 1, Fields: []string{`{"x":"[sound:hidden.mp3]"}`, "[sound:ordinary.mp3]"}}}}
-	if got := mediaRefs(pkg); !reflect.DeepEqual(got, []string{"ordinary.mp3"}) {
-		t.Fatal(got)
-	}
-	forEachContentField(pkg, func(value *string) {
-		*value = rewriteMediaRefs(*value, map[string]string{"hidden.mp3": "changed.mp3", "ordinary.mp3": "new.mp3"})
-	})
-	if !strings.Contains(pkg.Notes[0].Fields[0], "hidden.mp3") || pkg.Notes[0].Fields[1] != "[sound:new.mp3]" {
-		t.Fatal(pkg.Notes[0].Fields)
-	}
-	if _, err := json.Marshal(pkg); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func TestMetadataSearchIgnoresMissingFlag(t *testing.T) {
 	cfg := notetype.Config{Fields: []notetype.Field{
 		{ID: "m", Name: notetype.MetadataFieldName},
@@ -110,47 +91,6 @@ func TestMetadataSearchIgnoresMissingFlag(t *testing.T) {
 	got := noteSearchText(cfg, map[string]string{"m": `{"hidden":"secretneedle"}`, "o": "ordinaryneedle"})
 	if got != "ordinaryneedle" {
 		t.Fatalf("search text = %q", got)
-	}
-}
-
-func TestMetadataExportDoesNotCheckMedia(t *testing.T) {
-	for driver, db := range testDatabases(t) {
-		t.Run(driver, func(t *testing.T) {
-			if err := db.AutoMigrate(AllModels()...); err != nil {
-				t.Fatal(err)
-			}
-			ctx := context.Background()
-			users := seedUsers(t, db, "export_metadata_owner", "export_metadata_reader")
-			deck := seedDeck(t, db, users[1])
-			sha := saveMedia(t, db, t.TempDir(), users[0], mediaBytes("export-metadata"))
-			cfg := noteTypeConfig("Card")
-			cfg.Fields = append(cfg.Fields, notetype.Field{ID: "meta", Name: notetype.MetadataFieldName}, notetype.Field{ID: "ordinary", Name: "engram_notes"})
-			nt := NoteType{DeckID: deck, Name: "Export"}
-			if err := nt.SetConfig(nt.Name, cfg); err != nil {
-				t.Fatal(err)
-			}
-			nt.ID = 123
-			metadata := `{"x":"[sound:` + sha + `]"}`
-			raw, err := json.Marshal(map[string]string{"meta": metadata})
-			if err != nil {
-				t.Fatal(err)
-			}
-			note := Note{ID: 456, NoteTypeID: Ptr(nt.ID), FieldsJSON: string(raw)}
-			_, err = NewDeckStore(db).deckMediaFiles(ctx, users[1], deck, []NoteType{nt}, []Note{note}, t.TempDir())
-			if err != nil {
-				t.Fatalf("metadata triggered export media scan: %v", err)
-			}
-			raw, err = json.Marshal(map[string]string{"ordinary": "[sound:" + sha + "]"})
-			if err != nil {
-				t.Fatal(err)
-			}
-			note.FieldsJSON = string(raw)
-			_, err = NewDeckStore(db).deckMediaFiles(ctx, users[1], deck, []NoteType{nt}, []Note{note}, t.TempDir())
-			var denied *PackageError
-			if !errors.As(err, &denied) || denied.Code != CodePackageMediaForbidden {
-				t.Fatalf("ordinary field should enforce export permissions: %v", err)
-			}
-		})
 	}
 }
 

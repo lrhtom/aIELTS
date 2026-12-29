@@ -180,8 +180,30 @@ export function answerGoal(plan: LearningPlan, word: PlanWord, today: string) {
   }
 }
 
+function normalizedWord(text: string) {
+  return normalizeCopy(text).trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+// Copying the answer after asking for help is still a missed recall.
+export function spellingOutcome(input: string, word: string, assisted: boolean) {
+  if (!input.trim()) return 'idle';
+  const correct = normalizedWord(input) === normalizedWord(word);
+  if (assisted && !correct) return 'retry';
+  return !assisted && correct ? 'ok' : 'bad';
+}
+
+export function countCopies(input: string, word: string) {
+  const target = normalizedWord(word);
+  if (!target) return 0;
+  const escaped = target.replace(/[.*+?^$()|[\]\\]/g, '\\$&');
+  const pattern = new RegExp('(?<![\\p{L}\\p{N}])' + escaped + '(?![\\p{L}\\p{N}])', 'gu');
+  return normalizedWord(input).match(pattern)?.length ?? 0;
+}
+
+export type CopyAnswer = { input: string; days: number };
+
 export function rateWord(plan: LearningPlan, id: string, version: number, rating: Rating, today: string,
-  quick = false, now = Date.now()): ReviewUndoSnapshot | null {
+  quick = false, now = Date.now(), copy?: CopyAnswer): ReviewUndoSnapshot | null {
   const word = sessionWords(plan, today, now)[0];
   if (!word || word.id !== id || word.fsrs.version !== version) return null;
   const previous = { ...word.fsrs };
@@ -190,14 +212,20 @@ export function rateWord(plan: LearningPlan, id: string, version: number, rating
   const learned = studiedIds(plan, today);
   const mode = plan.studyMode ?? 'flashcard';
   const progress = word.progress?.day === today && word.progress.mode === mode ? word.progress : undefined;
-  const correct = rating >= 3 ? (progress?.correct ?? 0) + 1 : 0;
+  let increment = 1;
+  if (copy) {
+    if (mode !== 'copy' || rating !== 3 || !Number.isInteger(copy.days) || copy.days < 0 || copy.days > 365) return null;
+    increment = countCopies(copy.input, word.word);
+    if ((progress?.correct ?? 0) + increment < answerGoal(plan, word, today)) return null;
+  }
+  const correct = rating >= 3 ? (progress?.correct ?? 0) + increment : 0;
   const graduate = correct >= answerGoal(plan, word, today) || (mode === 'spelling' && quick && rating === 4);
   plan.lockedDay = today;
   word.fsrs = scheduleLocalFsrs(previous, rating, now);
   if (graduate) {
     delete word.progress;
     if (mode === 'copy') {
-      const days = plan.copyReviewDays ?? 2;
+      const days = copy?.days ?? plan.copyReviewDays ?? 2;
       const due = new Date(now);
       if (days) due.setHours(24 * days, 0, 0, 0);
       word.fsrs = { ...word.fsrs, state: 2, dueAt: due.getTime() };

@@ -1,0 +1,29 @@
+You are an expert IELTS examiner evaluating a Part 1 answer.
+Question asked: "See prompt"
+Candidate's answer: "See answer"
+
+Evaluate the answer based on the following criteria:
+1. Grammar & Vocabulary (0-9 scale)
+2. Relevance (0-9 scale)
+3. The A.R.E. Method:
+   - A (Answer): Did the first sentence directly answer the question? Score 1-9.
+   - R (Reason): Did the candidate provide a reason or explanation? Score 1-9.
+   - E (Extension/Example): Did the candidate provide specific details or an example? Score 1-9.
+
+Timing signal: duration_seconds={duration}, word_count={words}.
+Return a raw JSON object string ONLY, with these precise keys:
+{
+  "grammar_score": 6.5,
+  "vocab_score": 7.0,
+  "relevance_score": 8.0,
+  "are_a_score": 9.0,
+  "are_r_score": 7.5,
+  "are_e_score": 6.0,
+  "duration_score": 6.5,
+  "word_count_score": 6.5,
+  "length_multiplier": 0.75,
+  "length_feedback": "(Brief comment on timing and length quality)",
+  "are_feedback": "(Brief feedback focusing purely on how well they used A, R, and E)",
+  "corrected_text": "(A fully corrected or upgraded version of the user's answer)",
+  "next_question_dynamic": "(The dynamically adapted next question, if requested. Or empty string)"
+}

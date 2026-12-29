@@ -1,0 +1,64 @@
+{
+  "types": {
+    "opinion": "Opinion Essay (Agree/Disagree or To what extent do you agree/disagree)",
+    "opinion_agree": "Opinion Essay - Agree or Disagree (Ask the user to what extent they agree or disagree with a statement)",
+    "opinion_discuss": "Opinion Essay - Discuss both views and give your opinion",
+    "opinion_advantages": "Opinion Essay - Do the advantages outweigh the disadvantages?",
+    "report": "Report (Cause & Solution or Problem & Effect)",
+    "mixed": "Mixed Essay (Discuss both views and give your opinion, or multi-part questions)",
+    "innovation": "AI Innovation Prompt (A completely novel, cutting-edge, or futuristic social/tech issue that IELTS might test in the future)"
+  },
+  "topics": {
+    "education": "education and learning",
+    "technology": "technology and the internet",
+    "culture": "culture and tradition",
+    "urbanization": "globalisation and international relations",
+    "government": "government and politics",
+    "environment": "environment and climate change",
+    "media": "media and advertising",
+    "society": "family and social values",
+    "abstract": "language and communication"
+  },
+  "areas": [
+    "education and learning",
+    "technology and the internet",
+    "environment and climate change",
+    "health and medicine",
+    "crime and punishment",
+    "work and employment",
+    "government and politics",
+    "media and advertising",
+    "culture and tradition",
+    "globalisation and international relations",
+    "transport and urban planning",
+    "family and social values",
+    "sport and leisure",
+    "arts and music",
+    "science and space exploration",
+    "animal rights and wildlife",
+    "tourism and travel",
+    "food and diet",
+    "poverty and economic inequality",
+    "language and communication"
+  ],
+  "opinions": {
+    "education": "education and learning",
+    "technology": "technology and digital life",
+    "culture": "tradition and culture",
+    "urbanization": "urbanisation and globalisation",
+    "government": "government and public policy",
+    "environment": "environment and sustainability",
+    "media": "media and public opinion",
+    "society": "social life and community",
+    "abstract": "abstract social values and ethics"
+  },
+  "styles": {
+    "1": "Do you agree or disagree",
+    "2": "Give your own opinion",
+    "3": "What are the advantages",
+    "4": "What are the disadvantages",
+    "5": "What are the causes/reasons of this problem",
+    "6": "What solutions can you suggest",
+    "7": "Open-ended question format"
+  }
+}

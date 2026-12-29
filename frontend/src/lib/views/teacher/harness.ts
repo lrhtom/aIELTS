@@ -1,3 +1,4 @@
+import { createProgress, type Step } from '../../site/tutorProgress';
 import type { PanelRequest } from './learnerPanel';
 import { destinations, draftLimit, parseStudyEdits, type StudyEdit } from './studyTools';
 import { apiClient } from '../../api';
@@ -7,7 +8,7 @@ import type { TutorContext } from './study';
 
 // Accept only public activity categories scoped to this thread and turn.
 const phases = ['reading', 'editing', 'planning', 'searching', 'generating', 'assessing',
-  'visualizing', 'preparing', 'retrying'] as const;
+  'visualizing', 'preparing', 'retrying', 'checking', 'organizing'] as const;
 export type TutorActivity = typeof phases[number] | 'analyzing';
 
 export class TutorFailure extends Error {}
@@ -47,11 +48,12 @@ type TurnOptions = {
   signal: AbortSignal;
   onThread: (id: string) => void;
   onDelta: (text: string) => void;
+  onProgress?: (steps: Step[]) => void;
   onActivity?: (phase: TutorActivity | null) => void;
   onTurnStatus?: (status: TutorTurnStatus, turnId?: string) => void;
   onApproval?: (request: TutorApprovalRequest) => Promise<boolean>;
   onAction?: (action: TutorActionButton) => void;
-  onApproved?: (action: string, text: string) => string | undefined;
+  onApproved?: (action: string, text: string) => { applied: boolean; answer?: string } | undefined;
 };
 
 // Only education-scoped actions are allowed to be surfaced for explicit user confirmation.
@@ -90,6 +92,8 @@ export function runTutorTurn(options: TurnOptions): Promise<string> {
       options.onActivity?.(phase);
     }
 
+    const progress = createProgress(options.onProgress);
+    progress.begin('connecting');
     options.onTurnStatus?.('starting');
 
     function finish(answer?: string, failure?: Error) {
@@ -105,17 +109,28 @@ export function runTutorTurn(options: TurnOptions): Promise<string> {
             // Only commit the exact preview confirmed in this turn.
             if (!approvedWrite || approvedWrite.action !== 'study.' + panel.operation ||
                 approvedWrite.text !== panel.text) throw new Error('Approval mismatch');
-            answer = options.onApproved?.(approvedWrite.action, approvedWrite.text) ?? answer;
+            const edit = options.onApproved?.(approvedWrite.action, approvedWrite.text);
+            if (!edit) throw new Error('Missing study handler');
+            const batch = approvedWrite.action === 'study.batch' ? parseStudyEdits(approvedWrite.text) : null;
+            if (batch) progress.batch(batch, edit.applied);
+            else progress.end(edit.applied ? 'done' : 'failed');
+            answer = edit.answer ?? answer;
+          } else if (panel?.approved && panel.result) {
+            if (!approvedWrite || approvedWrite.action !== 'study.' + panel.operation) throw new Error('Missing approval');
+            options.onPanel?.({ ...panel, text: approvedWrite.text });
           } else if (panel) {
             options.onPanel?.(panel);
           }
+          progress.end('done');
           options.onTurnStatus?.('completed', turnId);
           resolve(answer);
         } catch (error) {
+          progress.end('failed');
           options.onTurnStatus?.('failed', turnId);
           reject(error);
         }
       } else {
+        progress.end(stopping ? 'cancelled' : 'failed');
         options.onTurnStatus?.(stopping ? 'interrupted' : 'failed', turnId);
         reject(failure ?? new Error(stopping ? 'Interrupted' : 'Agent unavailable'));
       }
@@ -206,6 +221,7 @@ export function runTutorTurn(options: TurnOptions): Promise<string> {
             const edits = action === 'study.batch' ? parseStudyEdits(summary) : undefined;
             if (edits === null) return fail();
             activity(null);
+            progress.begin('confirming');
             options.onTurnStatus?.('awaiting_approval', turnId);
             clearTimeout(timer);
             timer = setTimeout(stop, 180_000);
@@ -224,11 +240,13 @@ export function runTutorTurn(options: TurnOptions): Promise<string> {
                 ) {
                   approvedWrite = { action, text: summary };
                 }
+                progress.end(approved ? 'done' : 'cancelled');
                 options.onTurnStatus?.('streaming', turnId);
                 socket.send(JSON.stringify({ id, result: { ...proof, approved } }));
               })
               .catch(() => {
                 if (ended || socket.readyState !== WebSocket.OPEN) return;
+                progress.end('failed');
                 socket.send(JSON.stringify({ id, result: { ...proof, approved: false } }));
               });
             return;
@@ -242,6 +260,7 @@ export function runTutorTurn(options: TurnOptions): Promise<string> {
           if (error?.code === -32002) {
             return finish(undefined, new RangeError('Tutor input too long'));
           }
+          if (error?.code === -32005) return finish(undefined, new Error('Tutor busy'));
           if (error?.code === -32003) return finish(undefined, new Error('Tutor budget'));
           if (error?.code === -32004 && typeof error.message === 'string' && error.message.length <= 200)
             return finish(undefined, new TutorFailure(error.message));
@@ -268,6 +287,7 @@ export function runTutorTurn(options: TurnOptions): Promise<string> {
             turnId = result.turn.id;
             clearTimeout(timer);
             timer = setTimeout(stop, 185_000);
+            progress.begin('thinking');
             if (Number.isSafeInteger(result.turn.promptTokens)) options.onPromptTokens(result.turn.promptTokens);
             options.onTurnStatus?.('streaming', turnId);
           }
@@ -280,6 +300,12 @@ export function runTutorTurn(options: TurnOptions): Promise<string> {
           options.onTurnStatus?.('streaming', turnId);
         }
         if (!turnId || (params.turnId ?? params.turn?.id) !== turnId) return;
+        // Long responses can stream for many minutes. Limit idle time, not the
+        // total duration of a turn that is still delivering verified events.
+        if (method === 'item/agentMessage/delta' || method === 'item/agentMessage/reset' || method === 'item/activity') {
+          clearTimeout(timer);
+          timer = setTimeout(stop, 185_000);
+        }
         if (method === 'turn/completed') {
           if (params.turn?.status !== 'completed') return fail();
           if (!stopping && params.panel) {
@@ -305,10 +331,15 @@ export function runTutorTurn(options: TurnOptions): Promise<string> {
         if (stopping) return;
 
         if (method === 'item/activity') {
-          if (phases.includes(params.phase)) activity(params.phase);
+          if (params.phase === 'failed') progress.end('failed');
+          else if (phases.includes(params.phase)) {
+            progress.begin(params.phase, params.subject, params.retry);
+            activity(params.phase);
+          }
           return;
         }
         if (method === 'item/agentMessage/reset') {
+          progress.begin('analyzing');
           // Keep quick reads visible until the next phase or text arrives.
           clearTimeout(analysisTimer);
           analysisTimer = setTimeout(() => activity('analyzing'), 750);
@@ -320,7 +351,10 @@ export function runTutorTurn(options: TurnOptions): Promise<string> {
         }
         const item = params.item;
         if (method === 'item/agentMessage/delta' && !complete.has(params.itemId)) {
-          if (!parts.has(params.itemId)) activity(null);
+          if (!parts.has(params.itemId)) {
+            progress.begin('responding');
+            activity(null);
+          }
           parts.set(params.itemId, (parts.get(params.itemId) ?? '') + requiredString(params.delta));
         } else if (method === 'item/completed' && item?.type === 'agentMessage') {
           parts.set(item.id, requiredString(item.text));

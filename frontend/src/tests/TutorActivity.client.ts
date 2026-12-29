@@ -14,13 +14,28 @@ afterEach(() => {
 
 function start() {
   const socket = { send: vi.fn(), close: vi.fn(), onopen: vi.fn(), onmessage: vi.fn() };
-  vi.stubGlobal('WebSocket', class { constructor() { return socket; } });
+  vi.stubGlobal(
+    'WebSocket',
+    class {
+      constructor() {
+        return socket;
+      }
+    },
+  );
   const activity = vi.fn();
+  const progress = vi.fn();
   const send = (frame: object) => socket.onmessage({ data: JSON.stringify(frame) });
   const controller = new AbortController();
   const turn = runTutorTurn({
-    modelId: 'test', text: 'Study', signal: controller.signal, onActivity: activity,
-    onThread: vi.fn(), onContext: vi.fn(), onPromptTokens: vi.fn(), onDelta: vi.fn(),
+    modelId: 'test',
+    text: 'Study',
+    signal: controller.signal,
+    onActivity: activity,
+    onProgress: progress,
+    onThread: vi.fn(),
+    onContext: vi.fn(),
+    onPromptTokens: vi.fn(),
+    onDelta: vi.fn(),
     onRead: () => ({ rows: [], truncated: false }),
   });
   socket.onopen();
@@ -29,7 +44,7 @@ function start() {
   send({ id: 3, result: { turn: { id: 'turn' } } });
   const event = (method: string, fields: object) =>
     send({ method, params: { threadId: 'thread', turnId: 'turn', ...fields } });
-  return { event, activity, turn, controller };
+  return { event, activity, turn, controller, progress };
 }
 
 it('ignores private labels and other turns, then clears activity on reply', async () => {
@@ -60,4 +75,44 @@ it('does not restore a delayed status after interruption', async () => {
   await expect(turn).rejects.toThrow('Interrupted');
   expect(activity).toHaveBeenLastCalledWith(null);
   expect(activity).not.toHaveBeenCalledWith('analyzing');
+});
+
+it('keeps every rapid operation and a terminal state, excluding foreign activities and provider data', async () => {
+  const { event, progress, turn } = start();
+  event('item/activity', { phase: 'reading', subject: 'plan', text: 'secret' });
+  event('item/activity', { phase: 'reading', subject: 'notes', threadId: 'other' });
+  event('item/activity', { phase: 'reading', subject: 'words' });
+  event('item/agentMessage/reset', {});
+  event('item/agentMessage/delta', { itemId: 'answer', delta: 'Done' });
+  event('turn/completed', { turn: { id: 'turn', status: 'completed' } });
+  await turn;
+  const steps = progress.mock.lastCall![0];
+  expect(steps.map((step: { phase: string }) => step.phase)).toEqual([
+    'connecting',
+    'thinking',
+    'reading',
+    'reading',
+    'analyzing',
+    'responding',
+  ]);
+  expect(steps[2]).toEqual({ phase: 'reading', subject: 'plan', status: 'done' });
+  expect(steps[3]).toEqual({ phase: 'reading', subject: 'words', status: 'done' });
+  expect(JSON.stringify(steps)).not.toMatch(/secret|notes/);
+});
+
+it('keeps retry numbers on the current turn without accepting provider detail', async () => {
+  const { event, turn, progress } = start();
+  event('item/activity', { phase: 'reading', subject: 'plan' });
+  event('item/activity', { phase: 'failed' });
+  event('item/activity', { phase: 'retrying', retry: 10, subject: 'plan', error: 'secret' });
+  expect(progress.mock.lastCall![0].at(-1)).toEqual({
+    phase: 'retrying',
+    retry: 10,
+    subject: 'plan',
+    status: 'running',
+  });
+  event('item/agentMessage/delta', { itemId: 'answer', delta: 'Done' });
+  event('turn/completed', { turn: { id: 'turn', status: 'completed' } });
+  await turn;
+  expect(progress.mock.lastCall![0][2].status).toBe('retried');
 });

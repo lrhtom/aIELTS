@@ -28,14 +28,15 @@ type Checkin struct {
 	Bonus  int64  `json:"bonus"`
 }
 type Movement struct {
-	Basket    string `json:"basket,omitempty"`
-	ID        string `json:"id"`
-	CreatedAt int64  `json:"createdAt"`
-	Currency  string `json:"currency"`
-	Delta     int64  `json:"delta"`
-	Reason    string `json:"reason"`
-	Key       string `json:"idempotencyKey"`
-	Source    string `json:"source"`
+	BalanceAfter *int64 `json:"balanceAfter,omitempty"`
+	Basket       string `json:"basket,omitempty"`
+	ID           string `json:"id"`
+	CreatedAt    int64  `json:"createdAt"`
+	Currency     string `json:"currency"`
+	Delta        int64  `json:"delta"`
+	Reason       string `json:"reason"`
+	Key          string `json:"idempotencyKey"`
+	Source       string `json:"source"`
 }
 type WalletCommand struct {
 	Action string `json:"action"`
@@ -149,6 +150,8 @@ func (w *Wallet) apply(cmd WalletCommand, now time.Time) (bool, error) {
 		return false, ErrWalletInput
 	}
 	w.Balance += m.Delta
+	savedBalance := w.Balance
+	m.BalanceAfter = &savedBalance
 	w.Transactions = append([]Movement{m}, w.Transactions...)
 	return true, nil
 }

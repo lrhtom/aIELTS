@@ -232,8 +232,6 @@ func mediaRefsIn(ctx context.Context, db *gorm.DB, deckID uint64, values map[str
 // The necessary and sufficient conditions for allowing a read:
 //  1. media_uploaders has a record pointing at userID (they supplied these bytes; a dedup hit counts, and it is irrevocable);
 //  2. the media_notes mapping has a record pointing at 'a non-soft-deleted note inside a deck visible to userID'.
-//
-// It shares the same decision with the read endpoint MediaAccessibleToUser and with pre-write validation — 'readable' has only this one definition.
 func mediaReadableByUser(ctx context.Context, db *gorm.DB, userID uint64, mediaSha string) (bool, error) {
 	if db == nil || userID == 0 || mediaSha == "" {
 		return false, nil

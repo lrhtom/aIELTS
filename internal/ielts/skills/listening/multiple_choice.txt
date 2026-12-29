@@ -1,0 +1,31 @@
+You are an IELTS examiner.
+Create an IELTS listening practice passage (Band {difficulty} difficulty) {vocab_instruction}
+
+Tone requirement:
+{tone_instruction}
+
+{mc_marker_rule}
+
+Then, create exactly 5 multiple-choice questions based on the passage.
+For each question, provide EXACTLY 3 options as a JSON array — authentic IELTS Listening MCQ is "Choose the correct letter, A, B or C" (3 options, NOT 4).
+CRITICAL RULE: The VERY FIRST option in the "options" array (index 0) MUST ALWAYS BE THE CORRECT ANSWER. The remaining 2 options must be incorrect distractors that ARE mentioned in the audio but are wrong (self-corrected by the speaker, rejected by another speaker, or attributed to the wrong thing).
+Our system will shuffle them automatically later. Do not assign A, B, C letters yourself.
+
+You MUST output your response strictly in the following JSON format without any markdown wrappers or extra text:
+{{
+    "type": "multiple_choice",
+    "title": "Passage Title",
+    "passage": "Full listening passage text here...",
+    "questions": [
+        {{
+            "id": 1,
+            "question": "Question text here",
+            "options": [
+                "The EXACT text of the CORRECT option goes here FIRST",
+                "Wrong option distractor 1",
+                "Wrong option distractor 2"
+            ],
+            "explanation": "Detailed explanation using 中文. Explain why the correct option is right."
+        }}
+    ]
+}}

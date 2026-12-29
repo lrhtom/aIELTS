@@ -1,3 +1,4 @@
+import type { ReadingMark } from './readingMarks';
 export const SKILLS = ['listening', 'speaking', 'reading', 'writing'] as const;
 export type Skill = typeof SKILLS[number];
 
@@ -111,6 +112,7 @@ export interface CheckinRecord {
 }
 
 export interface AssetTransaction {
+  balanceAfter?: number;
   id: string;
   createdAt: number;
   delta: number;
@@ -300,6 +302,7 @@ export interface ReadingSubQuestion {
 }
 
 interface PracticeRecord {
+  customDescription?: string;
   targetVocab?: string;
   customName?: string;
   elapsedSeconds?: number;
@@ -319,6 +322,8 @@ export interface ReadingPassageData extends PracticeRecord {
 }
 
 export interface ReadingConfig {
+  useCustomVocab?: boolean;
+  customDescription?: string;
   customName?: string;
   questionTypes?: ReadingQuestionType[];
   mode: 'single' | 'full';
@@ -354,11 +359,14 @@ export interface ListeningSectionData extends PracticeRecord {
   title: string;
   transcript: string;
   formRows?: { label: string; value: string }[];
+  mapFeatures?: { label: string; x: number; y: number }[];
   mapLabels?: { key: string; label: string; x: number; y: number }[];
   questions: ListeningQuestion[];
 }
 
 export interface ListeningConfig {
+  useCustomVocab?: boolean;
+  customDescription?: string;
   customName?: string;
   fullScope?: 'all' | 'single';
   sectionNum?: 1 | 2 | 3 | 4;
@@ -383,6 +391,7 @@ export interface WritingChartSeries {
 }
 
 export interface WritingTaskDraft {
+  topicCategory?: string;
  favoritedAt?:number;
   setConfig?: {
     type1: WritingTask1Type;
@@ -423,6 +432,7 @@ export interface WritingTaskDraft {
 }
 
 export interface WritingLessonRecord {
+  lang?: 'zh' | 'en';
  incomplete?:boolean;favoritedAt?:number;
   lessonSections?: string[];
   introduction?: string;
@@ -650,8 +660,8 @@ export interface ExtendedSiteState {
   customDecks: CustomDeck[];
   lastUndo: ReviewUndoSnapshot | null;
   readingConfig: ReadingConfig;
-  readingUnderlines?:Record<string,string[]>;
- readingHighlights: Record<string, string[]>; // passageId -> highlighted snippets
+  readingUnderlines?: Record<string, ReadingMark[]>;
+  readingHighlights: Record<string, ReadingMark[]>;
   readingPassages: ReadingPassageData[];
   readingAnswers: Record<string, string>;
   readingSubmitted: boolean;

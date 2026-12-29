@@ -1,0 +1,7 @@
+Lexical Resource metrics (backend-computed, MUST be trusted):
+- Total word count: %d
+- Unique word count: %d
+- Lexical density: %.1f%%
+- Top-%d most frequent words: %s
+
+Use these metrics when assessing Lexical Resource. High repetition of common words indicates limited vocabulary range.

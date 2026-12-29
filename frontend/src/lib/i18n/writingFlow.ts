@@ -14,7 +14,9 @@ const zh = {
   line: '折线图', bar: '柱状图', pie: '饼图', horizontal: '横向柱状图', table: '表格', mixed: '组合图表', map: '地图', flowchart: '流程图', random: '随机',
   opinion: '观点类', report: '报告类', mixedEssay: '混合类', innovation: '创新类', opinion_agree: '同意与否', opinion_discuss: '双边讨论', opinion_advantages: '优缺点分析',
   agree: '说明赞同程度，并用理由和例子支持立场。', discuss: '分析双方观点，并阐明自己的看法。', advantages: '比较利弊，说明哪一方更有分量。', draw: '随机选择一种观点题型。',
-  all: '随机主题', education: '教育', technology: '科技', culture: '传统与文化', urbanization: '城市化', government: '政府', environment: '环境', media: '媒体', society: '社会', abstract: '抽象与现代生活',
+  chart: '随机图表', chartHint: '从六种图表题中抽取，不含地图和流程图',
+  viewpointNone: '不指定', positive: '赞同或优势', negative: '反对或劣势', both: '双边讨论', custom: '自定义立场',
+  all: '不限题材', education: '教育', technology: '科技', culture: '传统与文化', urbanization: '城市化', government: '政府', environment: '环境', media: '媒体', society: '社会', abstract: '抽象与现代生活',
 };
 const en: typeof zh = {
   submit: 'Submit essay', title: 'Essay submitted', assess: 'Start assessment', later: 'Assess later', saved: 'Saved. You can reopen this essay in writing records.',
@@ -29,7 +31,9 @@ const en: typeof zh = {
   line: 'Line chart', bar: 'Bar chart', pie: 'Pie chart', horizontal: 'Horizontal bar', table: 'Table', mixed: 'Mixed charts', map: 'Map', flowchart: 'Flowchart', random: 'Random',
   opinion: 'Opinion essay', report: 'Two-part report', mixedEssay: 'Mixed essay', innovation: 'Innovation', opinion_agree: 'Agree or disagree', opinion_discuss: 'Discuss both views', opinion_advantages: 'Advantages vs disadvantages',
   agree: 'Explain how far you agree and support your position.', discuss: 'Discuss both sides and present your own view.', advantages: 'Compare the benefits and drawbacks.', draw: 'Draw a random opinion question.',
-  all: 'Random topic', education: 'Education', technology: 'Technology', culture: 'Culture', urbanization: 'Urbanization', government: 'Government', environment: 'Environment', media: 'Media', society: 'Society', abstract: 'Abstract and contemporary issues',
+  chart: 'Random chart', chartHint: 'One of six chart types, excluding maps and processes',
+  viewpointNone: 'No preference', positive: 'Agree or advantages', negative: 'Disagree or disadvantages', both: 'Discuss both sides', custom: 'Custom viewpoint',
+  all: 'Any topic', education: 'Education', technology: 'Technology', culture: 'Culture', urbanization: 'Urbanization', government: 'Government', environment: 'Environment', media: 'Media', society: 'Society', abstract: 'Abstract and contemporary issues',
 };
 
 export const writingFlow = derived(localeStore, (language) => language.startsWith('zh') ? zh : en);

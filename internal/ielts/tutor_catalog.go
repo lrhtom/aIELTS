@@ -57,16 +57,16 @@ const (
 func groupedTool(group toolGroup, fields map[string]string, answer string) (TutorReply, error) {
 	op := fields["operation"]
 	if !slices.Contains(group.operations, op) {
-		return TutorReply{}, errTutor
+		return TutorReply{}, ErrTutorResponse
 	}
 	for key := range fields {
 		if key != "operation" && key != "text" {
-			return TutorReply{}, errTutor
+			return TutorReply{}, ErrTutorResponse
 		}
 	}
 	if group.name == "account_read" || op == TutorDue || op == TutorEvidence {
 		if len(fields) != 1 {
-			return TutorReply{}, errTutor
+			return TutorReply{}, ErrTutorResponse
 		}
 		return validateTutorTool(op, nil, answer)
 	}
@@ -76,11 +76,11 @@ func groupedTool(group toolGroup, fields map[string]string, answer string) (Tuto
 	}
 	for _, r := range text {
 		if (unicode.IsControl(r) && r != '\n' && r != '\r' && r != '\t') || unicode.Is(unicode.Cf, r) {
-			return TutorReply{}, errTutor
+			return TutorReply{}, ErrTutorResponse
 		}
 	}
 	if len(text) > 12000 {
-		return TutorReply{}, errTutor
+		return TutorReply{}, ErrTutorResponse
 	}
 	kind := TutorPanel
 	switch op {
@@ -88,38 +88,38 @@ func groupedTool(group toolGroup, fields map[string]string, answer string) (Tuto
 		kind = TutorWorkflow
 		first, body, _ := strings.Cut(text, "\n")
 		if strings.TrimSpace(first) == "" || strings.TrimSpace(body) == "" {
-			return TutorReply{}, errTutor
+			return TutorReply{}, ErrTutorResponse
 		}
 		if op == "generate_practice" && !slices.Contains([]string{"listening", "reading", "writing", "speaking"}, strings.TrimSpace(first)) {
-			return TutorReply{}, errTutor
+			return TutorReply{}, ErrTutorResponse
 		}
 	case "web_search":
 		kind = TutorSearch
 		if len(text) > 240 || strings.ContainsAny(text, "\r\n@") {
-			return TutorReply{}, errTutor
+			return TutorReply{}, ErrTutorResponse
 		}
 	case "create_mock_exam", "save_memory":
 		kind = TutorApproval
 	case "ask_user":
 		lines := strings.Split(text, "\n")
 		if len(lines) < 3 || len(lines) > 7 {
-			return TutorReply{}, errTutor
+			return TutorReply{}, ErrTutorResponse
 		}
 	case "open_practice":
 		if !slices.Contains([]string{"reading", "listening", "writing", "speaking"}, text) {
-			return TutorReply{}, errTutor
+			return TutorReply{}, ErrTutorResponse
 		}
 	case "navigate":
 		if !slices.Contains([]string{"home", "practice", "bank", "mock", "vocabulary", "plans", "tasks", "notes", "profile", "speaking", "listening", "writing", "reading"}, text) {
-			return TutorReply{}, errTutor
+			return TutorReply{}, ErrTutorResponse
 		}
 	case "long_task":
 		if text != "" {
-			return TutorReply{}, errTutor
+			return TutorReply{}, ErrTutorResponse
 		}
 	case "update_plan":
 		if text == "" || strings.Count(text, "\n") > 9 {
-			return TutorReply{}, errTutor
+			return TutorReply{}, ErrTutorResponse
 		}
 	default:
 		if group.name == "study_edit" {
@@ -127,10 +127,10 @@ func groupedTool(group toolGroup, fields map[string]string, answer string) (Tuto
 		}
 	}
 	if kind != TutorWorkflow && op != "create_study_plan" && len(text) > 2048 || kind != TutorPanel && text == "" {
-		return TutorReply{}, errTutor
+		return TutorReply{}, ErrTutorResponse
 	}
 	if kind == TutorPanel && op != "update_plan" && op != "ask_user" && len(text) > 256 {
-		return TutorReply{}, errTutor
+		return TutorReply{}, ErrTutorResponse
 	}
 	if group.name == "study_edit" {
 		switch op {
@@ -141,15 +141,15 @@ func groupedTool(group toolGroup, fields map[string]string, answer string) (Tuto
 		default:
 			lines := strings.Split(text, "\n")
 			if len(lines) > 20 {
-				return TutorReply{}, errTutor
+				return TutorReply{}, ErrTutorResponse
 			}
 			if op != "add_vocabulary" && op != "create_flashcards" && op != "add_to_mistakes" && len(lines) != 1 {
-				return TutorReply{}, errTutor
+				return TutorReply{}, ErrTutorResponse
 			}
 			for _, line := range lines {
 				left, right, ok := strings.Cut(line, "|")
 				if !ok || strings.TrimSpace(left) == "" || strings.TrimSpace(right) == "" || strings.Contains(right, "|") {
-					return TutorReply{}, errTutor
+					return TutorReply{}, ErrTutorResponse
 				}
 			}
 		}

@@ -14,9 +14,10 @@ import { localeStore } from '../../../i18n';
 import { siteText as s } from '../../../i18n/site';
 import { examText as t } from '../../../i18n/SpeakingMock';
 import { speakingPractice as p } from '../../../i18n/SpeakingPractice';
-import type { SpeakingSessionRecord } from '../../../site/types';
 import { loadTopics } from '../../../site/catalog';
-import { answersFor, appendAnswer, currentPrompt, openPrompt, usedTargets } from './SpeakingSession';
+import { generateInterview, createOralRun } from '../../../site/speakingWorkflow';
+import { oralOptions, optionLabel } from '../../../i18n/SpeakingOptions';
+import { type PartSession, partAt, answersFor, appendAnswer, currentPrompt, openPrompt, usedTargets } from './SpeakingSession';
 import { captureAnswer } from './SpeakingCapture';
 import { recognitionConstructor } from './SpeakingRecognition';
 import { scoreRecording, type SpeakingTurn } from './SpeakingScores';
@@ -25,7 +26,8 @@ import SpeakingFeedback from './SpeakingFeedback';
 import { clockText } from '../../teacher/exams';
 
 type ViewProps = {
-  session: SpeakingSessionRecord;
+  session: PartSession;
+  follow?: (index: number) => void;
   busy?: boolean;
   onAnswer?: () => void;
   children: Snippet<[boolean]>;
@@ -36,6 +38,8 @@ const SpeakingConversation = View.component<ViewProps>(function SpeakingConversa
   const session = View.prop(input, 'session');
   const busy = View.prop(input, 'busy', () => false);
   const onAnswer = View.prop(input, 'onAnswer');
+  const follow = View.prop(input, 'follow');
+  let continuation: AbortController | undefined;
   const children = View.prop(input, 'children');
   const examiner = new ExaminerMotion();
   const canRecognize = Boolean(recognitionConstructor());
@@ -110,6 +114,7 @@ const SpeakingConversation = View.component<ViewProps>(function SpeakingConversa
     if ((clip.value || hasDraft.value) && !window.confirm(p.value.retryAudio)) return;
     error.value = '';
     warning.value = '';
+    if (phase.value === 'ready') countdown('');
     status.value = 'loading';
     elapsed.value = 0;
     level.value = 0;
@@ -146,17 +151,33 @@ const SpeakingConversation = View.component<ViewProps>(function SpeakingConversa
     });
   }
 
+  const fullMock = View.computed(() => !!onAnswer.value && session.value.mode === 'exam' && session.value.part === 'full');
+  function afterPrompt() {
+    if (fullMock.value && !longTurn.value && !locked.value && !answersFor(session.value, index.value).length) {
+      countdown('ready');
+    }
+  }
+
   function countdown(kind: typeof phase.value) {
     clearInterval(timer);
     phase.value = kind;
     if (!kind) return;
     const duration = kind === 'prep' ? 60000 : kind === 'speak' ? 120000 : 5000;
     remaining.value = duration;
+    const question = index.value;
     const deadline = Date.now() + duration;
     timer = setInterval(() => {
       remaining.value = Math.max(0, deadline - Date.now());
       if (remaining.value) return;
       clearInterval(timer);
+      if (phase.value === 'ready' && fullMock.value && !locked.value && question === index.value &&
+          !answersFor(session.value, question).length) {
+        // Missing answers are represented by the absence of a candidate turn.
+        // Never create a fake transcript or count it as an answer.
+        if (question + 1 < session.value.prompts.length) changeQuestion(question + 1);
+        warning.value = t.value.skipped;
+        onAnswer.value?.();
+      }
       if (phase.value === 'speak' && active.value) capture?.stop();
       if (phase.value === 'prep') countdown('speak');
     }, 250);
@@ -192,6 +213,12 @@ const SpeakingConversation = View.component<ViewProps>(function SpeakingConversa
     }
     warning.value = error.value = '';
     onAnswer.value?.();
+    const answered = turn.promptIndex;
+    if (session.value.automatic && answered !== undefined && !onAnswer.value &&
+      (session.value.mode !== 'exam' || (partAt(session.value, answered) === 'part1' &&
+       partAt(session.value, answered + 1) === 'part1' && currentPrompt(session.value) === answered + 1))) {
+      follow.value?.(answered);
+    }
     scrollToEnd();
   }
 
@@ -200,25 +227,43 @@ const SpeakingConversation = View.component<ViewProps>(function SpeakingConversa
     const current = session.value;
     adding.value = true;
     try {
-      const topics = await loadTopics();
-      const cue = current.prompts[0]?.split('\n')[0]?.trim();
-      const part2 = topics.find((topic) => topic.part === 2 && topic.cue.trim() === cue);
-      const related = topics.find((topic) => topic.part === 3 && topic.title === part2?.title);
-      if (!related?.questions.length) { error.value = p.value.part3Failed; return; }
+      error.value = '';
+      continuation = new AbortController();
+      const signal = AbortSignal.any([continuation.signal, AbortSignal.timeout(180000)]);
+      let questions: string[];
+      if (current.cueTopic || current.source === 'workflow') {
+        const owner = authStore.value.user?.id;
+        if (!owner) { error.value = oralOptions.value.login; return; }
+        const topic = current.cueTopic ?? current.prompts[0]!.split('\n')[0]!.trim();
+        const settings = { part: 'part3' as const, part2Topic: topic, topic, targetWords: current.targetWords ?? [] };
+        const run = createOralRun(owner, settings);
+        run.id = current.id + '-continue';
+        const next = await generateInterview(settings, run, signal, () => {}, () => {});
+        questions = next.prompts;
+      } else {
+        const topics = await loadTopics();
+        const cue = current.prompts[0]?.split('\n')[0]?.trim();
+        const part2 = topics.find((topic) => topic.part === 2 && topic.cue.trim() === cue);
+        const related = topics.find((topic) => topic.part === 3 && topic.title === part2?.title);
+        questions = related?.questions.slice(0, 6) ?? [];
+      }
+      signal.throwIfAborted();
+      if (!questions.length || current !== session.value) { error.value = p.value.part3Failed; return; }
       const first = current.prompts.length;
-      current.prompts.push(...related.questions.map((text) => 'Part 3 · ' + text));
+      current.prompts.push(...questions.map((text) => 'Part 3 · ' + text));
       current.continuedPart3 = true;
       delete current.submittedAt;
       current.feedback='';
       openPrompt(current, first);
       scrollToEnd();
-    } catch { error.value = p.value.part3Failed; }
+    } catch { if (!continuation?.signal.aborted) error.value = p.value.part3Failed; }
     finally { adding.value = false; }
   }
 
   onDestroy(() => {
     clearInterval(timer);
     upload?.abort();
+    continuation?.abort();
     capture?.abort();
     clearClip();
     for (const item of clips.values()) URL.revokeObjectURL(item.url);
@@ -246,7 +291,7 @@ const SpeakingConversation = View.component<ViewProps>(function SpeakingConversa
           <div className="site-row">
             <strong>{t.value.settings}</strong>
             <span className="site-pill blue">{current.mode === 'exam' ? current.part === 'full' ? t.value.full : current.part.toUpperCase() : current.mode === 'chat' ? s.value.spChat : s.value.spScenario}</span>
-            {Object.entries(current.modifiers).map(([key, options]) => <span key={key} className="site-pill">{key} {options.join(' / ')}</span>)}
+            {Object.entries(current.modifiers).map(([key, options]) => <span key={key} className="site-pill">{optionLabel(key)} {options.map(optionLabel).join(' / ')}</span>)}
           </div>
           <div className="site-row">
             <label><input type="checkbox" checked={current.showSubtitles} onChange={(e) => current.showSubtitles = e.currentTarget.checked} /> {s.value.showSubtitles}</label>
@@ -288,8 +333,10 @@ const SpeakingConversation = View.component<ViewProps>(function SpeakingConversa
         <div className="oral-main">
           <div className="site-row speech-top">
             <strong>{t.value.question} {index.value + 1}/{current.prompts.length}</strong>
-            {!active.value && <ExamSpeech key={prompt.value} transcript={prompt.value} compact motion={current.mode === 'exam' ? examiner : undefined} />}
-            {!active.value && current.mode==='scenario' && <SpeakingEffects key={prompt.value} text={prompt.value} modifiers={current.modifiers}/>}
+            {!active.value && !busy.value && <ExamSpeech key={index.value + prompt.value} transcript={prompt.value} compact
+              onStart={() => { if (phase.value === 'ready') countdown(''); }}
+              onFinished={afterPrompt} motion={current.mode === 'exam' ? examiner : undefined} />}
+            {current.mode==='scenario' && <SpeakingEffects recording={active.value} text={prompt.value} modifiers={current.modifiers}/>}
             {current.prompts.length > 1 && <>
               <button className="site-btn sm" aria-label={t.value.previous} disabled={locked.value || index.value === 0} onClick={() => changeQuestion(index.value - 1)}><ArrowLeft size={14} /></button>
               <button className="site-btn sm" aria-label={t.value.next} disabled={locked.value || index.value === current.prompts.length - 1} onClick={() => changeQuestion(index.value + 1)}><ArrowRight size={14} /></button>
@@ -363,6 +410,7 @@ const SpeakingConversation = View.component<ViewProps>(function SpeakingConversa
             </div>}
             <div className="site-row">
               {canContinue && <button className="site-btn primary sm" disabled={locked.value} onClick={continuePart3}>{p.value.part3}</button>}
+              {adding.value && <button className="site-btn sm" onClick={() => continuation?.abort()}>{s.value.cancel}</button>}
               {children.value(locked.value)}
             </div>
           </footer>

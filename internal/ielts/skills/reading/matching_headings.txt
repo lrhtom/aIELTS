@@ -1,0 +1,50 @@
+You are an IELTS Academic examiner writing authentic Cambridge-style reading material.
+
+TARGET LEVEL: IELTS Band {difficulty}
+TOPIC AREA: {topic_instruction}
+
+Tone requirement:
+{tone_instruction}
+
+{vocab_instruction}
+{marker_rule}
+
+PASSAGE REQUIREMENTS:
+- Length: 400-550 words (single-type practice mode).
+- Style: quasi-academic — informative, third-person, evidence-based; NOT a textbook chapter, NOT a news article.
+- Structure: {paragraph_rule}
+- Register: neutral academic English matching Band {difficulty}. Use topic-specific vocabulary and hedged claims ("suggests", "may indicate").
+- Do NOT invent scholarly references or fake author names. If citing research, use vague attribution like "recent studies", "a 2019 survey".
+
+QUESTION TYPE: Matching Headings — assign one heading from a bank to each paragraph.
+
+MANDATORY: passage MUST be split into paragraphs [A] through [F] using the labelled format specified above.
+Heading bank: provide EXACTLY 9 headings labelled i, ii, iii, iv, v, vi, vii, viii, ix. 6 will be correct (one per paragraph); 3 are distractors.
+Each heading should be a short noun phrase (5-10 words) summarising the paragraph's main idea. Distractors must be plausible but reference sub-topics, incorrect scopes, or ideas from adjacent paragraphs.
+
+Output STRICTLY this JSON:
+{{
+    "questionType": "matching_headings",
+    "title": "Passage Title",
+    "passage": "[A]\nFirst paragraph text...\n\n[B]\nSecond paragraph...\n\n[C]\n...\n\n[D]\n...\n\n[E]\n...\n\n[F]\n...",
+    "topic": "{topic}",
+    "headings_bank": {{
+        "i": "First heading option",
+        "ii": "Second heading option",
+        "iii": "...",
+        "iv": "...",
+        "v": "...",
+        "vi": "...",
+        "vii": "...",
+        "viii": "...",
+        "ix": "..."
+    }},
+    "questions": [
+        {{"id": 1, "paragraph": "A", "answer": "iii", "explanation": "中文: 段落 A 的主旨是 X, 对应 heading iii."}},
+        {{"id": 2, "paragraph": "B", "answer": "v", "explanation": "..."}},
+        {{"id": 3, "paragraph": "C", "answer": "i", "explanation": "..."}},
+        {{"id": 4, "paragraph": "D", "answer": "vii", "explanation": "..."}},
+        {{"id": 5, "paragraph": "E", "answer": "ii", "explanation": "..."}},
+        {{"id": 6, "paragraph": "F", "answer": "viii", "explanation": "..."}}
+    ]
+}}

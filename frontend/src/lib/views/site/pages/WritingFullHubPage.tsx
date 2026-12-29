@@ -12,7 +12,8 @@ import { links } from '../../../site/navigation';
 import { countWords } from '../../../site/storage';
 import { apiClient } from '../../../api';
 import { writingText as w } from '../../../i18n/writing';
-import { createWritingDraft, visuals, essays, topics } from '../../../site/writingWorkflow';
+import { createWritingDraft, visuals, essays } from '../../../site/writingWorkflow';
+import { chartType, essayTopics, essayType } from '../../../site/writingOptions';
 import WritingOptions from './WritingOptions';
 import WorkflowPipelineBar from '../../../components/site/WorkflowPipelineBar';
 import type {
@@ -110,12 +111,9 @@ workspace.save();void workspace.flush()
     localId.value = crypto.randomUUID();
     failed.value = [];
     config.value = { type1: type1.value, type2: type2.value, sample: sample.value, topic: topic.value, instructions: instructions.value.trim() };
-    const options=config.value!
- const choose=<T,>(items:readonly T[])=>items[Math.floor(Math.random()*items.length)]!
- if(options.type1==='random')options.type1=choose(visuals)
- if(options.type2==='random')options.type2=choose(essays)
- if(options.type2==='opinion')options.type2=choose(essays.slice(0,3))
- if(options.topic==='all')options.topic=choose(topics.slice(1))
+    const options = config.value;
+    options.type1 = chartType(options.type1);
+    options.type2 = essayType(options.type2);
  ;(ext.value.writingSets??=[]).unshift({id:localId.value,setName:name.value.trim()||s.value.fullSetTitle+' · '+localId.value.slice(0,8),setConfig:{...options},errors:[]})
  workspace.save();void workspace.flush()
  void generate(['task1', 'task2']);
@@ -238,7 +236,7 @@ workspace.save();void workspace.flush()
                     topic.value = View.inputValue(__event.currentTarget, topic.value);
                   }}
                 >
-                  {View.items(topics).map((item, __index) => (
+                  {View.items(essayTopics).map((item, __index) => (
                     <View.Fragment key={View.keyFor(__index)}>{<option value={item}>{writingLabel(item)}</option>}</View.Fragment>
                   ))}
                 </select>

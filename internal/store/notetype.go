@@ -22,8 +22,7 @@ var (
 	// before asking again with confirmation.
 	ErrNoteTypePurgeUnconfirmed = errors.New("note type purge is not confirmed")
 	// ErrVersionConflict means the version the caller read no longer matches the stored row: another writer committed
-	// in between. Callers should map it to HTTP 409. It is the one optimistic-lock sentinel of the repository;
-	// internal/schedule aliases it for card_states instead of defining a second value.
+	// in between. Callers should map it to HTTP 409. All optimistic-lock conflicts share this sentinel.
 	ErrVersionConflict = errors.New("version conflict")
 	// ErrCardRemovalUnconfirmed means an update would soft-delete at least one card and the caller did not confirm it.
 	// The store returns it together with the computed impact, so the caller can report the counts before asking again.

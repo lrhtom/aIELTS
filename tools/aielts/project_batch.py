@@ -85,7 +85,12 @@ def load_account(db, report, uid):
             goals[prop] = float(score)
     learning['goals'] = goals
     movements = []
+    archived_cash = 0
     for row in rows('finance_transaction_records'):
+        if row['currency'] == 'CNY':
+            # Only the encrypted, owner-bound source contains cash movements.
+            archived_cash += 1
+            continue
         amount = Decimal(str(row['amount']))
         if row['currency'] != 'AT_COIN' or amount != amount.to_integral_value():
             raise ValueError('Unsupported transaction currency or amount')
@@ -97,7 +102,10 @@ def load_account(db, report, uid):
                   checkins=[dict(date=r['date'], makeup=bool(r['is_makeup']), bonus=r['checkin_bonus'])
                             for r in rows('user_daily_stats') if r['is_checked_in']],
                   backpack=[dict(itemType=r['item_type'].upper(), count=r['quantity']) for r in rows('user_items')])
-    return dict(owner=uid, learning=learning, wallet=wallet)
+    result = dict(owner=uid, learning=learning, wallet=wallet)
+    if archived_cash:
+        result["archivedCash"] = archived_cash
+    return result
 
 
 def project(manifest):

@@ -6,8 +6,7 @@
 // (IP, device) each user has ever been seen from.
 // Without this reclamation layer these tables only grow with use and never shrink.
 //
-// The skeleton mirrors internal/reminder and internal/digest: it reuses worker.Lifecycle's start/stop and tick loop,
-// and this package only supplies "what to scan, how long to keep it".
+// The worker lifecycle controls ticks and shutdown. This package defines the cleanup policy.
 //
 // Retention periods are policy, centralized in the constants below, changeable in one place:
 //

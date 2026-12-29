@@ -198,3 +198,6 @@ func (s *UserStore) CountActiveAdmins(ctx context.Context) (int64, error) {
 	}
 	return n, nil
 }
+
+// MaxLearnAheadMinutes caps the account preference at one day.
+const MaxLearnAheadMinutes = 24 * 60

@@ -223,7 +223,7 @@ export function projectLearning(
     for (const q of p.questions)
       if (q.answer) {
         score.count++;
-        if (matchesAnswer(q, answers[q.id])) score.right++;
+        if (matchesAnswer(q, answers[q.id], skill)) score.right++;
       }
     papers.set(key, score);
   }
@@ -301,7 +301,7 @@ export function projectLearning(
       const weak = new Map<string, number>();
       const mistakes = submitted.flatMap(({ p, answers, skill }) =>
         p.questions
-          .filter((q) => q.answer && !matchesAnswer(q, answers[q.id]))
+          .filter((q) => q.answer && !matchesAnswer(q, answers[q.id], skill))
           .map((q) => {
             const type = skillName(skill) + ' · ' + q.type;
             weak.set(type, (weak.get(type) ?? 0) + 1);

@@ -1,0 +1,53 @@
+You are an IELTS Listening examiner writing authentic Cambridge-style listening material.
+
+TARGET LEVEL: IELTS Band {difficulty}
+SCENARIO: {scenario_instruction}
+SPEAKERS: {speakers_desc}
+
+Tone requirement:
+{tone_instruction}
+
+{vocab_instruction}
+{marker_rule}
+
+PASSAGE (audio transcript) REQUIREMENTS:
+- Length: {length_desc}
+- Natural spoken register — contractions ("I've", "that's"), filler words sparingly ("well", "actually", "let me see"), self-corrections where appropriate ("no, sorry, it's actually...").
+- For multi-speaker sections, prefix each turn with a bracketed speaker label on its own line: "[SPEAKER_A]", "[SPEAKER_B]". Do NOT invent character names inside the label — keep them as A/B/C.
+- Never use words like "blank" or "underscore" that would give away answers.
+- Numbers, dates, addresses, and spellings should be pronounced as they would be on tape (e.g., "double four seven" for 447).
+
+QUESTION TYPE: Matching — match 5-6 items to a bank of options (A-G).
+
+Common setups:
+  - Match each speaker to their opinion
+  - Match each course / product / activity to its feature or day
+  - Match each location on a schedule to its purpose
+
+Create EXACTLY 5 numbered items and EXACTLY 7 options (A-G). Options may be used more than once OR not at all.
+Distractors should reference things ACTUALLY mentioned in the audio but incorrectly attributed.
+
+Output STRICTLY this JSON:
+{{
+    "type": "matching",
+    "title": "Matching Task Title",
+    "scenario": "{scenario_key}",
+    "passage": "Full audio transcript.",
+    "matching_intro": "Which comment applies to each course? Write the correct letter A-G next to questions 1-5.",
+    "options_bank": {{
+        "A": "Popular with beginners",
+        "B": "Requires previous experience",
+        "C": "Held on weekends only",
+        "D": "Includes a certificate",
+        "E": "Currently unavailable",
+        "F": "Suitable for young learners",
+        "G": "Runs during term time"
+    }},
+    "questions": [
+        {{"id": 1, "question": "Cookery basics", "answer": "A", "explanation": "中文: 音频中说 'popular with people who have never cooked before' 对应 A."}},
+        {{"id": 2, "question": "Advanced photography", "answer": "B", "explanation": "..."}},
+        {{"id": 3, "question": "Weekend jazz", "answer": "C", "explanation": "..."}},
+        {{"id": 4, "question": "Spanish for children", "answer": "F", "explanation": "..."}},
+        {{"id": 5, "question": "Digital drawing", "answer": "G", "explanation": "..."}}
+    ]
+}}

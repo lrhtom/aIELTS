@@ -17,9 +17,10 @@ type LegacyProjection struct {
 }
 
 type accountProjection struct {
-	Owner    uint64                     `json:"owner"`
-	Learning map[string]json.RawMessage `json:"learning"`
-	Wallet   Wallet                     `json:"wallet"`
+	ArchivedCash int                        `json:"archivedCash,omitempty"`
+	Owner        uint64                     `json:"owner"`
+	Learning     map[string]json.RawMessage `json:"learning"`
+	Wallet       Wallet                     `json:"wallet"`
 }
 
 func (a accountProjection) verify(tx *gorm.DB, codec *SecretCodec) error {
@@ -44,7 +45,33 @@ func (a accountProjection) verify(tx *gorm.DB, codec *SecretCodec) error {
 	if len(a.Learning) != len(fields)+2 || len(a.Learning["goals"]) == 0 || len(a.Learning["dailyStudySeconds"]) == 0 {
 		return errors.New("invalid learning fields")
 	}
-	counts := map[string]int{"finance_transaction_records": len(a.Wallet.Transactions), "user_items": len(a.Wallet.Backpack)}
+	if a.ArchivedCash != 0 {
+		var records []LegacyRecord
+		if err := tx.Where("collection = ? AND owner = ?", "finance_transaction_records", a.Owner).Find(&records).Error; err != nil {
+			return err
+		}
+		count := 0
+		for _, record := range records {
+			payload, err := record.open(codec)
+			if err != nil {
+				return err
+			}
+			var movement struct {
+				Currency string
+				Owner    uint64 `json:"user_id"`
+			}
+			if json.Unmarshal(payload, &movement) != nil || movement.Owner != a.Owner {
+				return errors.New("invalid transaction owner")
+			}
+			if movement.Currency == "CNY" {
+				count++
+			}
+		}
+		if count != a.ArchivedCash {
+			return errors.New("archived cash count mismatch")
+		}
+	}
+	counts := map[string]int{"finance_transaction_records": len(a.Wallet.Transactions) + a.ArchivedCash, "user_items": len(a.Wallet.Backpack)}
 	for key, collection := range fields {
 		var items []json.RawMessage
 		if json.Unmarshal(a.Learning[key], &items) != nil || items == nil {

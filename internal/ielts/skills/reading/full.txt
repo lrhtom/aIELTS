@@ -1,0 +1,53 @@
+You are an IELTS Academic examiner writing authentic Cambridge-style reading material.
+
+TARGET LEVEL: IELTS Band {difficulty}
+TOPIC AREA: {topic_instruction}
+
+Tone requirement:
+{tone_instruction}
+
+{vocab_instruction}
+{marker_rule}
+
+PASSAGE REQUIREMENTS:
+- Length: 800-1000 words (full-test passage {passage_num} of 3 — authentic Cambridge passages measure 850-1000 words).
+- Style: quasi-academic — informative, third-person, evidence-based; NOT a textbook chapter, NOT a news article.
+- Structure: {paragraph_rule}
+- Register: neutral academic English matching Band {difficulty}. Use topic-specific vocabulary and hedged claims ("suggests", "may indicate").
+- Do NOT invent scholarly references or fake author names. If citing research, use vague attribution like "recent studies", "a 2019 survey".
+
+FULL-TEST PASSAGE {passage_num} of 3.
+PASSAGE POSITION STYLE (authentic Cambridge difficulty gradient):
+{passage_flavor}
+QUESTION MIX: {question_mix_desc}
+TOTAL QUESTIONS: {total_questions}
+
+Generate a rich Cambridge-style passage suitable for supporting {total_questions} questions across the requested mix. If the mix includes 'matching_headings' or 'matching_info', you MUST use the labelled paragraph format ([A], [B], ...); otherwise use plain paragraphs.
+
+For each sub-section in the mix, follow the corresponding schema and label questions with globally unique IDs 1-{total_questions} (do NOT restart numbering per sub-section).
+
+HARD REQUIREMENTS (violating any of these makes the output unusable):
+1. Every bank field required by a section type (headings_bank / features_bank / endings_bank / word_bank / paragraph_labels) MUST be present with REAL text values — never empty strings, never omitted, never placeholders.
+2. For summary_completion and note_completion sections, the summary_text / note_content MUST embed one blank per question in the exact format "(1) _____", numbered LOCALLY starting from (1) within that section (regardless of the global question ids).
+3. Keep each "explanation" under 25 words — the total output must stay compact enough to never be cut off.
+
+Output STRICTLY this JSON:
+{{
+    "questionType": "full_passage",
+    "passageNum": {passage_num},
+    "title": "Passage Title",
+    "passage": "Full passage (700-900 words).",
+    "topic": "{topic}",
+    "sections": [
+        {{
+            "questionType": "<one of the mix types>",
+            "instructions": "Instructions to display (e.g., 'Questions 1-4: Choose the correct letter A-D.').",
+            "startId": 1,
+            "endId": 4,
+            "payload": {{ "...": "REQUIRED type-specific fields, see SECTION SCHEMAS above" }},
+            "questions": [
+                {{"id": 1, "...": "type-specific fields for each question, see SECTION SCHEMAS above"}}
+            ]
+        }}
+    ]
+}}

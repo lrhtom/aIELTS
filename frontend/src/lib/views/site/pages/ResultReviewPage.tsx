@@ -61,7 +61,7 @@ const ResultReviewPage = View.component<ViewProps>(function ResultReviewPage(__i
           userAnswer,
           expected,
           evidence: 'evidence' in q ? q.evidence : '',
-          correct: matchesAnswer(q, userAnswer),
+          correct: matchesAnswer(q, userAnswer, skill.value),
         };
       }),
     ),

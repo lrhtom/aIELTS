@@ -726,7 +726,7 @@ export class ApiClient {
     }
     const disposition = res.headers.get('Content-Disposition') || '';
     const match = disposition.match(/filename\*=UTF-8''([^;]+)|filename="?([^";]+)"?/i);
-    const filename = match?.[1] ? decodeURIComponent(match[1]) : (match?.[2] || 'engram-decks-export.zip');
+    const filename = match?.[1] ? decodeURIComponent(match[1]) : (match?.[2] || 'aIELTS-decks-export.zip');
     return { blob: await res.blob(), filename };
   }
 

@@ -3,6 +3,9 @@ package store
 import (
 	"fmt"
 	"log/slog"
+	"math"
+	"strconv"
+	"strings"
 
 	"gorm.io/gorm"
 )
@@ -39,10 +42,10 @@ func repairPresetSchedulerLimits(tx *gorm.DB) error {
 			if p.DesiredRetention <= 0 || p.DesiredRetention > 1 {
 				updates["desired_retention"] = DefaultDesiredRetention
 			}
-			if !validPackageSteps(p.LearningSteps) {
+			if !validStoredSteps(p.LearningSteps) {
 				updates["learning_steps"] = DefaultLearningSteps
 			}
-			if !validPackageSteps(p.RelearningSteps) {
+			if !validStoredSteps(p.RelearningSteps) {
 				updates["relearning_steps"] = DefaultRelearningSteps
 			}
 			if len(updates) == 0 {
@@ -54,5 +57,50 @@ func repairPresetSchedulerLimits(tx *gorm.DB) error {
 			}
 			changed += result.RowsAffected
 		}
+	}
+}
+
+func validStoredSteps(steps string) bool {
+	for _, part := range strings.Split(steps, ",") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		minutes, ok := presetStepMinutes(part)
+		if !ok || minutes < 0 || math.IsNaN(minutes) || math.IsInf(minutes, 0) ||
+			minutes > float64(DefaultMaximumIntervalDays*24*60) {
+			return false
+		}
+	}
+	return true
+}
+
+// presetStepMinutes parses one step the way the scheduler does: a missing unit means
+// minutes, and s, m, h and d are accepted. An empty string means no steps.
+func presetStepMinutes(part string) (float64, bool) {
+	idx := len(part)
+	for idx > 0 {
+		c := part[idx-1]
+		if (c >= '0' && c <= '9') || c == '.' {
+			break
+		}
+		idx--
+	}
+	number, unit := part[:idx], strings.ToLower(part[idx:])
+	value, err := strconv.ParseFloat(number, 64)
+	if err != nil {
+		return 0, false
+	}
+	switch unit {
+	case "", "m", "min":
+		return value, true
+	case "s", "sec":
+		return value / 60, true
+	case "h", "hr":
+		return value * 60, true
+	case "d":
+		return value * 1440, true
+	default:
+		return 0, false
 	}
 }

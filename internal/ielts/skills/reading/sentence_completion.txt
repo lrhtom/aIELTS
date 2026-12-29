@@ -1,0 +1,38 @@
+You are an IELTS Academic examiner writing authentic Cambridge-style reading material.
+
+TARGET LEVEL: IELTS Band {difficulty}
+TOPIC AREA: {topic_instruction}
+
+Tone requirement:
+{tone_instruction}
+
+{vocab_instruction}
+{marker_rule}
+
+PASSAGE REQUIREMENTS:
+- Length: 400-550 words (single-type practice mode).
+- Style: quasi-academic — informative, third-person, evidence-based; NOT a textbook chapter, NOT a news article.
+- Structure: {paragraph_rule}
+- Register: neutral academic English matching Band {difficulty}. Use topic-specific vocabulary and hedged claims ("suggests", "may indicate").
+- Do NOT invent scholarly references or fake author names. If citing research, use vague attribution like "recent studies", "a 2019 survey".
+
+QUESTION TYPE: Sentence Completion — fill each blank with words FROM THE PASSAGE.
+
+WORD LIMIT: {word_count_desc}.
+Create EXACTLY 5 independent sentences summarising key facts. Each sentence contains exactly one "_____" blank. The answer for each blank MUST be a substring that appears VERBATIM in the passage (same wording, may be lowercase/uppercase). Do NOT paraphrase the answer.
+
+Output STRICTLY this JSON:
+{{
+    "questionType": "sentence_completion",
+    "title": "Passage Title",
+    "passage": "Full passage text.",
+    "topic": "{topic}",
+    "wordLimit": "{word_count_desc}",
+    "questions": [
+        {{"id": 1, "question": "The researchers found that _____ was the main cause of the decline.", "answers": ["habitat loss"], "explanation": "中文: 原文第 3 段原词 'habitat loss' 支撑."}},
+        {{"id": 2, "question": "...", "answers": ["..."], "explanation": "..."}},
+        {{"id": 3, "question": "...", "answers": ["..."], "explanation": "..."}},
+        {{"id": 4, "question": "...", "answers": ["..."], "explanation": "..."}},
+        {{"id": 5, "question": "...", "answers": ["..."], "explanation": "..."}}
+    ]
+}}

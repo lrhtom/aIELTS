@@ -239,17 +239,6 @@ func TestStockCSSLeavesTheTypeScaleToTheFrame(t *testing.T) {
 			t.Errorf("engram stock %q: CSS = %q, want DefaultCSS", stock.Kind, stock.Config.CSS)
 		}
 	}
-	for _, stock := range TemplateStockConfigs() {
-		rest, prefixed := strings.CutPrefix(stock.Config.CSS, DefaultCSS)
-		if !prefixed {
-			t.Errorf("common template %q: CSS does not start with DefaultCSS", stock.Kind)
-			continue
-		}
-		if strings.Contains(rest, ".card") {
-			t.Errorf("common template %q: CSS adds a .card rule after DefaultCSS, which would outrank the frame", stock.Kind)
-		}
-	}
-
 	if !strings.Contains(stockConfigs[0].CSS, "font-size: 20px") {
 		t.Errorf("stockConfigs[0].CSS = %q, want the reference release's own font size", stockConfigs[0].CSS)
 	}

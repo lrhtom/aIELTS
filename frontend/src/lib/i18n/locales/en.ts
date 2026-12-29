@@ -1503,7 +1503,7 @@ export const en: LocaleCatalog = {
   'notetype.preview.back': 'Back',
   'notetype.preview.unavailable': 'Select a template to preview it.',
   'notetype.answer.title': 'Answer spec',
-  'notetype.answer.hint': 'With “No answer control” the card is self-graded: you flip it and rate yourself. With a control (single choice, number, …) engram grades the answer: bind each of the control’s roles to the field that supplies it, and put exactly one type placeholder on the front template.',
+  'notetype.answer.hint': 'With “No answer control” the card is self-graded: you flip it and rate yourself. With a control (single choice, number, …) aIELTS grades the answer: bind each of the control’s roles to the field that supplies it, and put exactly one type placeholder on the front template.',
   'notetype.answer.none': 'No answer control',
   'notetype.answer.control.choice_single': 'Single choice',
   'notetype.answer.control.choice_multi': 'Multiple choice',
@@ -1887,7 +1887,7 @@ export const en: LocaleCatalog = {
   'note_edit.cloze_alternatives.unlinked_invalid_group_warning': 'This unlinked cloze number contains invalid data. It is preserved until explicitly removed.',
   // ---- M20-3: built-in metadata field and the package export switch ----
   'package.export.include_engram_meta': 'Include cloze alternatives',
-  'package.export.include_engram_meta_hint': 'When off, the package carries no cloze alternatives and importing it back into engram cannot restore them.',
+  'package.export.include_engram_meta_hint': 'When off, the package carries no cloze alternatives and importing it back into aIELTS cannot restore them.',
   'notetype.fields.meta_locked': 'Built-in field: its name and options are fixed, and it stores cloze alternatives.',
   // ---- M21-1: deck card preview ----
   'deck.preview.open': 'Preview cards',

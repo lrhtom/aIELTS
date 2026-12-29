@@ -1,0 +1,83 @@
+{
+  "topics": {
+    "archaeology": "Archaeology and ancient civilisations",
+    "marine_biology": "Marine biology and ocean ecosystems",
+    "urban_planning": "Urban planning and city development",
+    "language": "Language acquisition and linguistics",
+    "climate": "Climate change and environmental science",
+    "trade_history": "Ancient trade routes and economic history",
+    "cognition": "Cognitive science and human memory",
+    "renewable_energy": "Renewable energy technologies",
+    "food_history": "History of food and agriculture",
+    "space": "Space exploration and astronomy",
+    "animal_behaviour": "Animal behaviour and ethology",
+    "architecture": "Architecture history and building design",
+    "social_psychology": "Social psychology and group behaviour",
+    "education": "Education reform and pedagogy",
+    "medicine_history": "History of medicine and public health",
+    "anthropology": "Cultural anthropology and human societies",
+    "geology": "Geology and earth sciences",
+    "transport": "Transport innovation and mobility",
+    "music_history": "History of music and instruments",
+    "psychology_work": "Workplace psychology and productivity"
+  },
+  "flavors": {
+    "1": "Passage 1 (easiest): accessible, descriptive and FACTUAL — natural history, an invention, a place, a biography. Concrete details, dates and numbers throughout; NO authorial stance. A reader should be able to verify every statement against the text.",
+    "2": "Passage 2 (medium): discursive — presents several researchers' / stakeholders' perspectives on one topic, organised in clearly distinguishable paragraphs each with its own sub-focus (suits matching-type questions). Attribute views to named people or groups.",
+    "3": "Passage 3 (hardest): argumentative and more abstract — the WRITER'S OWN stance and hedged claims must be present throughout ('the author argues', concessions, counterarguments). Denser sentences and lower-frequency academic vocabulary than passages 1-2."
+  },
+  "mixes": {
+    "1": [
+      [
+        "true_false",
+        "note_completion"
+      ],
+      [
+        "true_false",
+        "sentence_completion",
+        "short_answer"
+      ],
+      [
+        "true_false",
+        "multiple_choice",
+        "note_completion"
+      ]
+    ],
+    "2": [
+      [
+        "matching_info",
+        "matching_features",
+        "summary_completion"
+      ],
+      [
+        "matching_headings",
+        "matching_features",
+        "summary_completion"
+      ],
+      [
+        "matching_headings",
+        "matching_info",
+        "sentence_completion"
+      ]
+    ],
+    "3": [
+      [
+        "multiple_choice",
+        "yes_no",
+        "matching_sentence"
+      ],
+      [
+        "multiple_choice",
+        "matching_sentence",
+        "summary_completion"
+      ],
+      [
+        "multiple_choice",
+        "yes_no",
+        "summary_completion"
+      ]
+    ]
+  },
+  "plain": "5-7 paragraphs, separated by blank lines. Do NOT prefix paragraphs with letters.",
+  "labelled": "EXACTLY 6 paragraphs, each starting on its own line with a label in square brackets on its own line: [A]\\n<paragraph text>\\n\\n[B]\\n<paragraph text>\\n\\n... up to [F]. The label MUST appear before the paragraph text."
+}

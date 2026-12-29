@@ -69,7 +69,7 @@ func TestIELTSTutorAccountGuard(t *testing.T) {
 		t.Fatal("principal mismatch accepted")
 	}
 	c.Set("auth.user", user)
-	t.Setenv("AIELTS_TUTOR_DAILY_TOKENS", "12000")
+	t.Setenv("AIELTS_TUTOR_DAILY_TOKENS", "102000")
 	request := uuid.NewString()
 	settle, err := s.reserveTutor(ctx, c, request, 1000)
 	if err != nil {

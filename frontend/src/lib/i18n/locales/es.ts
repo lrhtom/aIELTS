@@ -1504,7 +1504,7 @@ export const es: LocaleCatalog = {
   'notetype.preview.back': 'Reverso',
   'notetype.preview.unavailable': 'Selecciona una plantilla para ver la vista previa.',
   'notetype.answer.title': 'Especificación de respuesta',
-  'notetype.answer.hint': 'Con «Sin control de respuesta» la tarjeta se autocalifica: la giras y te calificas tú. Con un control (opción única, número, …) engram califica la respuesta: vincula cada rol del control al campo que lo aporta y pon exactamente un marcador de tipo en la plantilla del anverso.',
+  'notetype.answer.hint': 'Con «Sin control de respuesta» la tarjeta se autocalifica: la giras y te calificas tú. Con un control (opción única, número, …) aIELTS califica la respuesta: vincula cada rol del control al campo que lo aporta y pon exactamente un marcador de tipo en la plantilla del anverso.',
   'notetype.answer.none': 'Sin control de respuesta',
   'notetype.answer.control.choice_single': 'Opción única',
   'notetype.answer.control.choice_multi': 'Opción múltiple',
@@ -1888,7 +1888,7 @@ export const es: LocaleCatalog = {
   'note_edit.cloze_alternatives.unlinked_invalid_group_warning': 'Este número de cloze sin vincular contiene datos no válidos. Se conserva hasta que se elimine explícitamente.',
   // ---- M20-3: built-in metadata field and the package export switch ----
   'package.export.include_engram_meta': 'Incluir alternativas de cloze',
-  'package.export.include_engram_meta_hint': 'Si está desactivado, el paquete no contiene alternativas de cloze y al importarlo de nuevo en engram no se pueden recuperar.',
+  'package.export.include_engram_meta_hint': 'Si está desactivado, el paquete no contiene alternativas de cloze y al importarlo de nuevo en aIELTS no se pueden recuperar.',
   'notetype.fields.meta_locked': 'Campo integrado: su nombre y sus opciones son fijos, y almacena las alternativas de cloze.',
   // ---- M21-1: deck card preview ----
   'deck.preview.open': 'Previsualizar tarjetas',

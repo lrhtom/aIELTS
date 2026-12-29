@@ -1,3 +1,5 @@
+import { lessonText as labels } from '../../../i18n/lessonHistory';
+import { lessonUrl, orderRecords, toggleRecord } from '../../../site/lessonHistory';
 import {historyActions} from './historyActions'
 import * as View from '../../../react/view';
 import './WritingRecordsPage.css';
@@ -16,7 +18,9 @@ import type { WritingTaskDraft } from '../../../site/types';
 type PracticeRecord = {
   id: number;
   service_type?: string;
-  skill: string;
+  skill?: string;
+  task?: string;
+  favorite?: boolean;
   title: string;
   created_at: string;
   favorited_at?: string;
@@ -32,12 +36,15 @@ const WritingRecordsPage = View.component<ViewProps>(function WritingRecordsPage
   const term = View.computed(() => search.value.trim().toLowerCase());
   const detail = View.computed(() => routeStore.value.query.legacy !== undefined);
   const history = View.state<PracticeRecord[]>([]);
+  const archive = View.state<PracticeRecord[]>([]);
+  const showHidden = View.state(false);
   const failed = View.state(false);
   const retry = View.state(0);
   View.watch(() => {
     const account = authStore.value.user?.id;
     void retry.value;
     history.value = [];
+    archive.value = [];
     failed.value = false;
     if (!account || detail.value) return;
     const controller = new AbortController();
@@ -49,20 +56,75 @@ const WritingRecordsPage = View.component<ViewProps>(function WritingRecordsPage
           && (record.service_type === 'opinion_drill' || record.service_type === 'typing_chat'));
       })
       .catch(() => { if (!signal.aborted) failed.value = true; });
+    siteRequest<{ records: PracticeRecord[] }>('writing/history', undefined, 'GET', signal)
+      .then(({ records }) => {
+        if (!signal.aborted && account === authStore.value.user?.id) archive.value = records;
+      })
+      .catch(() => { if (!signal.aborted) failed.value = true; });
     return () => controller.abort();
   });
-  const actions=historyActions('practice')
- function toggleFavorite(item:{favorite?:boolean;favoritedAt?:number}){
- item.favorite=!item.favorite
- item.favoritedAt=item.favorite?Date.now():undefined
- }
- function starOrder(a:{favorite?:boolean;favoritedAt?:number},b:{favorite?:boolean;favoritedAt?:number}){
- return (b.favorite?b.favoritedAt??1:0)-(a.favorite?a.favoritedAt??1:0)
- }
- const practice = View.computed(() => history.value.filter((record) =>
-    recordKind.value !== 'task1' && (service.value === 'all' || service.value === record.service_type)
-    && !actions.hidden(record) &&(!recordFavOnly.value || actions.starred(record)) && record.title.toLowerCase().includes(term.value),
-  ).sort(actions.sort));
+  const practice = historyActions('practice');
+  const writing = historyActions('writing');
+  type Row = {
+    id: string; title: string; href: string; badge: string; date: number; star: number;
+    toggle: () => void; remove: () => void; legacy?: boolean; hidden?: boolean;
+  };
+  function include(type: WritingService, kind: string, title: string) {
+    return (service.value === 'all' || service.value === type)
+      && (recordKind.value === 'all' || recordKind.value === kind)
+      && title.toLowerCase().includes(term.value);
+  }
+  const rows = View.computed(() => {
+    const out: Row[] = [];
+    for (const draft of ext.value.writingDrafts) {
+      const category = serviceFor(draft.taskKind);
+      if (category === 'lesson' || (category === 'correction' && !draft.feedback && !draft.submittedAt)) continue;
+      const kind = ['task1', 'full_t1'].includes(draft.taskKind) ? 'task1' : 'task2';
+      if (!include(category, kind, draft.prompt + ' ' + draft.topic)) continue;
+      out.push({
+        id: 'draft:' + draft.id, title: draft.prompt || draft.topic, href: url(draft), badge: badge(draft),
+        date: draft.updatedAt, star: draft.favorite ? draft.favoritedAt || 1 : 0,
+        toggle: () => toggleRecord(draft),
+        remove: () => {
+          if (confirm(s.value.confirmDelete)) ext.value.writingDrafts = ext.value.writingDrafts.filter((item) => item.id !== draft.id);
+        },
+      });
+    }
+    for (const lesson of ext.value.writingLessons) {
+      if (!include('lesson', lesson.kind, lesson.title)) continue;
+      out.push({
+        id: 'lesson:' + lesson.id, title: lesson.title,
+        href: lessonUrl(lesson), badge: lesson.incomplete ? labels.value.resume : s.value.tabLessons + ' · ' + lesson.kind,
+        date: lesson.createdAt, star: lesson.favorite ? lesson.favoritedAt || 1 : 0,
+        toggle: () => toggleRecord(lesson),
+        remove: () => {
+          if (confirm(s.value.confirmDelete)) ext.value.writingLessons = ext.value.writingLessons.filter((item) => item.id !== lesson.id);
+        },
+      });
+    }
+    for (const group of ['practice', 'writing'] as const) {
+      const actions = group === 'practice' ? practice : writing;
+      for (const item of group === 'practice' ? history.value : archive.value) {
+        const kind = item.task || 'task2';
+        const category = serviceFor(item.service_type || 'correction');
+        if (!include(category, kind, item.title)) continue;
+        const hidden = actions.hidden(item);
+        if (hidden && !showHidden.value) continue;
+        const star = actions.starred(item);
+        out.push({
+          id: group + ':' + item.id, title: item.title, date: Date.parse(item.created_at) || 0,
+          legacy: true, hidden, star,
+          href: group === 'practice' ? '/practice/ai/bank?skill=writing&history=' + item.id : '/writing/ai-teachers/records?legacy=' + item.id,
+          badge: category === 'opinion_drill' ? f.value.drill : category === 'typing_chat' ? f.value.chat
+            : category === 'lesson' ? s.value.tabLessons : s.value.writingCorrection,
+          toggle: () => actions.modify(item, { starred: star ? 0 : Date.now() }),
+          remove: () => actions.modify(item, { hidden: !hidden }),
+        });
+      }
+    }
+    return out.filter((entry) => !recordFavOnly.value || !!entry.star).sort(orderRecords);
+  });
+  const oldCount = View.computed(() => rows.value.filter((item) => item.legacy).length);
   function url(draft: WritingTaskDraft) {
     const address = draft.submittedAt && !draft.feedback && serviceFor(draft.taskKind) === 'correction'
       ? submissionPath(draft) : writingPath(draft, false, false);
@@ -73,25 +135,6 @@ const WritingRecordsPage = View.component<ViewProps>(function WritingRecordsPage
     if (draft.taskKind === 'chat') return f.value.chat;
     return draft.feedback ? s.value.writingCorrection : s.value.pendingGrade;
   }
-  const corrections = View.computed(() =>
-    ext.value.writingDrafts.filter((draft) => {
-      const category = serviceFor(draft.taskKind);
-      if (category === 'lesson' || (category === 'correction' && !draft.feedback && !draft.submittedAt)) return false;
-      if (recordFavOnly.value && !draft.favorite) return false;
-      if (service.value !== 'all' && service.value !== category) return false;
-      if (!(draft.prompt + ' ' + draft.topic).toLowerCase().includes(term.value)) return false;
-      const kind = ['task1', 'full_t1'].includes(draft.taskKind) ? 'task1' : 'task2';
-      return recordKind.value === 'all' || kind === recordKind.value;
-    }).sort((a,b)=>starOrder(a,b)||b.updatedAt-a.updatedAt),
-  );
-  const filteredLessons = View.computed(() =>
-    ext.value.writingLessons.filter((l) => {
-      if ((service.value !== 'all' && service.value !== 'lesson') || !l.title.toLowerCase().includes(term.value)) return false;
-      if (recordFavOnly.value && !l.favorite) return false;
-      if (recordKind.value !== 'all' && l.kind !== recordKind.value) return false;
-      return true;
-    }).sort((a,b)=>starOrder(a,b)||b.createdAt-a.createdAt),
-  );
   return () => (
     <section className={View.classes('site-page', 'view-writingrecordspage')}>
       {!detail.value ? (
@@ -172,102 +215,39 @@ const WritingRecordsPage = View.component<ViewProps>(function WritingRecordsPage
               </select>
             </div>
           </div>
-          <div className={View.classes('site-list', 'view-writingrecordspage')}>
-            {View.items(corrections.value).map((draft, __index) => (
-              <View.Fragment key={View.keyFor(draft.id)}>
-                {
-                  <div className={View.classes('site-list-row', 'view-writingrecordspage')}>
-                    <a
-                      href={url(draft)}
-                      className="view-writingrecordspage"
-                    >
-                      <strong className="view-writingrecordspage">{(draft.prompt || draft.topic).slice(0, 100)}</strong>{' '}
-                      <span className={View.classes('site-pill blue', 'view-writingrecordspage')}>
-                        {badge(draft)}
-                      </span>
-                      <span className="site-note"> · {new Date(draft.updatedAt).toLocaleDateString()}</span>
-                    </a>
-                    <button
-                      aria-label={s.value.favorite}
-                      aria-pressed={!!draft.favorite}
-                      onClick={() => toggleFavorite(draft)}
-                      className={View.classes('site-btn sm', 'view-writingrecordspage')}
-                    >
-                      <Star size={13} fill={draft.favorite ? '#d97706' : 'none'} />
-                    </button>
- <button className="site-btn sm" aria-label={s.value.delete} onClick={()=>{
- if(!confirm(s.value.confirmDelete))return
- ext.value.writingDrafts=ext.value.writingDrafts.filter(entry=>entry.id!==draft.id)
- delete ext.value.bankFavorites['wr:'+draft.id]
- if(ext.value.bankTemplates.writing==='wr:'+draft.id)delete ext.value.bankTemplates.writing
- }}><Trash2 size={13}/></button>
-
-                  </div>
-                }
-              </View.Fragment>
-            ))}
-            {failed.value && <div role="alert" className="site-alert error">{s.value.loadFailed}
-              <button className="site-btn sm" onClick={() => retry.value++}>{s.value.retry}</button>
-            </div>}
-            {practice.value.map((record) => (
-              <a key={record.id} className="site-list-row" href={'/practice/ai/bank?skill=writing&history=' + encodeURIComponent(record.id)}>
-                <strong>{record.title}</strong>
-                <span className="site-pill blue">{record.service_type === 'opinion_drill' ? f.value.drill : f.value.chat}</span>
-                <span className="site-note">{record.created_at.slice(0, 10)}</span>
-              </a>
-            ))}
-            {View.items(filteredLessons.value).map((lesson, __index) => (
-              <View.Fragment key={View.keyFor(lesson.id)}>
-                {
-                  <div className={View.classes('site-list-row', 'view-writingrecordspage')}>
-                    <a
-                      href={
-                        (lesson.kind === 'task1' ? '/writing/task1-ai-teacher/lesson' : '/writing/ai-teacher/lesson') +
-                        '?record=' +
-                        encodeURIComponent(lesson.id)
-                      }
-                      className="view-writingrecordspage"
-                    >
-                      <strong className="view-writingrecordspage">{lesson.title}</strong>{' '}
-                      <span className={View.classes('site-pill blue', 'view-writingrecordspage')}>{lesson.kind}</span>
-                    </a>
-                    <div className={View.classes('site-row', 'view-writingrecordspage')}>
-                      <button
-                        aria-label={s.value.favorite}
-                        onClick={() => toggleFavorite(lesson)}
-                        className={View.classes('site-btn sm', 'view-writingrecordspage')}
-                      >
-                        <Star
-                          size={13}
-                          fill={lesson.favorite ? '#d97706' : 'none'}
-                          color={lesson.favorite ? '#d97706' : 'currentColor'}
-                        />
-                      </button>
-                      <button
-                        aria-label={s.value.delete}
-                        onClick={() => {
-                          if (!confirm(s.value.confirmDelete)) return;
-                          ext.value.writingLessons = ext.value.writingLessons.filter((item) => item.id !== lesson.id);
-                        }}
-                        className={View.classes('site-btn sm', 'view-writingrecordspage')}
-                      >
-                        <Trash2 size={13} />
-                      </button>
-                    </div>
-                  </div>
-                }
-              </View.Fragment>
+          <div className="site-row">
+            <span className="site-note">{labels.value.recent} · {rows.value.length - oldCount.value}</span>
+            <span className="site-note">{labels.value.archive} · {oldCount.value}</span>
+            <label><input type="checkbox" checked={showHidden.value}
+              onChange={(event) => showHidden.value = event.currentTarget.checked} /> {labels.value.show}</label>
+          </div>
+          {failed.value && <div role="alert" className="site-alert error">{s.value.historyFailed}
+            <button className="site-btn sm" onClick={() => retry.value++}>{s.value.retry}</button>
+          </div>}
+          <div className="site-list view-writingrecordspage">
+            {!rows.value.length && <div className="site-empty">{s.value.noData}</div>}
+            {rows.value.map((row) => (
+              <div key={row.id} className="site-list-row view-writingrecordspage">
+                <a href={row.href} style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
+                  <strong>{row.title.slice(0, 100)}</strong>{' '}
+                  <span className="site-pill blue">{row.badge}</span>
+                  <span className="site-note"> · {new Date(row.date).toLocaleDateString()}{row.legacy && ' · ' + labels.value.archive}</span>
+                </a>
+                <button aria-label={s.value.favorite} aria-pressed={!!row.star} onClick={row.toggle} className="site-btn sm">
+                  <Star size={13} fill={row.star ? '#d97706' : 'none'} />
+                </button>
+                <button className="site-btn sm" onClick={row.remove}
+                  aria-label={row.legacy ? (row.hidden ? labels.value.restore : labels.value.hide) : s.value.delete}>
+                  {row.legacy ? row.hidden ? labels.value.restore : labels.value.hide : <Trash2 size={13} />}
+                </button>
+              </div>
             ))}
           </div>
         </>
-      ) : null}
-      <LegacyWriting
-        service={service.value}
-        term={term.value}
-        kind={recordKind.value}
-        favorites={recordFavOnly.value}
-        hasLocal={!!(corrections.value.length || filteredLessons.value.length || practice.value.length)}
-      />
+      ) : (
+        <LegacyWriting service={service.value} term={term.value} kind={recordKind.value}
+          favorites={recordFavOnly.value} hasLocal={!!rows.value.length} />
+      )}
     </section>
   );
 });

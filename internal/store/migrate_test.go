@@ -571,7 +571,7 @@ func TestBuiltinBackfillMemberSettingsMigration(t *testing.T) {
 				t.Fatalf("set caps: %v", err)
 			}
 			now := time.Now().UTC()
-			// write the grant row directly, bypassing GrantStore (which would create member settings on the side) — simulating old data.
+			// Seed a historical membership row without the later per-member settings.
 			for _, u := range []uint64{member, kept} {
 				if err := db.Create(&DeckGrant{DeckID: deckID, UserID: u, Role: RoleReader, CreatedAt: now}).Error; err != nil {
 					t.Fatalf("seed grant: %v", err)

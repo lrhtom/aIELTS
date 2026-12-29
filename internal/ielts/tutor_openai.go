@@ -42,7 +42,7 @@ func (m Model) tutorClient() (openai.ChatCompletionService, error) {
 func (m Model) tutorParams(instruction string, history []Message) (openai.ChatCompletionNewParams, error) {
 	params := openai.ChatCompletionNewParams{
 		Model:     m.Name,
-		MaxTokens: openai.Int(TutorReplyLimit),
+		MaxTokens: openai.Int(MaxGenerationTokens),
 		Messages:  []openai.ChatCompletionMessageParamUnion{openai.SystemMessage(instruction)},
 	}
 	for _, item := range history {
@@ -68,8 +68,8 @@ func sdkFailure(err error) error {
 		return ProviderStatus(status.StatusCode)
 	case errors.As(err, &op) && op.Op == "dial":
 		return ErrNotSent
-	case errors.Is(err, errTutor):
-		return errTutor
+	case errors.Is(err, ErrTutorResponse):
+		return ErrTutorResponse
 	default:
 		return ErrUnknownDelivery
 	}
@@ -98,7 +98,7 @@ func (t tutorTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		response.Body = struct {
 			io.Reader
 			io.Closer
-		}{io.LimitReader(response.Body, 2<<20), response.Body}
+		}{io.LimitReader(response.Body, maxCompletionBodyBytes), response.Body}
 	}
 	return response, nil
 }
@@ -113,8 +113,8 @@ type tutorEvents struct {
 }
 
 func newTutorEvents(body io.ReadCloser) *tutorEvents {
-	sc := bufio.NewScanner(io.LimitReader(body, 16<<20))
-	sc.Buffer(make([]byte, 64<<10), 1<<20)
+	sc := bufio.NewScanner(io.LimitReader(body, 64<<20))
+	sc.Buffer(make([]byte, 64<<10), maxCompletionBodyBytes)
 	return &tutorEvents{Closer: body, scanner: sc}
 }
 
@@ -124,7 +124,7 @@ func (s *tutorEvents) Read(dst []byte) (int, error) {
 			return 0, io.EOF
 		}
 		if !s.scanner.Scan() {
-			return 0, errTutor
+			return 0, ErrTutorResponse
 		}
 		raw, ok := strings.CutPrefix(strings.TrimSpace(s.scanner.Text()), "data:")
 		if !ok {
@@ -133,7 +133,7 @@ func (s *tutorEvents) Read(dst []byte) (int, error) {
 		raw = strings.TrimSpace(raw)
 		s.done = raw == "[DONE]"
 		if !s.done && !strings.HasPrefix(raw, "{") {
-			return 0, errTutor
+			return 0, ErrTutorResponse
 		}
 		s.buf = "data: " + raw + "\n\n"
 	}
@@ -160,18 +160,18 @@ func (m Model) consumeTutor(stream *ssestream.Stream[openai.ChatCompletionChunk]
 			continue
 		}
 		if len(event.Choices) != 1 || finish != "" {
-			return TutorReply{}, errTutor
+			return TutorReply{}, ErrTutorResponse
 		}
 		part := event.Choices[0]
 		if field, ok := part.Delta.JSON.ExtraFields["reasoning_content"]; ok {
 			var fragment string
-			if json.Unmarshal([]byte(field.Raw()), &fragment) != nil || reasoning.Len()+len(fragment) > tutorReplyBytes {
-				return TutorReply{}, errTutor
+			if json.Unmarshal([]byte(field.Raw()), &fragment) != nil || reasoning.Len()+len(fragment) > MaxGenerationBytes {
+				return TutorReply{}, ErrTutorResponse
 			}
 			reasoning.WriteString(fragment)
 		}
-		if answer.Len()+len(part.Delta.Content) > tutorReplyBytes {
-			return TutorReply{}, errTutor
+		if answer.Len()+len(part.Delta.Content) > MaxGenerationBytes {
+			return TutorReply{}, ErrTutorResponse
 		}
 		for _, partCall := range part.Delta.ToolCalls {
 			if partCall.Index < 0 || partCall.Index >= MaxTutorCalls {
@@ -208,7 +208,7 @@ func (m Model) consumeTutor(stream *ssestream.Stream[openai.ChatCompletionChunk]
 		return parseTutorCalls(calls[:count], reply.Answer, string(raw))
 	}
 	if (finish != "stop" && finish != "length") || count != 0 || strings.TrimSpace(reply.Answer) == "" {
-		return TutorReply{}, errTutor
+		return TutorReply{}, ErrTutorResponse
 	}
 	return reply, nil
 }

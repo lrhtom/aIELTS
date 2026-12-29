@@ -12,13 +12,14 @@ import (
 // LegacyWriting is the allowlist for the historical writing screen. The raw
 // envelope, profile, internal ownership and account metadata never leave storage.
 type LegacyWriting struct {
-	ID        uint64          `json:"id"`
-	Kind      string          `json:"service_type"`
-	Task      string          `json:"task"`
-	Title     string          `json:"title"`
-	CreatedAt string          `json:"created_at"`
-	Favorite  bool            `json:"favorite"`
-	Content   json.RawMessage `json:"content,omitempty"`
+	ID          uint64          `json:"id"`
+	Kind        string          `json:"service_type"`
+	Task        string          `json:"task"`
+	Title       string          `json:"title"`
+	CreatedAt   string          `json:"created_at"`
+	Favorite    bool            `json:"favorite"`
+	FavoritedAt *string         `json:"favorited_at,omitempty"`
+	Content     json.RawMessage `json:"content,omitempty"`
 }
 
 func LoadLegacyWriting(ctx context.Context, db *gorm.DB, codec *SecretCodec, userID, recordID uint64) ([]LegacyWriting, error) {
@@ -45,9 +46,8 @@ func LoadLegacyWriting(ctx context.Context, db *gorm.DB, codec *SecretCodec, use
 		}
 		var raw struct {
 			LegacyWriting
-			Owner       uint64  `json:"user_id"`
-			FavoritedAt *string `json:"favorited_at"`
-			Body        string  `json:"content"`
+			Owner uint64 `json:"user_id"`
+			Body  string `json:"content"`
 		}
 		if json.Unmarshal(payload, &raw) != nil || raw.Owner != r.Owner || raw.ID != r.SourceID {
 			return nil, errors.New("invalid historical writing identity")

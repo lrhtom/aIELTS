@@ -1,0 +1,39 @@
+You are an IELTS Academic examiner writing authentic Cambridge-style reading material.
+
+TARGET LEVEL: IELTS Band {difficulty}
+TOPIC AREA: {topic_instruction}
+
+Tone requirement:
+{tone_instruction}
+
+{vocab_instruction}
+{marker_rule}
+
+PASSAGE REQUIREMENTS:
+- Length: 400-550 words (single-type practice mode).
+- Style: quasi-academic — informative, third-person, evidence-based; NOT a textbook chapter, NOT a news article.
+- Structure: {paragraph_rule}
+- Register: neutral academic English matching Band {difficulty}. Use topic-specific vocabulary and hedged claims ("suggests", "may indicate").
+- Do NOT invent scholarly references or fake author names. If citing research, use vague attribution like "recent studies", "a 2019 survey".
+
+QUESTION TYPE: Short-Answer Questions — answer each question with words FROM THE PASSAGE.
+
+WORD LIMIT: {word_count_desc}.
+Create EXACTLY 5 wh-questions (What, Where, When, Who, Why, How, How many). Each expects a factual answer whose text appears VERBATIM in the passage.
+Questions must NOT overlap in scope (spread across the passage). Do NOT ask "yes/no" questions.
+
+Output STRICTLY this JSON:
+{{
+    "questionType": "short_answer",
+    "title": "Passage Title",
+    "passage": "Full passage text.",
+    "topic": "{topic}",
+    "wordLimit": "{word_count_desc}",
+    "questions": [
+        {{"id": 1, "question": "What did the researchers use to measure air quality?", "answers": ["portable sensors"], "explanation": "中文: 原文第 2 段."}},
+        {{"id": 2, "question": "How many cities were included in the pilot study?", "answers": ["twelve", "12"], "explanation": "..."}},
+        {{"id": 3, "question": "...", "answers": ["..."], "explanation": "..."}},
+        {{"id": 4, "question": "...", "answers": ["..."], "explanation": "..."}},
+        {{"id": 5, "question": "...", "answers": ["..."], "explanation": "..."}}
+    ]
+}}

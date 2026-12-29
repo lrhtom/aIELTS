@@ -1,38 +1,21 @@
-# 小 A 老师的上下文管理
+# 小 A 老师的上下文管理 / Tutor context
 
-## 已实现的预算
+## 用量与窗口 / Token budget
 
-总窗口为 100K，1K 等于 1,000 tokens。每轮最多使用 90K 输入，预留 10K 给模型输出。输入预算包含系统提示、工具描述、本次提问和历史对话。进度条展示最近一轮的总用量，不累加各轮账单。
+上下文窗口共 256,000 tokens。每次生成预留最多 100,000 tokens，输入最多 156,000 tokens，包含系统指令、工具描述、当前问题和历史记录。进度条显示最近一轮的用量，优先采用服务商返回的数字。服务商没有返回用量时使用本地估算。模型本身可能有更低的限制。
 
-发送前使用本地 O200k 分词器估算，先保留当前问题，再从最近的完整问答向前选取。若同一模型上一次报告的用量高于估算，按较高值折算历史。不同服务商的分词规则、工具开销和实际模型上限可能有差异。生成期间以及服务商不返回用量时会标明估算。已完成的旧消息仍可在页面查阅，但被移出窗口的内容不会随请求发送。
+The 256,000-token window reserves up to 100,000 tokens for generation. The remaining 156,000 cover instructions, tool definitions, the current question and history. The meter uses the latest turn's reported usage when available and a local estimate otherwise. Individual models may impose lower limits.
 
-## 单轮查询与续答
+## 历史记录 / History
 
-小 A 优先逐次查询。模型在一次响应中提出多个查询时，后端先校验整批请求，再按顺序执行只读查询。同一批只能包含只读查询，或只包含需要确认的学习修改。查询和写入混合、夹带付费请求或重复写入时整批拒绝。后端验证权限，将查询结果作为与本次调用配对的工具消息发回所选模型。模型可以继续查询或直接回答。连续重复的相同查询不会再读一遍。查询及重试总计最多 10 次，到上限后只允许总结。每次续答前都会复核会话和模型、预留额度，并将新增消息计入输入预算。
+服务端按用户和会话隔离上下文。发送前保留当前问题，从最近的完整问答往前选取。超出预算的旧消息不会随本次请求发送。窗口只保留用户问题和最终答复。
 
-学习计划以当前用户的学习区为准，今日进度按计划页的同一规则统计。浏览器每次最多返回 15 条记录，普通查询上限为 24,000 字节。要求评价或详读计划时，另附词表、释义、例句和复习情况等，上限为 128,000 字节。超过上限会标记截断，并要求模型说明范围。会话检索仅使用当前对话。原始工具消息和模型中间推理只用于当前轮次，长期对话窗口仅保存用户问题和最终答复。最终答复可能包含所查询的数值。
+The server scopes history to the account and conversation. It keeps the new question and selects the most recent complete question and answer pairs that fit. Older pairs are omitted from the request. Only questions and final replies enter the conversation window.
 
-## 操作进度和批量确认
+## 任务与重试 / Actions and retries
 
-前端根据当前会话和轮次的状态事件显示读取、策划、编辑、批改等进度。状态事件不包含工具名称、参数或结果。等待用户确认时不显示正在写入。取消、断开连接或完成后清除状态。
+查询结果交由模型整理。前端展示读取、编辑和批改等步骤。生成练习和批改走 Workflow，服务端检查授权及额度。可恢复的失败最多重试 10 次。授权失效或结果不明确时，先核对状态，避免重复写入或扣费。
 
-批量学习修改始终需要一次明确确认，自动新增设置仅适用于单项操作。新增学习计划每次最多包含 20 个不同词条。应用时先在当前账号学习区的副本上验证所有修改，全部通过后再一起更新本地状态，并沿用学习区的同步机制。页面确认本地修改成功时，不代表跨设备同步已经结束。
+The model receives query results and composes a reply. Progress events identify the current action. Practice generation and grading use workflows with server-side authorization and budget checks. Recoverable failures allow up to ten retries. An expired authorization or uncertain outcome requires a state check before another write or charge.
 
-## Codex 的公开实现
-
-- [阈值计算](https://github.com/openai/codex/blob/main/codex-rs/protocol/src/openai_models.rs)在已知上下文窗口时将自动压缩阈值限制在窗口的 90% 以内。[配置说明](https://developers.openai.com/codex/config-reference/)列出了模型自动压缩阈值与计数范围。
-- [本地压缩流程](https://github.com/openai/codex/blob/main/codex-rs/core/src/compact.rs)生成摘要，按预算从最近的用户消息向前保留原文，其中用户消息的基础预算为 20K。压缩请求自身超窗时可以先移除最早的输入项再试。[命令说明](https://developers.openai.com/codex/cli/slash-commands/)提供手动 `/compact`。
-- [远端压缩流程](https://github.com/openai/codex/blob/main/codex-rs/core/src/compact_remote_v2.rs)会区分成功收到响应与实际采用摘要。[OpenAI Responses 压缩接口](https://developers.openai.com/api/docs/guides/compaction/)可返回不透明的压缩项。当前项目用 Chat Completions，不能假定所有模型都支持该接口。
-
-## 建议的滚动摘要方案（尚未启用）
-
-| 触发条件 | 处理方式 |
-| --- | --- |
-| 预计下一轮输入低于 80K | 按需保留原文，不额外调用摘要模型。 |
-| 预计输入达到 80K，或用户主动选择压缩 | 优先保留当前题目、学生作文原文、评分依据、最新要求及最近问答。以约 40K 原文为目标，较早内容与上一版摘要合并为一份不超过 4K 的新摘要。 |
-| 加入新问题后超过 90K | 按完整问答移出最早的非必需内容。若本次提问和必须保留的材料本身过大，提示分段，保留草稿。 |
-| 摘要生成失败、断流或校验失败 | 不覆盖已有摘要或原始记录。当前轮仍按 90K 预算筛选原文，提示用户可能缺少早期信息。 |
-
-摘要按用户和会话隔离，记录目标分、考试日期、题目引用、已确认的成绩、反复出现的错误及下一步。区分学生自述、模型建议与实际批改分数。评分时始终取对应作文原文，禁止从摘要重建学生答案。将摘要当作历史资料，不赋予其工具授权。
-
-每份摘要标记已覆盖的最后一条消息及会话版本。只有生成成功、结构校验通过且版本未变化时才替换旧摘要，避免重复压缩同一段历史。摘要调用单独计量，不自动重发学生原问题。以上 80K、40K、4K 均为本项目建议值。
+[窗口管理 / Window](../internal/ielts/tutor_context.go) · [生成限制 / Generation](../internal/ielts/model.go) · [重试 / Retries](../internal/web/tutor_retry.go)

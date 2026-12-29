@@ -1,3 +1,4 @@
+import { papers } from './papers';
 import { practiceId, writingPath } from './bank';
 import type {
   ExtendedSiteState as Site,
@@ -16,15 +17,17 @@ export function sourceFor(site: Site, skill: Skill, id: string, paper: boolean) 
   const key = id.slice(3);
   if (skill === 'reading' || skill === 'listening') {
     const rows = skill === 'reading' ? site.readingPassages : site.listeningSections;
-    return rows
-      .filter((row) => (paper ? row.paperId === key : practiceId(row) === key))
-      .map((row) => {
+    // Built-in papers are immutable catalog entries and have no personal paperId.
+    const selected: (ReadingPassageData | ListeningSectionData)[] = id === 'tp:' + skill
+      ? papers[skill].parts
+      : rows.filter((row) => (paper ? row.paperId === key : practiceId(row) === key));
+    return selected.map((row) => {
         const { title, questions } = row;
         const clean = questions.map(({ id: _, ...question }) => question);
         if ('paragraphs' in row)
           return { title, questions: clean, label: row.label, paragraphs: row.paragraphs };
-        const { number, scenario, transcript, formRows, mapLabels } = row;
-        return { title, questions: clean, number, scenario, transcript, formRows, mapLabels };
+        const { number, scenario, transcript, hasMap, formRows, mapLabels, mapFeatures } = row;
+        return { title, questions: clean, number, scenario, transcript, hasMap, formRows, mapLabels, mapFeatures };
       });
   }
   if (skill === 'speaking') {

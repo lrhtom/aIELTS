@@ -1,3 +1,4 @@
+import { lessonText as labels } from '../../../i18n/lessonHistory';
 import { createLessonGenerator } from './lessonGenerator';
 import { localeStore } from '../../../i18n';
 import * as View from '../../../react/view';
@@ -17,7 +18,10 @@ const WritingTeacherSetupPage = View.component<ViewProps>(function WritingTeache
   const kind = View.computed(() =>
     routeStore.value.path === '/writing/task1-ai-teacher' ? 'task1' : 'task2',
   );
+  const resuming = View.computed(() => !!routeStore.value.query.resume);
   const zh = View.computed(() => localeStore.value.startsWith('zh'));
+  const customStance = View.state(false);
+  const stances = ['positive', 'negative', 'both'] as const;
   const {
     lessonTopic,
     imageBase64,
@@ -72,7 +76,7 @@ const WritingTeacherSetupPage = View.component<ViewProps>(function WritingTeache
           <span>{s.value.topic}</span>
           <textarea
             rows={4}
-            disabled={busy.value}
+            disabled={busy.value || resuming.value}
             maxLength={2000}
             onKeyDown={(event) => {
               if (event.ctrlKey && event.key === 'Enter') void generateLesson();
@@ -90,7 +94,7 @@ const WritingTeacherSetupPage = View.component<ViewProps>(function WritingTeache
               <button
                 type="button"
                 key={prompt}
-                disabled={busy.value}
+                disabled={busy.value || resuming.value}
                 className="site-list-row"
                 style={{ textAlign: 'left', lineHeight: 1.6, whiteSpace: 'normal' }}
                 onClick={() => (lessonTopic.value = prompt)}
@@ -104,31 +108,47 @@ const WritingTeacherSetupPage = View.component<ViewProps>(function WritingTeache
           <WritingImage
             value={imageBase64.value}
             update={(v) => (imageBase64.value = v)}
-            disabled={busy.value}
+            disabled={busy.value || resuming.value}
             processing={processing.value}
             bind_processing={(__next) => {
               processing.value = __next;
             }}
           />
         ) : (
-          <label className="site-field">
-            <span>{w.value.viewpoint}</span>
-            <textarea
-              rows={3}
-              disabled={busy.value}
-              maxLength={1200}
-              value={viewpoint.value ?? ''}
-              onInput={(__event) => {
-                viewpoint.value = View.inputValue(__event.currentTarget, viewpoint.value);
-              }}
-            />
-          </label>
+          <fieldset disabled={busy.value || resuming.value}
+            style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+            <legend style={{ marginBottom: 8 }}>{w.value.viewpoint}</legend>
+            <div className="site-row">
+              {(['', ...stances, 'custom'] as const).map((stance) => {
+                const free = customStance.value || (!!viewpoint.value && !stances.some((item) => item === viewpoint.value));
+                const active = stance === 'custom' ? free : !free && viewpoint.value === stance;
+                return (
+                  <button type="button" key={stance} aria-pressed={active}
+                    className={'site-btn sm' + (active ? ' primary' : '')}
+                    onClick={() => {
+                      if (active) return;
+                      customStance.value = stance === 'custom';
+                      viewpoint.value = customStance.value ? '' : stance;
+                    }}>
+                    {stance === '' ? f.value.viewpointNone : f.value[stance]}
+                  </button>
+                );
+              })}
+            </div>
+            {(customStance.value || (!!viewpoint.value && !stances.some((item) => item === viewpoint.value))) && (
+              <label className="site-field">
+                <span>{f.value.custom}</span>
+                <textarea rows={3} maxLength={1200} value={viewpoint.value}
+                  onChange={(event) => viewpoint.value = event.currentTarget.value} />
+              </label>
+            )}
+          </fieldset>
         )}
         <label className="site-field">
           <span>{w.value.instructions}</span>
           <textarea
             rows={3}
-            disabled={busy.value}
+            disabled={busy.value || resuming.value}
             maxLength={1500}
             value={customInstructions.value ?? ''}
             onInput={(__event) => {
@@ -143,7 +163,7 @@ const WritingTeacherSetupPage = View.component<ViewProps>(function WritingTeache
           className="site-btn primary"
         >
           <WandSparkles size={15} />
-          {s.value.generateLesson}
+          {resuming.value ? labels.value.resume : s.value.generateLesson}
         </button>
       </div>
     </section>
