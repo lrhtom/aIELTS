@@ -11,7 +11,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"git.nite07.com/nite/engram/internal/api"
+	"github.com/lrhtom/aIELTS_backend/internal/api"
 )
 
 const (

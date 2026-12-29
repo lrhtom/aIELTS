@@ -14,7 +14,15 @@ import (
 type Kind string
 
 // MetadataFieldName is the one field reserved for per-note capability data.
-const MetadataFieldName = "engram_meta"
+const MetadataFieldName = "aielts_meta"
+
+// Existing rows store values by immutable field ID. Recognize the previous name
+// on read without changing IDs, exposing private JSON, or adding a second field.
+const previousMetadataFieldName = "engram_meta"
+
+func IsMetadataField(name string) bool {
+	return name == MetadataFieldName || name == previousMetadataFieldName
+}
 
 const (
 	KindNormal Kind = "normal"
@@ -75,8 +83,8 @@ type Field struct {
 
 // Template is one card template. ID is opaque and stable in the same way as
 // Field.ID. The browser fields drive the note type's appearance in Anki's card
-// browser; engram stores and round-trips them but renders nothing from them,
-// because engram has no card browser view.
+// browser; aIELTS stores and round-trips them but renders nothing from them,
+// because aIELTS has no card browser view.
 type Template struct {
 	ID              string      `json:"id"`
 	Name            string      `json:"name"`
@@ -173,10 +181,14 @@ func (c Config) Validate() error {
 		if strings.TrimSpace(field.Name) == "" {
 			return validationError(RuleEmptyFieldName, "field %d has an empty name", i+1)
 		}
-		if _, exists := fieldNames[field.Name]; exists {
+		key := field.Name
+		if IsMetadataField(key) {
+			key = MetadataFieldName
+		}
+		if _, exists := fieldNames[key]; exists {
 			return validationError(RuleDuplicateFieldName, "duplicate field name %q", field.Name)
 		}
-		fieldNames[field.Name] = struct{}{}
+		fieldNames[key] = struct{}{}
 	}
 
 	templateIDs := make(map[string]struct{}, len(c.Templates))
@@ -215,7 +227,7 @@ func (c Config) Validate() error {
 				case tokenOpenConditional, tokenOpenNegated, tokenCloseConditional:
 					name = strings.TrimSpace(token.body)
 				}
-				if name == MetadataFieldName {
+				if IsMetadataField(name) {
 					return validationError(RuleMetadataTemplate, "template %q references metadata field", template.Name)
 				}
 			}

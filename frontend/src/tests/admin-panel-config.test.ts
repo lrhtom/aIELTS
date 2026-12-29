@@ -14,7 +14,7 @@ import { routes } from '../lib/router/routes';
 const settings: AdminSettingsResponse = {
   sections: [
     { name: 'general', rows: [
-      { key: 'site.name', value: 'Engram', source: 'default', editable: true, sensitive: false, configured: false },
+      { key: 'site.name', value: 'aIELTS', source: 'default', editable: true, sensitive: false, configured: false },
       { key: 'site.default_locale', value: 'zh-CN', source: 'db', editable: true, sensitive: false, configured: false },
     ] },
     { name: 'media', rows: [
@@ -40,7 +40,7 @@ const smtp: AdminSMTPResponse = {
 };
 
 const oidc: AdminOIDCResponse = {
-  enabled: true, issuer: 'https://idp.example.com', client_id: 'engram', secret_configured: true,
+  enabled: true, issuer: 'https://idp.example.com', client_id: 'aielts', secret_configured: true,
   redirect_uri: 'https://app.example.com/auth/oidc/callback', scopes: 'openid email',
   claim_subject: 'sub', claim_email: 'email', claim_name: 'name', claim_email_verified: 'email_verified',
   identities: [

@@ -15,9 +15,9 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
-	"git.nite07.com/nite/engram/internal/auth"
-	"git.nite07.com/nite/engram/internal/dbtest"
-	"git.nite07.com/nite/engram/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/auth"
+	"github.com/lrhtom/aIELTS_backend/internal/dbtest"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
 // Exercises the full HTTP handler stack with 50 distinct signed sessions.

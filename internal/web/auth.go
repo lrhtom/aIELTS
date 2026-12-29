@@ -12,15 +12,15 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
-	"git.nite07.com/nite/engram/internal/auth"
-	"git.nite07.com/nite/engram/internal/i18n"
-	"git.nite07.com/nite/engram/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/auth"
+	"github.com/lrhtom/aIELTS_backend/internal/i18n"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
 // registerAuthRoutes mounts the auth routes.
 //
 // Skipped outright when dependencies are not wired up (e.g. M0-stage tests only construct DB/Logger), keeping New usable;
-// see cmd/engram for the production wiring, which must explicitly provide Accounts, Sessions and Users.
+// see cmd/aielts for the production wiring, which must explicitly provide Accounts, Sessions and Users.
 func (s *Server) registerAuthRoutes(router *gin.Engine) {
 	if s.accounts == nil || s.sessions == nil || s.users == nil {
 		return

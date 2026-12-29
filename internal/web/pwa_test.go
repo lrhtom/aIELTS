@@ -9,7 +9,7 @@ import (
 	"testing/fstest"
 	"time"
 
-	"git.nite07.com/nite/engram/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
 // swAssetList parses the STATIC_ASSETS array out of the generated service worker script.
@@ -173,12 +173,12 @@ func TestManifestNamePrefersSettings(t *testing.T) {
 		t.Fatalf("default manifest name is empty")
 	}
 
-	row := store.Setting{Key: "site.name", Value: `"Custom Engram"`, UpdatedAt: time.Now()}
+	row := store.Setting{Key: "site.name", Value: `"Custom aIELTS"`, UpdatedAt: time.Now()}
 	if err := db.Create(&row).Error; err != nil {
 		t.Fatalf("seed setting: %v", err)
 	}
-	if got := manifestName(t, srv); got != "Custom Engram" {
-		t.Errorf("manifest name = %q, want settings value %q", got, "Custom Engram")
+	if got := manifestName(t, srv); got != "Custom aIELTS" {
+		t.Errorf("manifest name = %q, want settings value %q", got, "Custom aIELTS")
 	}
 }
 

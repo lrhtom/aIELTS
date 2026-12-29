@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"git.nite07.com/nite/engram/frontend"
+	"github.com/lrhtom/aIELTS_backend/frontend"
 )
 
 // This file holds the acceptance tests: one fixed set of security headers is mounted on every route, and the CSP has been switched from Report-Only to
@@ -175,7 +175,7 @@ func TestSecurityHeadersCSPHashMatchesRenderedThemeBootstrap(t *testing.T) {
 	csp := rec.Header().Get(wantCSPHeader)
 
 	body := rec.Body.String()
-	const open = `<script>(function(){var s;try{s=localStorage.getItem("engram-theme")`
+	const open = `<script>(function(){var s;try{s=localStorage.getItem("aielts-theme")`
 	start := strings.Index(body, open)
 	if start < 0 {
 		t.Fatal("rendered page has no inline theme bootstrap <script>")

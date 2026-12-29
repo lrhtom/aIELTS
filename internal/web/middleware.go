@@ -6,8 +6,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"golang.org/x/text/language"
 
-	"git.nite07.com/nite/engram/internal/auth"
-	"git.nite07.com/nite/engram/internal/i18n"
+	"github.com/lrhtom/aIELTS_backend/internal/auth"
+	"github.com/lrhtom/aIELTS_backend/internal/i18n"
 )
 
 // SessionUserLocale is the default implementation of Deps.UserLocale: it takes the UI language from the resolved session user.

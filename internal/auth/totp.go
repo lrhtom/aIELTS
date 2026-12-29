@@ -15,7 +15,7 @@ import (
 	"github.com/pquerna/otp"
 	"github.com/pquerna/otp/totp"
 
-	"git.nite07.com/nite/engram/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
 // This file is the TOTP business layer: generating the secret, encrypting it into storage, verifying codes, one-time recovery codes, disabling.
@@ -26,7 +26,7 @@ import (
 
 const (
 	// DefaultTOTPIssuer is the issuer name shown in authenticator apps (the project's official name).
-	DefaultTOTPIssuer = "Engram"
+	DefaultTOTPIssuer = "aIELTS"
 	// totpPeriod and totpSkew: 30 seconds per step, allowing one step of drift either way (client clock skew).
 	totpPeriod = 30
 	totpSkew   = 1

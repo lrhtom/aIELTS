@@ -2086,7 +2086,7 @@
     "securitySchemes": {
       "session": {
         "type": "apiKey",
-        "name": "engram_session",
+        "name": "aielts_session",
         "in": "cookie"
       }
     },

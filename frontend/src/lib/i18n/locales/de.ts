@@ -1848,7 +1848,7 @@ export const de: LocaleCatalog = {
   'package.import.url_placeholder': 'https://example.com/deck.apkg',
   'dropzone.import_hint': 'Akzeptiert .zip und .apkg',
   // ---- M20-1: Cloze alternative wordings & metadata ----
-  'package.report.reserved_prefix_notice': 'Feldnamen, die mit engram_ beginnen, wurden als gewöhnliche Felder importiert.',
+  'package.report.reserved_prefix_notice': 'Feldnamen, die mit aielts_ beginnen, wurden als gewöhnliche Felder importiert.',
   'package.report.reserved_prefix_fields': 'Felder mit reserviertem Präfix',
   'review.graded.canonical_label': 'Textantwort',
   'review.graded.also_accepted': 'Auch akzeptiert',
@@ -1887,8 +1887,8 @@ export const de: LocaleCatalog = {
   'note_edit.cloze_alternatives.err_reassociate_invalid_source': 'Dieser nicht zugeordnete Eintrag enthält ungültige Daten und kann nicht neu zugeordnet werden. Entfernen Sie ihn ausdrücklich, wenn Sie ihn nicht mehr brauchen.',
   'note_edit.cloze_alternatives.unlinked_invalid_group_warning': 'Diese nicht zugeordnete Lückennummer enthält ungültige Daten. Sie bleibt erhalten, bis sie ausdrücklich entfernt wird.',
   // ---- M20-3: built-in metadata field and the package export switch ----
-  'package.export.include_engram_meta': 'Lückentext-Alternativen einschließen',
-  'package.export.include_engram_meta_hint': 'Wenn aus, trägt das Paket keine Lückentext-Alternativen, und beim erneuten Import in aIELTS lassen sie sich nicht wiederherstellen.',
+  'package.export.include_aielts_meta': 'Lückentext-Alternativen einschließen',
+  'package.export.include_aielts_meta_hint': 'Wenn aus, trägt das Paket keine Lückentext-Alternativen, und beim erneuten Import in aIELTS lassen sie sich nicht wiederherstellen.',
   'notetype.fields.meta_locked': 'Integriertes Feld: Name und Optionen sind fest, und es speichert Lückentext-Alternativen.',
   // ---- M21-1: deck card preview ----
   'deck.preview.open': 'Karten in der Vorschau',

@@ -3,7 +3,7 @@ package answer
 import (
 	"testing"
 
-	"git.nite07.com/nite/engram/internal/notetype"
+	"github.com/lrhtom/aIELTS_backend/internal/notetype"
 )
 
 // TestIsMachineGradedAsksTheControl pins the optional interface: the control,

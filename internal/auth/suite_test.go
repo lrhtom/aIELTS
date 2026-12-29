@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"git.nite07.com/nite/engram/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
 // This file gathers the negative auth cases: it collects the five kinds of "should have been rejected" scenario — CSRF, registration policy, identity linking, session revocation

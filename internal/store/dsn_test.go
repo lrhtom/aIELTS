@@ -15,11 +15,11 @@ func TestSQLiteDBPath(t *testing.T) {
 		dsn  string
 		want string
 	}{
-		{"plain relative", "data/engram.db", "data/engram.db"},
-		{"plain absolute", "/var/lib/engram/db.sqlite", "/var/lib/engram/db.sqlite"},
-		{"file uri", "file:data/engram.db", "data/engram.db"},
-		{"file uri with params", "file:data/engram.db?_pragma=busy_timeout(5000)", "data/engram.db"},
-		{"plain with params", "data/engram.db?cache=shared", "data/engram.db"},
+		{"plain relative", "data/aielts.db", "data/aielts.db"},
+		{"plain absolute", "/var/lib/aielts/db.sqlite", "/var/lib/aielts/db.sqlite"},
+		{"file uri", "file:data/aielts.db", "data/aielts.db"},
+		{"file uri with params", "file:data/aielts.db?_pragma=busy_timeout(5000)", "data/aielts.db"},
+		{"plain with params", "data/aielts.db?cache=shared", "data/aielts.db"},
 		{"memory colon", ":memory:", ""},
 		{"file memory", "file::memory:?cache=shared", ""},
 		{"mode memory", "file:memdb1?mode=memory&cache=shared", ""},
@@ -39,7 +39,7 @@ func TestSQLiteDBPath(t *testing.T) {
 func TestOpenSQLiteCreatesMissingParentDir(t *testing.T) {
 	base := t.TempDir()
 	// deliberately nest one more level of non-existent directory to verify that MkdirAll creates recursively.
-	dbPath := filepath.Join(base, "nested", "deeper", "engram.db")
+	dbPath := filepath.Join(base, "nested", "deeper", "aielts.db")
 
 	db, err := Open("sqlite", dbPath)
 	if err != nil {
@@ -74,7 +74,7 @@ func TestOpenSQLiteCreatesMissingParentDir(t *testing.T) {
 // TestOpenSQLiteFileURICreatesMissingParentDir covers the file: URI shape with parameters.
 func TestOpenSQLiteFileURICreatesMissingParentDir(t *testing.T) {
 	base := t.TempDir()
-	dbPath := filepath.Join(base, "uri", "engram.db")
+	dbPath := filepath.Join(base, "uri", "aielts.db")
 	dsn := "file:" + dbPath + "?_pragma=busy_timeout(5000)"
 
 	db, err := Open("sqlite", dsn)
@@ -100,7 +100,7 @@ func TestOpenSQLiteParentIsFileErrorIsClear(t *testing.T) {
 	if err := os.WriteFile(notDir, []byte("x"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	dbPath := filepath.Join(notDir, "engram.db")
+	dbPath := filepath.Join(notDir, "aielts.db")
 
 	_, err := Open("sqlite", dbPath)
 	if err == nil {

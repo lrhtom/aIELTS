@@ -9,10 +9,10 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"git.nite07.com/nite/engram/internal/api"
-	"git.nite07.com/nite/engram/internal/auth"
-	"git.nite07.com/nite/engram/internal/i18n"
-	"git.nite07.com/nite/engram/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/api"
+	"github.com/lrhtom/aIELTS_backend/internal/auth"
+	"github.com/lrhtom/aIELTS_backend/internal/i18n"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
 // apiLoginRequest is the request body for /api/v1/auth/login (accepts JSON and form input).
@@ -227,7 +227,7 @@ type apiRegistrationInfoResponse struct {
 //
 // The registration page calls it before rendering the form: when submitting the registration form on this visit would be allowed it shows no notice, and when it would be rejected it states the reason outright,
 // rather than letting the visitor fill in the whole form only to be rejected with 403.
-// With no active administrator, aIELTS requires /setup. Engram also supports bootstrapping
+// With no active administrator, aIELTS requires /setup. The server also supports bootstrapping
 // via registration. Both modes recheck the policy on submission.
 func (s *Server) apiRegistrationInfo(c *gin.Context) {
 	ctx := c.Request.Context()

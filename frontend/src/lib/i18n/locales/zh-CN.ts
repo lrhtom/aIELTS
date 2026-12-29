@@ -1846,7 +1846,7 @@ export const zhCN: LocaleCatalog = {
   'package.import.url_placeholder': 'https://example.com/deck.apkg',
   'dropzone.import_hint': '支持 .zip 与 .apkg',
   // ---- M20-1: Cloze alternative wordings & metadata ----
-  'package.report.reserved_prefix_notice': '字段名以 engram_ 开头，已按普通字段导入。',
+  'package.report.reserved_prefix_notice': '字段名以 aielts_ 开头，已按普通字段导入。',
   'package.report.reserved_prefix_fields': '保留前缀字段',
   'review.graded.canonical_label': '正文答案',
   'review.graded.also_accepted': '也接受',
@@ -1885,8 +1885,8 @@ export const zhCN: LocaleCatalog = {
   'note_edit.cloze_alternatives.err_reassociate_invalid_source': '此未关联条目包含损坏数据，无法重新关联。如不再需要，可手动移除。',
   'note_edit.cloze_alternatives.unlinked_invalid_group_warning': '此未关联填空序号包含损坏数据，手动移除前将予以保留。',
   // ---- M20-3: built-in metadata field and the package export switch ----
-  'package.export.include_engram_meta': '包含填空备选答案',
-  'package.export.include_engram_meta_hint': '关闭后导出包不含填空备选答案，重新导入 aIELTS 时无法恢复。',
+  'package.export.include_aielts_meta': '包含填空备选答案',
+  'package.export.include_aielts_meta_hint': '关闭后导出包不含填空备选答案，重新导入 aIELTS 时无法恢复。',
   'notetype.fields.meta_locked': '系统内置字段：名称与选项固定，用于保存填空备选答案。',
   // ---- M21-1: deck card preview ----
   'deck.preview.open': '预览卡片',

@@ -2,10 +2,10 @@ package web
 
 import (
 	"encoding/json"
-	"git.nite07.com/nite/engram/internal/api"
-	"git.nite07.com/nite/engram/internal/ielts"
-	"git.nite07.com/nite/engram/internal/store"
 	"github.com/gin-gonic/gin"
+	"github.com/lrhtom/aIELTS_backend/internal/api"
+	"github.com/lrhtom/aIELTS_backend/internal/ielts"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 	"gorm.io/gorm/clause"
 	"strings"
 )

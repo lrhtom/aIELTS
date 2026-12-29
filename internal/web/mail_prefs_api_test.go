@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"git.nite07.com/nite/engram/internal/auth"
-	"git.nite07.com/nite/engram/internal/mail"
-	"git.nite07.com/nite/engram/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/auth"
+	"github.com/lrhtom/aIELTS_backend/internal/mail"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
 // This file is the end-to-end evidence for the SPA mail notification preference API (internal/web/mail_prefs_api.go):

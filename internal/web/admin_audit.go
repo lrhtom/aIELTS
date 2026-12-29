@@ -9,8 +9,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"git.nite07.com/nite/engram/internal/reviewday"
-	"git.nite07.com/nite/engram/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/reviewday"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
 // Query parsing for admin panel audit search.

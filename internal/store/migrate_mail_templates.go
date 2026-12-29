@@ -6,7 +6,7 @@ import (
 
 	"gorm.io/gorm"
 
-	"git.nite07.com/nite/engram/internal/mailstyle"
+	"github.com/lrhtom/aIELTS_backend/internal/mailstyle"
 )
 
 // convertMailTemplatesToHTML is migration 0014: it rewrites every stored mail template from Markdown

@@ -9,8 +9,8 @@ import (
 
 	"gorm.io/gorm"
 
-	"git.nite07.com/nite/engram/internal/dbtest"
-	"git.nite07.com/nite/engram/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/dbtest"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
 // testDB opens a temporary SQLite database and migrates every model (mail_outbox included).

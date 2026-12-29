@@ -13,8 +13,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/pquerna/otp/totp"
 
-	"git.nite07.com/nite/engram/internal/auth"
-	"git.nite07.com/nite/engram/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/auth"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
 // postJSON issues a POST JSON request with Headers and Cookies.
@@ -381,7 +381,7 @@ func TestLogin_TOTPChallenge(t *testing.T) {
 		t.Errorf("expected authenticated=false before second factor")
 	}
 
-	// Verify no session cookie was issued, but an engram_totp_pending cookie was
+	// Verify no session cookie was issued, but an aielts_totp_pending cookie was
 	if findCookie(rec, srv.sessions.CookieName()) != nil {
 		t.Errorf("session cookie must NOT be issued on TOTP first factor")
 	}

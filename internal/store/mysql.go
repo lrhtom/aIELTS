@@ -52,7 +52,7 @@ func syncMySQL(ctx context.Context, db *gorm.DB, migrations []Migration) (int, e
 	var count int
 	err := db.WithContext(ctx).Connection(func(conn *gorm.DB) error {
 		var acquired int
-		const lock = "SHA2(CONCAT('engram-sync:', DATABASE()), 256)"
+		const lock = "SHA2(CONCAT('aielts-sync:', DATABASE()), 256)"
 		if err := conn.Raw("SELECT GET_LOCK(" + lock + ", 60)").Scan(&acquired).Error; err != nil {
 			return fmt.Errorf("lock MySQL schema: %w", err)
 		}

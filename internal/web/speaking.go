@@ -4,9 +4,9 @@ import (
 	"errors"
 	"io"
 
-	"git.nite07.com/nite/engram/internal/api"
-	"git.nite07.com/nite/engram/internal/ielts"
 	"github.com/gin-gonic/gin"
+	"github.com/lrhtom/aIELTS_backend/internal/api"
+	"github.com/lrhtom/aIELTS_backend/internal/ielts"
 )
 
 // runWorkflow has already checked the session, CSRF token and model budget.

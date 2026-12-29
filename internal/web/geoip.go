@@ -3,7 +3,7 @@ package web
 import (
 	"strings"
 
-	"git.nite07.com/nite/engram/internal/geoip"
+	"github.com/lrhtom/aIELTS_backend/internal/geoip"
 )
 
 // GeoLocator resolves an IP address to a display location. It is defined at the consumer so

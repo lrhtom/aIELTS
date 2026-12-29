@@ -138,7 +138,7 @@ func TestNewErrorsOnEmptyOrMissingIndex(t *testing.T) {
 
 func TestIndexExcludesRetiredBundles(t *testing.T) {
 	srv := newRenderServer(t, nil)
-	for _, name := range []string{"card-frame.html", "edit-frame.html", "engram-mathjax"} {
+	for _, name := range []string{"card-frame.html", "edit-frame.html", "aielts-mathjax"} {
 		if _, ok := srv.shell.assets[name]; ok || strings.Contains(string(srv.shell.IndexHTML()), name) {
 			t.Errorf("unexpected bundle: %s", name)
 		}
@@ -160,7 +160,7 @@ func TestIndexVersionMetaFollowsSetVersion(t *testing.T) {
 
 	shell.SetVersion("v0.1.4")
 	got := string(shell.IndexHTML())
-	meta := `<meta name="engram-version" content="v0.1.4" />`
+	meta := `<meta name="aielts-version" content="v0.1.4" />`
 	if !strings.Contains(got, meta) {
 		t.Errorf("SetVersion did not inject %q into the index", meta)
 	}
@@ -185,7 +185,7 @@ func TestIndexVersionMetaFollowsSetVersion(t *testing.T) {
 func TestVersionMetaReachesShell(t *testing.T) {
 	srv := newRenderServer(t, nil, func(d *Deps) { d.Version = "v9.9.9" })
 	body := fetchShellBody(t, srv, "/", nil)
-	want := `<meta name="engram-version" content="v9.9.9" />`
+	want := `<meta name="aielts-version" content="v9.9.9" />`
 	if !strings.Contains(body, want) {
 		t.Errorf("SPA shell is missing %q: %s", want, snippet(body))
 	}

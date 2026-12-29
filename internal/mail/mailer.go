@@ -10,7 +10,7 @@ import (
 
 	"gorm.io/gorm"
 
-	"git.nite07.com/nite/engram/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
 // This file is the single path for an outgoing mail. Every sender (the web layer, the review reminder, the weekly digest)

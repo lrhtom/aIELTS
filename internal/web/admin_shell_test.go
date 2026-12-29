@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"testing"
 
-	"git.nite07.com/nite/engram/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
 // TestAdminRoutesDenyNonAdmin is the core acceptance test: create an ordinary user and access

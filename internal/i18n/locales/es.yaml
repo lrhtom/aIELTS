@@ -232,13 +232,13 @@
 - id: review.empty_card.notice
   translation: "Esta tarjeta está vacía. La limpieza de tarjetas vacías la elimina."
 - id: m20.metadata_template
-  translation: "Las plantillas no pueden hacer referencia al campo engram_meta."
+  translation: "Las plantillas no pueden hacer referencia al campo aielts_meta."
 - id: m20.reserved_prefix
-  translation: "Los nombres de campo que empiezan por engram_ están reservados, excepto engram_meta."
+  translation: "Los nombres de campo que empiezan por aielts_ están reservados, excepto aielts_meta."
 - id: m20.reserved_prefix_import
-  translation: "Los nombres de campo que empiezan por engram_ se importaron como campos normales."
+  translation: "Los nombres de campo que empiezan por aielts_ se importaron como campos normales."
 - id: m20.metadata_field_locked
-  translation: "El campo engram_meta es integrado y no se puede renombrar ni eliminar."
+  translation: "El campo aielts_meta es integrado y no se puede renombrar ni eliminar."
 - id: mail.study.reminder.subject
   translation: "Es hora de estudiar - {{.site}}"
 - id: mail.study.reminder.title

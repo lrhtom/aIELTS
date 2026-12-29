@@ -9,7 +9,7 @@ import (
 
 	"gorm.io/gorm"
 
-	"git.nite07.com/nite/engram/internal/notetype"
+	"github.com/lrhtom/aIELTS_backend/internal/notetype"
 )
 
 // seedDeck creates a deck owned by the given user (together with the preset it references) and returns the deck primary key.

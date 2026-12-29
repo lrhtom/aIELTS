@@ -1,5 +1,5 @@
 // Package answer is the answer-control registry. A control is the unit that
-// replaces one of engram's graded card kinds: it renders the input a card face
+// replaces one of aIELTS's graded card kinds: it renders the input a card face
 // shows at its type placeholder, renders the result breakdown on the back, and
 // grades the answer the learner submits.
 //
@@ -48,7 +48,7 @@ import (
 	"sort"
 	"strings"
 
-	"git.nite07.com/nite/engram/internal/notetype"
+	"github.com/lrhtom/aIELTS_backend/internal/notetype"
 )
 
 // Control is the interface an answer control implements. RenderFront and

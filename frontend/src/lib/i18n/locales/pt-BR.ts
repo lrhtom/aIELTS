@@ -1848,7 +1848,7 @@ export const ptBR: LocaleCatalog = {
   'package.import.url_placeholder': 'https://example.com/deck.apkg',
   'dropzone.import_hint': 'Aceita .zip e .apkg',
   // ---- M20-1: Cloze alternative wordings & metadata ----
-  'package.report.reserved_prefix_notice': 'Nomes de campo que começam com engram_ foram importados como campos comuns.',
+  'package.report.reserved_prefix_notice': 'Nomes de campo que começam com aielts_ foram importados como campos comuns.',
   'package.report.reserved_prefix_fields': 'Campos com prefixo reservado',
   'review.graded.canonical_label': 'Resposta em texto',
   'review.graded.also_accepted': 'Também aceito',
@@ -1887,8 +1887,8 @@ export const ptBR: LocaleCatalog = {
   'note_edit.cloze_alternatives.err_reassociate_invalid_source': 'Esta entrada desvinculada contém dados inválidos e não pode ser reassociada. Remova-a explicitamente se não precisar mais dela.',
   'note_edit.cloze_alternatives.unlinked_invalid_group_warning': 'Este número de cloze desvinculado contém dados inválidos. Ele é preservado até ser removido explicitamente.',
   // ---- M20-3: built-in metadata field and the package export switch ----
-  'package.export.include_engram_meta': 'Incluir alternativas de cloze',
-  'package.export.include_engram_meta_hint': 'Quando desativado, o pacote não leva alternativas de cloze e importá-lo de volta para o aIELTS não consegue restaurá-las.',
+  'package.export.include_aielts_meta': 'Incluir alternativas de cloze',
+  'package.export.include_aielts_meta_hint': 'Quando desativado, o pacote não leva alternativas de cloze e importá-lo de volta para o aIELTS não consegue restaurá-las.',
   'notetype.fields.meta_locked': 'Campo interno: seu nome e suas opções são fixos, e ele armazena alternativas de cloze.',
   // ---- M21-1: deck card preview ----
   'deck.preview.open': 'Visualizar cartões',

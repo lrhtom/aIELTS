@@ -9,8 +9,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"git.nite07.com/nite/engram/internal/auth"
-	"git.nite07.com/nite/engram/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/auth"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
 // This file is the web layer: the credential cookie for the login second step, and the app shell entry of the two-step verification management page.
@@ -20,7 +20,8 @@ import (
 
 const (
 	// totpPendingCookieName is the name of the short-lived credential cookie for "password passed, waiting for the second factor".
-	totpPendingCookieName = "engram_totp_pending"
+	totpPendingCookieName  = "aielts_totp_pending"
+	previousTOTPCookieName = "engram_totp_pending"
 	// totpPendingTTL is the lifetime of the second-step credential: the password is already verified, so the window must be short.
 	totpPendingTTL = 5 * time.Minute
 )
@@ -40,6 +41,7 @@ func (s *Server) registerTOTPRoutes(router *gin.Engine) {
 // setTOTPPendingCookie issues the second-step credential: the content is unreadable to the client (HttpOnly + HMAC signature).
 // No "account has TOTP enabled" marker is recorded here; the cookie only holds user_id and the expiry.
 func (s *Server) setTOTPPendingCookie(c *gin.Context, userID uint64) {
+	s.clearPreviousTOTPCookie(c)
 	exp := time.Now().Add(totpPendingTTL).Unix()
 	payload := fmt.Sprintf("%d.%d", userID, exp)
 	http.SetCookie(c.Writer, &http.Cookie{
@@ -55,8 +57,19 @@ func (s *Server) setTOTPPendingCookie(c *gin.Context, userID uint64) {
 
 // clearTOTPPendingCookie expires the second-step credential immediately (when login completes or the credential is invalid).
 func (s *Server) clearTOTPPendingCookie(c *gin.Context) {
+	s.clearPreviousTOTPCookie(c)
+	s.expireTOTPCookie(c, totpPendingCookieName)
+}
+
+func (s *Server) clearPreviousTOTPCookie(c *gin.Context) {
+	if _, err := c.Request.Cookie(previousTOTPCookieName); err == nil {
+		s.expireTOTPCookie(c, previousTOTPCookieName)
+	}
+}
+
+func (s *Server) expireTOTPCookie(c *gin.Context, name string) {
 	http.SetCookie(c.Writer, &http.Cookie{
-		Name:     totpPendingCookieName,
+		Name:     name,
 		Value:    "",
 		Path:     "/",
 		MaxAge:   -1,
@@ -69,6 +82,10 @@ func (s *Server) clearTOTPPendingCookie(c *gin.Context) {
 // pendingTOTPUser validates the second-step credential and returns the user ID; a bad signature, a bad format or expiry all return false.
 func (s *Server) pendingTOTPUser(c *gin.Context) (uint64, bool) {
 	cookie, err := c.Request.Cookie(totpPendingCookieName)
+	if err == http.ErrNoCookie {
+		// Keep the original signed deadline during the short transition window.
+		cookie, err = c.Request.Cookie(previousTOTPCookieName)
+	}
 	if err != nil {
 		return 0, false
 	}

@@ -1847,7 +1847,7 @@ export const en: LocaleCatalog = {
   'package.import.url_placeholder': 'https://example.com/deck.apkg',
   'dropzone.import_hint': 'Accepts .zip and .apkg',
   // ---- M20-1: Cloze alternative wordings & metadata ----
-  'package.report.reserved_prefix_notice': 'Field names starting with engram_ were imported as ordinary fields.',
+  'package.report.reserved_prefix_notice': 'Field names starting with aielts_ were imported as ordinary fields.',
   'package.report.reserved_prefix_fields': 'Reserved prefix fields',
   'review.graded.canonical_label': 'Text answer',
   'review.graded.also_accepted': 'Also accepted',
@@ -1886,8 +1886,8 @@ export const en: LocaleCatalog = {
   'note_edit.cloze_alternatives.err_reassociate_invalid_source': 'This unlinked entry contains invalid data and cannot be reassociated. Remove it explicitly if you no longer need it.',
   'note_edit.cloze_alternatives.unlinked_invalid_group_warning': 'This unlinked cloze number contains invalid data. It is preserved until explicitly removed.',
   // ---- M20-3: built-in metadata field and the package export switch ----
-  'package.export.include_engram_meta': 'Include cloze alternatives',
-  'package.export.include_engram_meta_hint': 'When off, the package carries no cloze alternatives and importing it back into aIELTS cannot restore them.',
+  'package.export.include_aielts_meta': 'Include cloze alternatives',
+  'package.export.include_aielts_meta_hint': 'When off, the package carries no cloze alternatives and importing it back into aIELTS cannot restore them.',
   'notetype.fields.meta_locked': 'Built-in field: its name and options are fixed, and it stores cloze alternatives.',
   // ---- M21-1: deck card preview ----
   'deck.preview.open': 'Preview cards',

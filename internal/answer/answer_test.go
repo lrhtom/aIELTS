@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"git.nite07.com/nite/engram/internal/notetype"
+	"github.com/lrhtom/aIELTS_backend/internal/notetype"
 )
 
 // The grading cases in this file are ported from internal/cardtype's

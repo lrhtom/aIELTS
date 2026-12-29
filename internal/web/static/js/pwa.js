@@ -8,8 +8,16 @@
   "use strict";
 
   // ── dark mode management ───────────────────────────────────────
+  function savedTheme() {
+    try {
+      return localStorage.getItem("aielts-theme") ?? localStorage.getItem("engram-theme");
+    } catch {
+      return null;
+    }
+  }
+
   function isDarkTheme() {
-    var stored = localStorage.getItem("engram-theme");
+    var stored = savedTheme();
     if (stored === "dark") return true;
     if (stored === "light") return false;
     return !!(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
@@ -37,7 +45,7 @@
 
   if (window.matchMedia) {
     window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function (e) {
-      if (!localStorage.getItem("engram-theme")) {
+      if (!savedTheme()) {
         applyTheme(e.matches);
       }
     });

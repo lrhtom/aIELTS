@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"git.nite07.com/nite/engram/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
 // TestEnqueueDoesNotSendInRequestPath is one of the core constraints: Enqueue only writes the queue

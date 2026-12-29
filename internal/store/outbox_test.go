@@ -9,7 +9,7 @@ import (
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
 
-	"git.nite07.com/nite/engram/internal/dbtest"
+	"github.com/lrhtom/aIELTS_backend/internal/dbtest"
 )
 
 // openOutboxTestDB opens a temporary SQLite database that only migrates the outbox table, focusing on data access itself.

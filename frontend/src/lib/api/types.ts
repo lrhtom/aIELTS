@@ -209,7 +209,7 @@ export interface AVTag {
  * One rendered side of a card (Go: internal/web/review.go:CardFace).
  *
  * html is the face HTML the server rendered, and the server does not sanitise it: the sandboxed frame and its CSP are the
- * only boundary around it. css is the note type's own stylesheet, which the frame appends after its engram face typography
+ * only boundary around it. css is the note type's own stylesheet, which the frame appends after its aIELTS face typography
  * so a note type rule wins; body_class is the class list the frame writes on its `<body>`; media_base is the `<base href>`
  * the face's relative media names resolve against. av_tags describes every play marker in html, and autoplay is the deck's
  * setting for starting those tags without a click.
@@ -279,7 +279,7 @@ export interface NoteTypeTemplate {
   afmt: string;
   /**
    * Browser appearance: Anki renders these in its Browser's question and answer columns, and the
-   * font and size set that rendering. engram has no card browser view, so it stores and round-trips
+   * font and size set that rendering. aIELTS has no card browser view, so it stores and round-trips
    * the values unchanged and renders nothing from them.
    */
   bqfmt?: string;
@@ -340,12 +340,12 @@ export interface NoteTypePreviewResponse {
  */
 export interface NoteTypeStock {
   id: string;
-  source: 'template' | 'engram';
+  source: 'template' | 'aielts';
   name: string;
   label_key: string;
 }
 
-/** GET /api/v1/note-type-stocks response: engram's ten definitions, the four common templates, then the two Anki-only definitions. */
+/** GET /api/v1/note-type-stocks response: aIELTS's ten definitions, the four common templates, then the two Anki-only definitions. */
 export interface NoteTypeStocksResponse {
   stocks: NoteTypeStock[];
 }
@@ -655,7 +655,7 @@ export interface PackageImportReport {
   notes_skipped: number;
   cards_created: number;
   cards_skipped: number;
-  /** Note types the package carried without an engram answer-spec key; 0 means every one carried it. */
+  /** Note types the package carried without an aIELTS answer-spec key; 0 means every one carried it. */
   answer_specs_missing: number;
   /** Cards soft-deleted by a structural .apkg re-import (their progress rows stay). */
   cards_removed?: number;
@@ -682,7 +682,7 @@ export interface PackageImportReport {
   external_assets?: string[];
   /** Anki .apkg report: LaTeX images the package does not carry. */
   latex_missing_images?: string[];
-  /** Ordinary fields imported whose names match the reserved engram_ prefix. */
+  /** Ordinary fields imported whose names match the reserved aielts_ prefix. */
   reserved_prefix_fields?: string[];
   /** Server-localized notice explaining that reserved-prefix fields were imported as ordinary fields. */
   reserved_prefix_notice?: string;
@@ -709,10 +709,10 @@ export interface DeckPackageExportOptions {
   includeReviews?: boolean;
   includeWeights?: boolean;
   /**
-   * Whether the package carries the built-in `engram_meta` field and its values. On by default; off means
-   * a package re-imported into engram gets an empty field, so the cloze alternative wordings are lost.
+   * Whether the package carries the built-in `aielts_meta` field and its values. On by default; off means
+   * a package re-imported into aielts gets an empty field, so the cloze alternative wordings are lost.
    */
-  includeEngramMeta?: boolean;
+  includeAIELTSMeta?: boolean;
 }
 
 /** POST /api/v1/decks/export-zip request body (Go: internal/api/package_download.go). */
@@ -722,7 +722,7 @@ export interface DecksZipExportRequest {
   include_progress: boolean;
   include_reviews: boolean;
   include_weights: boolean;
-  include_engram_meta: boolean;
+  include_aielts_meta: boolean;
 }
 
 /**

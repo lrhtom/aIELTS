@@ -101,7 +101,7 @@ Decision rule: code, comments, logs and commit messages → English; end user �
 ### 2.4 Go style in this repo
 
 - Plain monolith, organised by business package; concrete types over interfaces;
-  dependencies wired explicitly in `cmd/engram`.
+  dependencies wired explicitly in `cmd/aielts`.
 - **One model serves business, GORM, and JSON/CSV.** No entity/DTO mapping layers.
 - Introduce an interface only when there are multiple implementations or a concrete
   replacement need; define the minimal interface **at the consumer**.
@@ -141,10 +141,10 @@ this file, and commit messages.
 
 ### 2.7 Anki compatibility and ported code
 
-- **Compatibility target.** The `.apkg` boundary is the contract: a package engram writes imports
-  into the reference release, a package the reference release writes imports into engram, and
-  content, note types (including the `engram` answer-spec key), media, card states, review log and
-  FSRS weights survive that round trip. Everything a user sees or feels is engram's own decision and
+- **Compatibility target.** The `.apkg` boundary is the contract: a package aIELTS writes imports
+  into the reference release, a package the reference release writes imports into aielts, and
+  content, note types (including the `aielts` answer-spec key), media, card states, review log and
+  FSRS weights survive that round trip. Everything a user sees or feels is aIELTS's own decision and
   does not have to match Anki: card rendering and styling, the type scale, which cards a queue shows,
   and the wording of the interface. A change may therefore diverge from Anki's look as long as the
   package it writes stays readable and the package it reads stays intact.
@@ -154,25 +154,25 @@ this file, and commit messages.
   change of its own: it updates the pin in `tools/anki-oracle/requirements.txt`, regenerates every
   golden, and updates this paragraph.
 - **What a golden still decides.** A golden records what that release returns, and it stays the
-  reference for the behaviour engram reproduces from Anki: template syntax and filters, card
+  reference for the behaviour aIELTS reproduces from Anki: template syntax and filters, card
   generation, cloze and image-occlusion markup, and the type-in comparison. A golden mismatch is
   evidence that a behaviour changed, not a veto. When the divergence is deliberate, the shipped
   value and the golden each keep their own test, so the golden continues to record Anki and stops
-  constraining engram's default. A test never edits a golden file by hand, and a behaviour engram
+  constraining aIELTS's default. A test never edits a golden file by hand, and a behaviour aielts
   does reproduce from Anki is settled by adding a fixture to the oracle, not by reading Anki's
   source alone.
-- **Same capability, not the same interface.** engram's interface may differ from Anki's. A
+- **Same capability, not the same interface.** aIELTS's interface may differ from Anki's. A
   front-end-only enhancement that Anki lacks is allowed, for example the audio progress bar and the
   seek buttons.
 - **Not covered by the compatibility target.** Schedulers other than FSRS, queue behaviour (sibling
   burying, display order, new-card position, leeches, subdeck limits, auto-advance, timers), deck
   hierarchy behaviour, and Anki's browser, search syntax, sync, statistics and add-ons. Adding any of
   them is a new decision, not a compatibility fix.
-- **One deck-package format.** `.apkg` is the only deck package engram reads or writes; the earlier
+- **One deck-package format.** `.apkg` is the only deck package aIELTS reads or writes; the earlier
   `.edeck` JSON document was removed with `M18-5`, together with the `export_deck` MCP tool and its
   upload-ticket branch. The reader decides by content, never by the file name: an archive named `.zip`
   whose entries hold an Anki collection is accepted.
-- **Importing an `.apkg`.** Content, note types (with the `engram` answer-spec key when present) and
+- **Importing an `.apkg`.** Content, note types (with the `aielts` answer-spec key when present) and
   media always travel; the new deck's preset is built from the package's deck configuration for
   `preset_mode` `new` (the default), points at the caller's own preset for `reuse`, or at a copy of it
   for `copy`, and a `preset_id` is refused for every target other than `new_deck`. The package's FSRS
@@ -194,15 +194,15 @@ this file, and commit messages.
   still requires an SM-2 estimate. Selected history is replayed for row-level memory even when the
   card carries its final memory; undo refuses without writes when a non-new state cannot be restored
   from usable previous memory. The measured rules and scope live in `tools/anki-oracle/README.md`.
-- **Export format.** engram writes an `.apkg` the reference release imports: the collection is legacy
+- **Export format.** aIELTS writes an `.apkg` the reference release imports: the collection is legacy
   schema 11 in `collection.anki21`; note types, notes, cards, media and one deck configuration travel;
   the caller's own card states, review log and FSRS weights travel only when requested; and answer
-  controls ride in one note type key (`engram`). The exact-name `engram_meta` field and its values
-  travel unless `include_engram_meta` is off; with it off the exported note type and notes carry
-  neither, and re-importing that package into engram adds the field back empty. Measured with `anki==26.9.3`: Anki's importer keeps an
+  controls ride in one note type key (`aielts`). The exact-name `aielts_meta` field and its values
+  travel unless `include_aielts_meta` is off; with it off the exported note type and notes carry
+  neither, and re-importing that package into aIELTS adds the field back empty. Measured with `anki==26.9.3`: Anki's importer keeps an
   unknown top-level model key, and both of its export layouts keep it. The legacy layout writes it in
   the model JSON, and the default modern layout stores note types as protobuf and keeps unknown model
-  keys in `Notetype.Config.other` as a JSON object. engram's reader reads the key back from either
+  keys in `Notetype.Config.other` as a JSON object. aIELTS's reader reads the key back from either
   layout, so machine grading survives a round trip through Anki. The import report's
   `answer_specs_missing` count names note types whose package carried no usable key; it does not
   attribute the absence to Anki. Parameters the legacy deck configuration cannot express are left out
@@ -210,10 +210,10 @@ this file, and commit messages.
 - **Ported files.** A Go or TypeScript file ported from Anki keeps Anki's header
   (`Copyright: Ankitects Pty Ltd and contributors`, `License: GNU AGPL, version 3 or later`) and
   names the upstream path it was ported from, at the reference tag.
-- **Extensions stay readable by Anki.** Where engram extends Anki syntax, Anki must still accept the
+- **Extensions stay readable by Anki.** Where aIELTS extends Anki syntax, Anki must still accept the
   content: extra TTS options go inside the `[anki:tts …]` tag, because Anki keeps unknown options
   and ignores them; an audio segment, rate or loop goes in the `data-start`, `data-end`, `data-rate`
-  and `data-loop="1"` attributes of a wrapping `<span class="engram-sound">`.
+  and `data-loop="1"` attributes of a wrapping `<span class="aielts-sound">`.
 
 ---
 
@@ -243,7 +243,7 @@ npm --prefix frontend ci
 npm --prefix frontend run build
 
 # run locally (SQLite is fine for development)
-DB_DRIVER=sqlite DB_DSN=data/engram.db AUTO_MIGRATE=1 go run ./cmd/engram serve
+DB_DRIVER=sqlite DB_DSN=data/aielts.db AUTO_MIGRATE=1 go run ./cmd/aielts serve
 ```
 
 Run the frontend build **before** the code checks whenever the change touches `frontend/`:
@@ -263,7 +263,7 @@ writers share one machine, so each full run adds another complete compile and te
 the same CPU and memory; concurrent full runs compete for both and can exhaust memory. The
 full-module command is the parent's merge gate, run once per integration, not once per task.
 
-Never build the executable (`go build ./cmd/engram`, `go build -o ...`) to verify a change:
+Never build the executable (`go build ./cmd/aielts`, `go build -o ...`) to verify a change:
 `go test` compiles the packages it needs and `go vet` type-checks them. Building the binary
 is a release step, not a verification step.
 

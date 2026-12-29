@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"git.nite07.com/nite/engram/internal/notetype"
+	"github.com/lrhtom/aIELTS_backend/internal/notetype"
 )
 
 // clozeMetadataConfig is a valid cloze config that grades cloze blanks and has no metadata

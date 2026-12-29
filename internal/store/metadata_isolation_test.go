@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"git.nite07.com/nite/engram/internal/notetype"
+	"github.com/lrhtom/aIELTS_backend/internal/notetype"
 )
 
 func TestMetadataIsolationNoteSave(t *testing.T) {
@@ -19,7 +19,7 @@ func TestMetadataIsolationNoteSave(t *testing.T) {
 			users := seedUsers(t, db, "metadata_owner", "metadata_actor")
 			deck := seedDeck(t, db, users[1])
 			sha := saveMedia(t, db, t.TempDir(), users[0], mediaBytes("metadata-secret"))
-			cfg := notetype.Config{Kind: notetype.KindCloze, Fields: []notetype.Field{{ID: "body", Name: "Text"}, {ID: "meta-id", Name: notetype.MetadataFieldName}, {ID: "other", Name: "engram_notes"}}, Templates: []notetype.Template{{ID: "cloze", Name: "Cloze", QFormat: "{{cloze:Text}}"}}}
+			cfg := notetype.Config{Kind: notetype.KindCloze, Fields: []notetype.Field{{ID: "body", Name: "Text"}, {ID: "meta-id", Name: notetype.MetadataFieldName}, {ID: "other", Name: "aielts_notes"}}, Templates: []notetype.Template{{ID: "cloze", Name: "Cloze", QFormat: "{{cloze:Text}}"}}}
 			nt := NoteType{Name: "Metadata", DeckID: deck}
 			if err := NewNoteTypeStore(db).Create(ctx, &nt, cfg); err != nil {
 				t.Fatal(err)
@@ -33,7 +33,7 @@ func TestMetadataIsolationNoteSave(t *testing.T) {
 			}
 			for _, metadata := range []string{`{"future":"{{c9::x}} [sound:` + sha + `] /media/` + sha + `"}`, `broken {{c9::x}} [sound:` + sha + `] /media/` + sha} {
 				n := Note{DeckID: deck, NoteTypeID: Ptr(nt.ID)}
-				cards, err := NewNoteStore(db).Save(WithActor(ctx, users[1]), &n, map[string]any{"Text": "{{c1::x}}", "engram_meta": metadata, "engram_notes": "{{c7::y}} ordinaryneedle"})
+				cards, err := NewNoteStore(db).Save(WithActor(ctx, users[1]), &n, map[string]any{"Text": "{{c1::x}}", "aielts_meta": metadata, "aielts_notes": "{{c7::y}} ordinaryneedle"})
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -63,7 +63,7 @@ func TestMetadataIsolationNoteSave(t *testing.T) {
 				t.Fatalf("metadata-only update: %+v %v", impact, err)
 			}
 			ordinary := Note{DeckID: deck, NoteTypeID: Ptr(nt.ID)}
-			_, err = NewNoteStore(db).Save(WithActor(ctx, users[1]), &ordinary, map[string]any{"Text": "{{c1::x}}", "engram_notes": "[sound:" + sha + "]"})
+			_, err = NewNoteStore(db).Save(WithActor(ctx, users[1]), &ordinary, map[string]any{"Text": "{{c1::x}}", "aielts_notes": "[sound:" + sha + "]"})
 			var denied *MediaWriteError
 			if !errors.As(err, &denied) {
 				t.Fatalf("ordinary field must enforce media permission: %v", err)
@@ -72,7 +72,7 @@ func TestMetadataIsolationNoteSave(t *testing.T) {
 				t.Fatal(err)
 			}
 			ordinary = Note{DeckID: deck, NoteTypeID: Ptr(nt.ID)}
-			if _, err := NewNoteStore(db).Save(WithActor(ctx, users[1]), &ordinary, map[string]any{"Text": "{{c1::x}}", "engram_notes": "[sound:" + sha + "]"}); err != nil {
+			if _, err := NewNoteStore(db).Save(WithActor(ctx, users[1]), &ordinary, map[string]any{"Text": "{{c1::x}}", "aielts_notes": "[sound:" + sha + "]"}); err != nil {
 				t.Fatal(err)
 			}
 			var count int64
@@ -86,7 +86,7 @@ func TestMetadataIsolationNoteSave(t *testing.T) {
 func TestMetadataSearchIgnoresMissingFlag(t *testing.T) {
 	cfg := notetype.Config{Fields: []notetype.Field{
 		{ID: "m", Name: notetype.MetadataFieldName},
-		{ID: "o", Name: "engram_notes"},
+		{ID: "o", Name: "aielts_notes"},
 	}}
 	got := noteSearchText(cfg, map[string]string{"m": `{"hidden":"secretneedle"}`, "o": "ordinaryneedle"})
 	if got != "ordinaryneedle" {
@@ -112,7 +112,7 @@ func TestMetadataRenameMediaAuthorization(t *testing.T) {
 			}
 			metadata := "[sound:" + sha + "]"
 			note := Note{DeckID: deck, NoteTypeID: Ptr(nt.ID)}
-			if _, err := NewNoteStore(db).Create(WithActor(ctx, users[1]), &note, map[string]any{"Front": "front", "engram_meta": metadata}); err != nil {
+			if _, err := NewNoteStore(db).Create(WithActor(ctx, users[1]), &note, map[string]any{"Front": "front", "aielts_meta": metadata}); err != nil {
 				t.Fatal(err)
 			}
 			cfg.Fields[2].Name = "Ordinary"
@@ -165,10 +165,10 @@ func TestMetadataNoteSavePreservesRawJSON(t *testing.T) {
 			}
 			for _, raw := range []string{`{"cloze_accept":{},"future_key":{"nested":[1,{"x":true}]}}`, `<div>{&quot;bad&quot;:1}</div>`, `{"broken":`} {
 				note := Note{DeckID: deck, NoteTypeID: Ptr(nt.ID)}
-				if _, err := NewNoteStore(db).Create(ctx, &note, map[string]any{"Front": "before", "engram_meta": raw}); err != nil {
+				if _, err := NewNoteStore(db).Create(ctx, &note, map[string]any{"Front": "before", "aielts_meta": raw}); err != nil {
 					t.Fatal(err)
 				}
-				if _, err := NewNoteStore(db).Update(ctx, &note, map[string]any{"Front": "after", "engram_meta": raw}); err != nil {
+				if _, err := NewNoteStore(db).Update(ctx, &note, map[string]any{"Front": "after", "aielts_meta": raw}); err != nil {
 					t.Fatal(err)
 				}
 				got, err := NewNoteStore(db).ByID(ctx, note.ID)

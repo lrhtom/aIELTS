@@ -16,8 +16,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"git.nite07.com/nite/engram/frontend"
-	"git.nite07.com/nite/engram/internal/i18n"
+	"github.com/lrhtom/aIELTS_backend/frontend"
+	"github.com/lrhtom/aIELTS_backend/internal/i18n"
 )
 
 // shellAsset is the metadata of one embedded SPA static asset.
@@ -139,7 +139,7 @@ func NewShell(subFS fs.FS) (*Shell, error) {
 }
 
 // versionMetaName is the name of the meta in the SPA entry <head> that carries the program version; the frontend footer reads it to show the version.
-const versionMetaName = "engram-version"
+const versionMetaName = "aielts-version"
 
 // SetVersion injects the program version into the <head> of the SPA entry, for the frontend footer to show.
 //

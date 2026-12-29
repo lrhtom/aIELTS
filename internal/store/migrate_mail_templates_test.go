@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"git.nite07.com/nite/engram/internal/mailstyle"
+	"github.com/lrhtom/aIELTS_backend/internal/mailstyle"
 )
 
 // TestConvertMailTemplatesToHTML is the migration case: a stored Markdown template is rewritten to

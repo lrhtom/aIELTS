@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"git.nite07.com/nite/engram/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
 // This file is the acceptance for mail templates at real trigger points: it goes through POST /api/v1/auth/forgot-password

@@ -1,7 +1,7 @@
 package notetype
 
-// The engram stock note types are the ten note types the data migration creates
-// from today's ten card kinds. They are not Anki's stock note types: engram's
+// The aIELTS stock note types are the ten note types the data migration creates
+// from today's ten card kinds. They are not Anki's stock note types: aIELTS's
 // kinds have their own fields and their own answer controls, so
 // OriginalStockKind stays nil and AnkiOrigin is nil. The only thing borrowed
 // from Anki is the shape of a normal note type (one card per template) and the
@@ -15,11 +15,11 @@ package notetype
 // source_url and extra are deliberately absent: the new model moves them to
 // notes.source_url and notes.extra_json, so they are not note-type fields.
 
-// EngramStock is one engram stock note type: the kind it replaces and the note
+// AIELTSStock is one aIELTS stock note type: the kind it replaces and the note
 // type configuration created for it. The answer control is part of the
 // template's Answer spec, so a caller reads it from Config rather than from a
 // second field that could drift.
-type EngramStock struct {
+type AIELTSStock struct {
 	// Kind is the kind value today's notes carry in notes.kind.
 	Kind string
 	// Name is the note type name written to note_types.name.
@@ -28,35 +28,35 @@ type EngramStock struct {
 	Config Config
 }
 
-// engramLaTeXPre and engramLaTeXPost are Anki's default LaTeX document
+// aieltsLaTeXPre and aieltsLaTeXPost are Anki's default LaTeX document
 // wrapper. They are carried because the note type model exposes them to the
 // renderer; today's browser-side MathJax path never used them, so their only
 // role in the migrated data is to give a future LaTeX renderer the same
 // defaults Anki ships.
 const (
-	engramLaTeXPre  = "\\documentclass[12pt]{article}\n\\special{papersize=3in,5in}\n\\usepackage[utf8]{inputenc}\n\\usepackage{amssymb,amsmath}\n\\pagestyle{empty}\n\\setlength{\\parindent}{0in}\n\\begin{document}\n"
-	engramLaTeXPost = "\\end{document}"
+	aieltsLaTeXPre  = "\\documentclass[12pt]{article}\n\\special{papersize=3in,5in}\n\\usepackage[utf8]{inputenc}\n\\usepackage{amssymb,amsmath}\n\\pagestyle{empty}\n\\setlength{\\parindent}{0in}\n\\begin{document}\n"
+	aieltsLaTeXPost = "\\end{document}"
 )
 
-// engramField builds one field with the display defaults Anki's stock note
+// aieltsField builds one field with the display defaults Anki's stock note
 // types use. The id and the name are the same value: today's field name.
-func engramField(id string) Field {
+func aieltsField(id string) Field {
 	return Field{ID: id, Name: id, Font: "Arial", FontSize: 20}
 }
 
-// engramPlainTextField builds a field whose value is machine syntax rather than
+// aieltsPlainTextField builds a field whose value is machine syntax rather than
 // user-visible rich text. PlainText tells the editor not to render the value as
 // HTML and tells the migration not to parse it as Markdown, so characters such
 // as *, _ and backticks keep their literal meaning.
-func engramPlainTextField(id string) Field {
-	field := engramField(id)
+func aieltsPlainTextField(id string) Field {
+	field := aieltsField(id)
 	field.PlainText = true
 	return field
 }
 
-// engramAnswer builds an answer spec that binds the named roles to the fields
+// aieltsAnswer builds an answer spec that binds the named roles to the fields
 // of the same name. A role with no matching today's field is left unbound.
-func engramAnswer(control string, roles ...string) *AnswerSpec {
+func aieltsAnswer(control string, roles ...string) *AnswerSpec {
 	bindings := make(map[string]string, len(roles))
 	for _, role := range roles {
 		bindings[role] = role
@@ -64,50 +64,50 @@ func engramAnswer(control string, roles ...string) *AnswerSpec {
 	return &AnswerSpec{Control: control, Bindings: bindings}
 }
 
-// engramConfig assembles a stock config. Every stock type shares DefaultCSS, the
+// aieltsConfig assembles a stock config. Every stock type shares DefaultCSS, the
 // LaTeX wrapper and the first field as the sort field, so the migration output is
 // predictable and every kind starts from the same baseline before the deck editor
 // customises it.
-func engramConfig(kind Kind, fields []Field, templates []Template) Config {
+func aieltsConfig(kind Kind, fields []Field, templates []Template) Config {
 	return Config{
 		Kind:        kind,
 		Fields:      fields,
 		Templates:   templates,
 		CSS:         DefaultCSS,
 		SortFieldID: fields[0].ID,
-		LaTeXPre:    engramLaTeXPre,
-		LaTeXPost:   engramLaTeXPost,
+		LaTeXPre:    aieltsLaTeXPre,
+		LaTeXPost:   aieltsLaTeXPost,
 	}
 }
 
-// EngramStockConfigs returns the ten engram stock note types in a fixed order.
+// AIELTSStockConfigs returns the ten aIELTS stock note types in a fixed order.
 //
 // The order is the order of today's kinds in the backlog table, not a map
 // order, so a migration creates the same note types in the same sequence on
 // every run and a test can compare the whole slice.
-func EngramStockConfigs() []EngramStock {
-	return []EngramStock{
-		engramBasicStock(),
-		engramBasicBothStock(),
-		engramClozeStock(),
-		engramTypedStock(),
-		engramNumericStock(),
-		engramChoiceSingleStock(),
-		engramChoiceMultiStock(),
-		engramTrueFalseStock(),
-		engramListStock(),
-		engramShortAnswerStock(),
+func AIELTSStockConfigs() []AIELTSStock {
+	return []AIELTSStock{
+		aieltsBasicStock(),
+		aieltsBasicBothStock(),
+		aieltsClozeStock(),
+		aieltsTypedStock(),
+		aieltsNumericStock(),
+		aieltsChoiceSingleStock(),
+		aieltsChoiceMultiStock(),
+		aieltsTrueFalseStock(),
+		aieltsListStock(),
+		aieltsShortAnswerStock(),
 	}
 }
 
-// EngramStockByKind returns the stock definition for one of today's kinds.
-func EngramStockByKind(kind string) (EngramStock, bool) {
-	for _, stock := range EngramStockConfigs() {
+// AIELTSStockByKind returns the stock definition for one of today's kinds.
+func AIELTSStockByKind(kind string) (AIELTSStock, bool) {
+	for _, stock := range AIELTSStockConfigs() {
 		if stock.Kind == kind {
 			return stock, true
 		}
 	}
-	return EngramStock{}, false
+	return AIELTSStock{}, false
 }
 
 // migrationAnswerSides holds, per kind and template id, the answer template the
@@ -120,11 +120,11 @@ var migrationAnswerSides = map[string]map[string]string{
 	"basic_both": {"forward": "{{back}}", "reverse": "{{front}}"},
 }
 
-// EngramMigrationStockByKind returns the stock definition the note migration
+// AIELTSMigrationStockByKind returns the stock definition the note migration
 // converts one of the old kinds with: the creation definition, with the answer
 // templates of migrationAnswerSides where it differs.
-func EngramMigrationStockByKind(kind string) (EngramStock, bool) {
-	stock, ok := EngramStockByKind(kind)
+func AIELTSMigrationStockByKind(kind string) (AIELTSStock, bool) {
+	stock, ok := AIELTSStockByKind(kind)
 	if !ok {
 		return stock, false
 	}
@@ -137,7 +137,7 @@ func EngramMigrationStockByKind(kind string) (EngramStock, bool) {
 	return stock, true
 }
 
-// EngramStockKindFor reports which engram stock kind a config matches, or the
+// AIELTSStockKindFor reports which aIELTS stock kind a config matches, or the
 // empty string when it matches none.
 //
 // The match is the note type's kind, its field-id sequence and its template-id
@@ -145,8 +145,8 @@ func EngramMigrationStockByKind(kind string) (EngramStock, bool) {
 // and which cards it generates, so a config that matches them is the stock type
 // for every practical purpose. The transitional server payload still speaks the
 // old kind names, and this is the only place that derives one from a config.
-func EngramStockKindFor(cfg Config) string {
-	for _, stock := range EngramStockConfigs() {
+func AIELTSStockKindFor(cfg Config) string {
+	for _, stock := range AIELTSStockConfigs() {
 		if sameStockShape(stock.Config, cfg) {
 			return stock.Kind
 		}
@@ -161,7 +161,12 @@ func sameStockShape(a, b Config) bool {
 		return false
 	}
 	for i, field := range a.Fields {
-		if field.ID != b.Fields[i].ID {
+		other := b.Fields[i]
+		if IsMetadataField(field.Name) && IsMetadataField(other.Name) &&
+			IsMetadataField(field.ID) && IsMetadataField(other.ID) {
+			continue
+		}
+		if field.ID != other.ID {
 			return false
 		}
 	}
@@ -173,62 +178,62 @@ func sameStockShape(a, b Config) bool {
 	return true
 }
 
-// engramAnswerSide is the answer template of the basic types: the question face
+// aieltsAnswerSide is the answer template of the basic types: the question face
 // again, the divider and then the answer field. It is the answer side of Anki's
-// Basic, so a deck that uses engram's basic type renders like Anki's. The review
+// Basic, so a deck that uses aIELTS's basic type renders like Anki's. The review
 // page shows such an answer side alone instead of below the question, and it
 // scrolls to the divider when the card is flipped.
-func engramAnswerSide(field string) string {
+func aieltsAnswerSide(field string) string {
 	return "{{FrontSide}}\n\n<hr id=answer>\n\n{{" + field + "}}"
 }
 
-// engramBasicStock is today's basic card: front on the question side, back on
+// aieltsBasicStock is today's basic card: front on the question side, back on
 // the answer side.
-func engramBasicStock() EngramStock {
-	return EngramStock{
+func aieltsBasicStock() AIELTSStock {
+	return AIELTSStock{
 		Kind: "basic",
 		Name: "Basic",
-		Config: engramConfig(KindNormal,
-			[]Field{engramField("front"), engramField("back")},
+		Config: aieltsConfig(KindNormal,
+			[]Field{aieltsField("front"), aieltsField("back")},
 			[]Template{{
 				ID:      "forward",
 				Name:    "Card 1",
 				QFormat: "{{front}}",
-				AFormat: engramAnswerSide("back"),
+				AFormat: aieltsAnswerSide("back"),
 			}},
 		),
 	}
 }
 
-// engramBasicBothStock is today's basic_both card. The two templates keep the
+// aieltsBasicBothStock is today's basic_both card. The two templates keep the
 // template ids the old cards already carry (forward and reverse). The reverse
 // back template is the front field because the reverse card asks the back and
 // answers with the front.
-func engramBasicBothStock() EngramStock {
-	return EngramStock{
+func aieltsBasicBothStock() AIELTSStock {
+	return AIELTSStock{
 		Kind: "basic_both",
 		Name: "Basic (both directions)",
-		Config: engramConfig(KindNormal,
-			[]Field{engramField("front"), engramField("back")},
+		Config: aieltsConfig(KindNormal,
+			[]Field{aieltsField("front"), aieltsField("back")},
 			[]Template{
 				{
 					ID:      "forward",
 					Name:    "Card 1",
 					QFormat: "{{front}}",
-					AFormat: engramAnswerSide("back"),
+					AFormat: aieltsAnswerSide("back"),
 				},
 				{
 					ID:      "reverse",
 					Name:    "Card 2",
 					QFormat: "{{back}}",
-					AFormat: engramAnswerSide("front"),
+					AFormat: aieltsAnswerSide("front"),
 				},
 			},
 		),
 	}
 }
 
-// engramClozeStock is today's cloze card. The front masks the card's cloze
+// aieltsClozeStock is today's cloze card. The front masks the card's cloze
 // number and then renders the blank inputs; the back is the full text with the
 // active deletion revealed, which is exactly what the old cloze renderer
 // produced. The answer spec binds the cloze control to the text field, and the
@@ -238,194 +243,194 @@ func engramBasicBothStock() EngramStock {
 // whole answer face, and the cloze control's per-blank breakdown would repeat
 // that text as a list. The front still has exactly one type placeholder, which
 // is what note type validation requires.
-func engramClozeStock() EngramStock {
-	return EngramStock{
+func aieltsClozeStock() AIELTSStock {
+	return AIELTSStock{
 		Kind: "cloze",
 		Name: "Cloze",
-		Config: engramConfig(KindCloze,
+		Config: aieltsConfig(KindCloze,
 			// The cloze control reads the accepted alternative wordings from the shared
 			// metadata field, so the stock definition carries it like any created type does.
-			[]Field{engramField("text"), newMetadataField(MetadataFieldName)},
+			[]Field{aieltsField("text"), newMetadataField(MetadataFieldName)},
 			[]Template{{
 				ID:      "cloze",
 				Name:    "Cloze",
 				QFormat: "{{cloze:text}}{{type:cloze:text}}",
 				AFormat: "{{cloze:text}}",
-				Answer:  engramAnswer("cloze_blanks", "text"),
+				Answer:  aieltsAnswer("cloze_blanks", "text"),
 			}},
 		),
 	}
 }
 
-// engramTypedStock is today's typed card. The text control reads the canonical
+// aieltsTypedStock is today's typed card. The text control reads the canonical
 // answer plus the accepted wordings, the two comparison flags and the optional
 // regular expression. The regex field is real in today's grading path even
 // though the old editor's field table omitted it, so it has to be a field here:
 // dropping it would turn a regex answer into a literal comparison.
-func engramTypedStock() EngramStock {
-	return EngramStock{
+func aieltsTypedStock() AIELTSStock {
+	return AIELTSStock{
 		Kind: "typed",
 		Name: "Typed answer",
-		Config: engramConfig(KindNormal,
+		Config: aieltsConfig(KindNormal,
 			[]Field{
-				engramField("prompt"),
-				engramField("answer"),
-				engramField("accept"),
-				engramField("ignore_case"),
-				engramField("ignore_whitespace"),
+				aieltsField("prompt"),
+				aieltsField("answer"),
+				aieltsField("accept"),
+				aieltsField("ignore_case"),
+				aieltsField("ignore_whitespace"),
 				// The regex is machine syntax: PlainText keeps it out of the
 				// HTML renderer and out of the Markdown migration pass.
-				engramPlainTextField("regex"),
+				aieltsPlainTextField("regex"),
 			},
 			[]Template{{
 				ID:      "forward",
 				Name:    "Card 1",
 				QFormat: "{{prompt}}{{type:answer}}",
 				AFormat: "{{type:answer}}",
-				Answer: engramAnswer("text", "answer", "accept", "ignore_case",
+				Answer: aieltsAnswer("text", "answer", "accept", "ignore_case",
 					"ignore_whitespace", "regex"),
 			}},
 		),
 	}
 }
 
-// engramNumericStock is today's numeric card. The numeric control reads the
+// aieltsNumericStock is today's numeric card. The numeric control reads the
 // value, the two tolerances and the unit.
-func engramNumericStock() EngramStock {
-	return EngramStock{
+func aieltsNumericStock() AIELTSStock {
+	return AIELTSStock{
 		Kind: "numeric",
 		Name: "Numeric answer",
-		Config: engramConfig(KindNormal,
+		Config: aieltsConfig(KindNormal,
 			[]Field{
-				engramField("prompt"),
-				engramField("value"),
-				engramField("unit"),
-				engramField("tolerance_absolute"),
-				engramField("tolerance_relative"),
+				aieltsField("prompt"),
+				aieltsField("value"),
+				aieltsField("unit"),
+				aieltsField("tolerance_absolute"),
+				aieltsField("tolerance_relative"),
 			},
 			[]Template{{
 				ID:      "forward",
 				Name:    "Card 1",
 				QFormat: "{{prompt}}{{type:value}}",
 				AFormat: "{{type:value}}",
-				Answer: engramAnswer("numeric", "value", "tolerance_absolute",
+				Answer: aieltsAnswer("numeric", "value", "tolerance_absolute",
 					"tolerance_relative", "unit"),
 			}},
 		),
 	}
 }
 
-// engramChoiceSingleStock is today's single-choice card. The front renders the
+// aieltsChoiceSingleStock is today's single-choice card. The front renders the
 // question and then one radio input per option at the type placeholder; the
 // back renders the correct option's text.
-func engramChoiceSingleStock() EngramStock {
-	return EngramStock{
+func aieltsChoiceSingleStock() AIELTSStock {
+	return AIELTSStock{
 		Kind: "choice_single",
 		Name: "Single choice",
-		Config: engramConfig(KindNormal,
+		Config: aieltsConfig(KindNormal,
 			[]Field{
-				engramField("question"),
-				engramField("options"),
-				engramField("answer"),
+				aieltsField("question"),
+				aieltsField("options"),
+				aieltsField("answer"),
 			},
 			[]Template{{
 				ID:      "forward",
 				Name:    "Card 1",
 				QFormat: "{{question}}{{type:options}}",
 				AFormat: "{{type:options}}",
-				Answer:  engramAnswer("choice_single", "options", "answer"),
+				Answer:  aieltsAnswer("choice_single", "options", "answer"),
 			}},
 		),
 	}
 }
 
-// engramChoiceMultiStock is today's multiple-choice card. The front renders one
+// aieltsChoiceMultiStock is today's multiple-choice card. The front renders one
 // checkbox per option; the back lists the correct options in the display order
 // the learner saw, which is what the old back did.
-func engramChoiceMultiStock() EngramStock {
-	return EngramStock{
+func aieltsChoiceMultiStock() AIELTSStock {
+	return AIELTSStock{
 		Kind: "choice_multi",
 		Name: "Multiple choice",
-		Config: engramConfig(KindNormal,
+		Config: aieltsConfig(KindNormal,
 			[]Field{
-				engramField("question"),
-				engramField("options"),
-				engramField("answers"),
+				aieltsField("question"),
+				aieltsField("options"),
+				aieltsField("answers"),
 			},
 			[]Template{{
 				ID:      "forward",
 				Name:    "Card 1",
 				QFormat: "{{question}}{{type:options}}",
 				AFormat: "{{type:options}}",
-				Answer:  engramAnswer("choice_multi", "options", "answers"),
+				Answer:  aieltsAnswer("choice_multi", "options", "answers"),
 			}},
 		),
 	}
 }
 
-// engramTrueFalseStock is today's true/false card. The control renders the two
+// aieltsTrueFalseStock is today's true/false card. The control renders the two
 // radio inputs on the front and the correct boolean on the back.
-func engramTrueFalseStock() EngramStock {
-	return EngramStock{
+func aieltsTrueFalseStock() AIELTSStock {
+	return AIELTSStock{
 		Kind: "true_false",
 		Name: "True / false",
-		Config: engramConfig(KindNormal,
+		Config: aieltsConfig(KindNormal,
 			[]Field{
-				engramField("statement"),
-				engramField("answer"),
+				aieltsField("statement"),
+				aieltsField("answer"),
 			},
 			[]Template{{
 				ID:      "forward",
 				Name:    "Card 1",
 				QFormat: "{{statement}}{{type:answer}}",
 				AFormat: "{{type:answer}}",
-				Answer:  engramAnswer("true_false", "answer"),
+				Answer:  aieltsAnswer("true_false", "answer"),
 			}},
 		),
 	}
 }
 
-// engramListStock is today's list card. The control renders one input per item
+// aieltsListStock is today's list card. The control renders one input per item
 // and lists the items on the back, numbered when ordered is true.
-func engramListStock() EngramStock {
-	return EngramStock{
+func aieltsListStock() AIELTSStock {
+	return AIELTSStock{
 		Kind: "list",
 		Name: "List",
-		Config: engramConfig(KindNormal,
+		Config: aieltsConfig(KindNormal,
 			[]Field{
-				engramField("prompt"),
-				engramField("items"),
-				engramField("ordered"),
+				aieltsField("prompt"),
+				aieltsField("items"),
+				aieltsField("ordered"),
 			},
 			[]Template{{
 				ID:      "forward",
 				Name:    "Card 1",
 				QFormat: "{{prompt}}{{type:items}}",
 				AFormat: "{{type:items}}",
-				Answer:  engramAnswer("list", "items", "ordered"),
+				Answer:  aieltsAnswer("list", "items", "ordered"),
 			}},
 		),
 	}
 }
 
-// engramShortAnswerStock is today's short-answer card. The control renders a
+// aieltsShortAnswerStock is today's short-answer card. The control renders a
 // free-form text area on the front and the optional reference answer on the
 // back; grading stays self-assessed, as it was before.
-func engramShortAnswerStock() EngramStock {
-	return EngramStock{
+func aieltsShortAnswerStock() AIELTSStock {
+	return AIELTSStock{
 		Kind: "short_answer",
 		Name: "Short answer",
-		Config: engramConfig(KindNormal,
+		Config: aieltsConfig(KindNormal,
 			[]Field{
-				engramField("prompt"),
-				engramField("reference"),
+				aieltsField("prompt"),
+				aieltsField("reference"),
 			},
 			[]Template{{
 				ID:      "forward",
 				Name:    "Card 1",
 				QFormat: "{{prompt}}{{type:reference}}",
 				AFormat: "{{type:reference}}",
-				Answer:  engramAnswer("short_answer", "reference"),
+				Answer:  aieltsAnswer("short_answer", "reference"),
 			}},
 		),
 	}

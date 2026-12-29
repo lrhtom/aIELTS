@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 
-	"git.nite07.com/nite/engram/internal/ielts"
+	"github.com/lrhtom/aIELTS_backend/internal/ielts"
 )
 
 // Only this projection reaches the learner. Its source is the bound owner's

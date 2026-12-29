@@ -20,8 +20,8 @@ import (
 
 	"gorm.io/gorm"
 
-	"git.nite07.com/nite/engram/internal/mediatype"
-	"git.nite07.com/nite/engram/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/mediatype"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
 // Stable error codes (AGENTS.md §2.1: identifiers in English). The upload endpoint maps them to HTTP status codes;

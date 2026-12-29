@@ -13,7 +13,7 @@ import (
 // and \"out of memory\" is just a misleading artifact of SQLite's errno, which points first-time deployers in the wrong direction.
 //
 // Option (A) is chosen: create the parent directory automatically for the sqlite driver, rather than only making the error clearer. Reasons:
-//   - SQLite is this project's single-file / self-hosted development driver (data/engram.db in the README), and the parent directory is
+//   - SQLite is this project's single-file / self-hosted development driver (data/aielts.db in the README), and the parent directory is
 //     an implementation detail of where the file lands; os.MkdirAll is idempotent, so creating it has no side effects.
 //   - It removes the manual \"mkdir -p data\" step from the README, which is exactly the first-run experience problem being solved.
 //   - Strictly limited to sqlite: a postgres DSN is a network address and must never get any directory operation.
@@ -24,7 +24,7 @@ import (
 // is replaced with a clear error that names the path (see sqliteOpenError).
 
 // sqliteDBPath extracts the database file path from a SQLite DSN; it returns an empty string for an in-memory DB or an empty DSN.
-// Shapes to handle: a bare path data/engram.db, a file: URI (file:data/x.db?_pragma=...),
+// Shapes to handle: a bare path data/aielts.db, a file: URI (file:data/x.db?_pragma=...),
 // :memory:, and in-memory DBs with mode=memory. When no path can be recovered it returns \"\" and the caller skips directory creation.
 func sqliteDBPath(dsn string) string {
 	s := strings.TrimSpace(dsn)

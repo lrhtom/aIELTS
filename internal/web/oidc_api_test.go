@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"git.nite07.com/nite/engram/internal/auth"
-	"git.nite07.com/nite/engram/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/auth"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
 // This file is the acceptance for the SPA OIDC login entry probe endpoint (internal/web/oidc_api.go).

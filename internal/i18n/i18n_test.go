@@ -85,9 +85,9 @@ func TestCatalogsHaveIdenticalKeys(t *testing.T) {
 func TestNewFromFSRejectsCatalogMissingAKey(t *testing.T) {
 	fsys := fstest.MapFS{}
 	for _, code := range supportedCodes {
-		body := "- id: app.name\n  translation: \"Engram\"\n- id: nav.today\n  translation: \"today\"\n"
+		body := "- id: app.name\n  translation: \"aIELTS\"\n- id: nav.today\n  translation: \"today\"\n"
 		if code == "en" {
-			body = "- id: app.name\n  translation: \"Engram\"\n"
+			body = "- id: app.name\n  translation: \"aIELTS\"\n"
 		}
 		fsys["locales/"+code+".yaml"] = &fstest.MapFile{Data: []byte(body)}
 	}
@@ -101,7 +101,7 @@ func TestNewFromFSRejectsCatalogMissingAKey(t *testing.T) {
 func TestNewFromFSRejectsUnknownExtraKey(t *testing.T) {
 	fsys := fstest.MapFS{}
 	for _, code := range supportedCodes {
-		body := "- id: app.name\n  translation: \"Engram\"\n"
+		body := "- id: app.name\n  translation: \"aIELTS\"\n"
 		if code == "en" {
 			body += "- id: only.in.en\n  translation: \"extra\"\n"
 		}

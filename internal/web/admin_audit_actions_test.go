@@ -12,7 +12,7 @@ import (
 
 	"gorm.io/gorm"
 
-	"git.nite07.com/nite/engram/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
 // This file is an acceptance test: two high-impact actions in the admin panel — OIDC "test connection" and

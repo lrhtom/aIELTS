@@ -1848,7 +1848,7 @@ export const ko: LocaleCatalog = {
   'package.import.url_placeholder': 'https://example.com/deck.apkg',
   'dropzone.import_hint': '.zip과 .apkg를 지원합니다',
   // ---- M20-1: Cloze alternative wordings & metadata ----
-  'package.report.reserved_prefix_notice': 'engram_으로 시작하는 필드 이름은 일반 필드로 가져왔습니다.',
+  'package.report.reserved_prefix_notice': 'aielts_으로 시작하는 필드 이름은 일반 필드로 가져왔습니다.',
   'package.report.reserved_prefix_fields': '예약 접두사 필드',
   'review.graded.canonical_label': '텍스트 답',
   'review.graded.also_accepted': '허용된 다른 답',
@@ -1887,8 +1887,8 @@ export const ko: LocaleCatalog = {
   'note_edit.cloze_alternatives.err_reassociate_invalid_source': '이 연결되지 않은 항목에는 잘못된 데이터가 있어 다시 연결할 수 없습니다. 더 이상 필요하지 않으면 직접 제거하세요.',
   'note_edit.cloze_alternatives.unlinked_invalid_group_warning': '이 연결되지 않은 빈칸 번호에는 잘못된 데이터가 있습니다. 직접 제거할 때까지 보존됩니다.',
   // ---- M20-3: built-in metadata field and the package export switch ----
-  'package.export.include_engram_meta': '빈칸 채우기 대체 답 포함',
-  'package.export.include_engram_meta_hint': '끄면 패키지에 빈칸 채우기 대체 답이 포함되지 않으며, 다시 aIELTS으로 가져와도 복원할 수 없습니다.',
+  'package.export.include_aielts_meta': '빈칸 채우기 대체 답 포함',
+  'package.export.include_aielts_meta_hint': '끄면 패키지에 빈칸 채우기 대체 답이 포함되지 않으며, 다시 aIELTS으로 가져와도 복원할 수 없습니다.',
   'notetype.fields.meta_locked': '내장 필드로 이름과 옵션이 고정되어 있으며 빈칸 채우기 대체 답을 저장합니다.',
   // ---- M21-1: deck card preview ----
   'deck.preview.open': '카드 미리보기',

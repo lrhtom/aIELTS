@@ -20,7 +20,7 @@ func TestEnsureMetadataFieldAddsOnlyForClozeBlanks(t *testing.T) {
 		t.Fatal("EnsureMetadataField returned false for a cloze_blanks config")
 	}
 	if len(cfg.Fields) != 2 || cfg.Fields[1].Name != MetadataFieldName || cfg.Fields[1].ID != MetadataFieldName {
-		t.Fatalf("fields = %+v, want text and engram_meta", cfg.Fields)
+		t.Fatalf("fields = %+v, want text and aielts_meta", cfg.Fields)
 	}
 	field := cfg.Fields[1]
 	if !field.PlainText || !field.Collapsed || !field.ExcludeFromSearch || !field.PreventDeletion {

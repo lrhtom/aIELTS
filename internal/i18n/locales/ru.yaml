@@ -232,13 +232,13 @@
 - id: review.empty_card.notice
   translation: "Эта карточка пуста. Очистка пустых карточек удалит её."
 - id: m20.metadata_template
-  translation: "Шаблоны не могут ссылаться на поле engram_meta."
+  translation: "Шаблоны не могут ссылаться на поле aielts_meta."
 - id: m20.reserved_prefix
-  translation: "Имена полей, начинающиеся с engram_, зарезервированы, кроме engram_meta."
+  translation: "Имена полей, начинающиеся с aielts_, зарезервированы, кроме aielts_meta."
 - id: m20.reserved_prefix_import
-  translation: "Поля с именами, начинающимися с engram_, импортированы как обычные поля."
+  translation: "Поля с именами, начинающимися с aielts_, импортированы как обычные поля."
 - id: m20.metadata_field_locked
-  translation: "Поле engram_meta встроенное; его нельзя переименовать или удалить."
+  translation: "Поле aielts_meta встроенное; его нельзя переименовать или удалить."
 - id: mail.study.reminder.subject
   translation: "Время учиться — {{.site}}"
 - id: mail.study.reminder.title

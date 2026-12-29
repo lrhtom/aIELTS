@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"git.nite07.com/nite/engram/internal/dbtest"
+	"github.com/lrhtom/aIELTS_backend/internal/dbtest"
 )
 
 // testCodec builds a codec from a programmatically generated placeholder key (base64 of 32 identical bytes),

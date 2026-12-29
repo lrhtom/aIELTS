@@ -11,11 +11,11 @@ import (
 
 	"gorm.io/gorm"
 
-	"git.nite07.com/nite/engram/internal/dbtest"
-	"git.nite07.com/nite/engram/internal/jobs"
-	"git.nite07.com/nite/engram/internal/media"
-	"git.nite07.com/nite/engram/internal/store"
-	"git.nite07.com/nite/engram/internal/worker"
+	"github.com/lrhtom/aIELTS_backend/internal/dbtest"
+	"github.com/lrhtom/aIELTS_backend/internal/jobs"
+	"github.com/lrhtom/aIELTS_backend/internal/media"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/worker"
 )
 
 // Per the rule in AGENTS.md §2.5 this package uses a real database (a sqlite file) instead of mocks: the retention boundaries are exactly what needs verifying.

@@ -1848,7 +1848,7 @@ export const fr: LocaleCatalog = {
   'package.import.url_placeholder': 'https://example.com/deck.apkg',
   'dropzone.import_hint': 'Accepte les fichiers .zip et .apkg',
   // ---- M20-1: Cloze alternative wordings & metadata ----
-  'package.report.reserved_prefix_notice': 'Les noms de champ commençant par engram_ ont été importés comme des champs ordinaires.',
+  'package.report.reserved_prefix_notice': 'Les noms de champ commençant par aielts_ ont été importés comme des champs ordinaires.',
   'package.report.reserved_prefix_fields': 'Champs à préfixe réservé',
   'review.graded.canonical_label': 'Réponse textuelle',
   'review.graded.also_accepted': 'Aussi accepté',
@@ -1887,8 +1887,8 @@ export const fr: LocaleCatalog = {
   'note_edit.cloze_alternatives.err_reassociate_invalid_source': 'Cette entrée non associée contient des données non valides et ne peut pas être réassociée. Supprimez-la explicitement si vous n\'en avez plus besoin.',
   'note_edit.cloze_alternatives.unlinked_invalid_group_warning': 'Ce numéro de trou non associé contient des données non valides. Il est conservé jusqu\'à sa suppression explicite.',
   // ---- M20-3: built-in metadata field and the package export switch ----
-  'package.export.include_engram_meta': 'Inclure les variantes de texte à trous',
-  'package.export.include_engram_meta_hint': 'Si cette option est désactivée, le paquet ne contient aucune variante de texte à trous et un nouvel import dans aIELTS ne peut pas les restaurer.',
+  'package.export.include_aielts_meta': 'Inclure les variantes de texte à trous',
+  'package.export.include_aielts_meta_hint': 'Si cette option est désactivée, le paquet ne contient aucune variante de texte à trous et un nouvel import dans aIELTS ne peut pas les restaurer.',
   'notetype.fields.meta_locked': 'Champ intégré : son nom et ses options sont fixes, et il stocke les variantes de texte à trous.',
   // ---- M21-1: deck card preview ----
   'deck.preview.open': 'Prévisualiser les cartes',

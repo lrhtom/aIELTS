@@ -14,8 +14,8 @@ import (
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 
-	"git.nite07.com/nite/engram/internal/dbtest"
-	"git.nite07.com/nite/engram/internal/pgtest"
+	"github.com/lrhtom/aIELTS_backend/internal/dbtest"
+	"github.com/lrhtom/aIELTS_backend/internal/pgtest"
 )
 
 func newSQLite(t *testing.T) *gorm.DB {
@@ -177,7 +177,7 @@ func TestConcurrentMigrationKeepsNoteMetadata(t *testing.T) {
 		}},
 	}
 
-	// A second connection to the same database, as a second engram process would open.
+	// A second connection to the same database, as a second aielts process would open.
 	dialector, ok := db.Dialector.(*postgres.Dialector)
 	if !ok {
 		t.Fatalf("pgtest.Open returned dialector %T, want *postgres.Dialector", db.Dialector)

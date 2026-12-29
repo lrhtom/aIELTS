@@ -7,7 +7,7 @@ import (
 
 	"gorm.io/gorm"
 
-	"git.nite07.com/nite/engram/internal/notetype"
+	"github.com/lrhtom/aIELTS_backend/internal/notetype"
 )
 
 // A deck description is plain text. Two sources still hand over HTML: an Anki package, whose deck descriptions are

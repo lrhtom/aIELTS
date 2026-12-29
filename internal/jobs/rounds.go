@@ -9,8 +9,8 @@ import (
 
 	"gorm.io/gorm/clause"
 
-	"git.nite07.com/nite/engram/internal/store"
-	"git.nite07.com/nite/engram/internal/worker"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/worker"
 )
 
 // recordTimeout bounds the history write of one round. The write runs detached from the worker's context, so a

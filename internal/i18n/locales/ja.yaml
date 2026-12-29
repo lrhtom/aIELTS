@@ -232,13 +232,13 @@
 - id: review.empty_card.notice
   translation: "このカードは空です。「空のカード」の整理で削除できます。"
 - id: m20.metadata_template
-  translation: "テンプレートは engram_meta フィールドを参照できません。"
+  translation: "テンプレートは aielts_meta フィールドを参照できません。"
 - id: m20.reserved_prefix
-  translation: "engram_ で始まるフィールド名は予約されています。engram_meta は例外です。"
+  translation: "aielts_ で始まるフィールド名は予約されています。aielts_meta は例外です。"
 - id: m20.reserved_prefix_import
-  translation: "engram_ で始まるフィールド名は通常のフィールドとしてインポートされました。"
+  translation: "aielts_ で始まるフィールド名は通常のフィールドとしてインポートされました。"
 - id: m20.metadata_field_locked
-  translation: "engram_meta フィールドは組み込みで、名前の変更も削除もできません。"
+  translation: "aielts_meta フィールドは組み込みで、名前の変更も削除もできません。"
 - id: mail.study.reminder.subject
   translation: "学習の時間です - {{.site}}"
 - id: mail.study.reminder.title

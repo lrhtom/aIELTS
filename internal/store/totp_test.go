@@ -9,7 +9,7 @@ import (
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
 
-	"git.nite07.com/nite/engram/internal/dbtest"
+	"github.com/lrhtom/aIELTS_backend/internal/dbtest"
 )
 
 // legacyUserTOTP is the old shape of user_totp (without last_used_step).

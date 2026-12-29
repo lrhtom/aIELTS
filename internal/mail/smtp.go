@@ -267,13 +267,13 @@ func buildMessage(cfg SMTPConfig, m Message) []byte {
 // bodies.
 //
 // A boundary that is the same for every message lets a body containing its literal line split the
-// message: the reader sees an extra part whose payload the body authored ("--engram-mail-boundary"
+// message: the reader sees an extra part whose payload the body authored ("--aielts-mail-boundary"
 // followed by "Content-Type: ..."). The boundary is therefore 16 random bytes per message, and the
 // candidate is rejected while any body contains it, so a body cannot forge a separator even when it
 // deliberately quotes a previous boundary.
 func multipartBoundary(bodies ...string) string {
 	var raw [16]byte
-	prefix := "engram-mail-"
+	prefix := "aielts-mail-"
 	if _, err := rand.Read(raw[:]); err != nil {
 		// crypto/rand fails only when the platform entropy source is broken. A clock-derived candidate
 		// still differs between messages; uniqueness against the bodies is enforced below either way.
@@ -309,7 +309,7 @@ func boundaryAbsentFrom(candidate string, bodies []string) string {
 //
 // A header may only be ASCII under RFC 5322: writing a Chinese subject straight into Subject gets it
 // squashed into "?" by a relay or client, and what the recipient sees is a row of question marks (a
-// real-world example: "?????? Engram ??????????????????"). mime.QEncoding.Encode returns purely
+// real-world example: "?????? aIELTS ??????????????????"). mime.QEncoding.Encode returns purely
 // ASCII input unchanged, so it can be called on every text header without thinking.
 func encodeHeaderValue(value string) string {
 	if isASCII(value) {

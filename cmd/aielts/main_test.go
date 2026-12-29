@@ -12,11 +12,11 @@ import (
 	"strings"
 	"testing"
 
-	"git.nite07.com/nite/engram/internal/auth"
-	"git.nite07.com/nite/engram/internal/config"
-	"git.nite07.com/nite/engram/internal/dbtest"
-	"git.nite07.com/nite/engram/internal/store"
-	"git.nite07.com/nite/engram/internal/web"
+	"github.com/lrhtom/aIELTS_backend/internal/auth"
+	"github.com/lrhtom/aIELTS_backend/internal/config"
+	"github.com/lrhtom/aIELTS_backend/internal/dbtest"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/web"
 )
 
 // testSessionSecret is the session signing secret used by the integration tests; test-only, unrelated to production.
@@ -174,4 +174,35 @@ func TestWiredServerStartsWithMailOutbox(t *testing.T) {
 	ob.Start(ctx)
 	ob.Stop()
 	cancel()
+}
+
+func TestSQLiteVolumeNames(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("AIELTS_SQLITE_DIR", dir)
+	t.Setenv("DB_DRIVER", "sqlite")
+	t.Setenv("DB_DSN", "")
+	current := filepath.Join(dir, "aielts.db")
+	previous := filepath.Join(dir, "engram.db")
+	check := func(explicit, want string) {
+		t.Helper()
+		t.Setenv("DB_DSN", explicit)
+		if err := configureSQLitePath(); err != nil {
+			t.Fatal(err)
+		}
+		if got := os.Getenv("DB_DSN"); got != want {
+			t.Fatalf("got %q, want %q", got, want)
+		}
+	}
+	check("", current)
+	if err := os.WriteFile(previous, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	check("", previous)
+	check("custom.db", "custom.db")
+	if err := os.WriteFile(current, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	check("", current)
+	t.Setenv("DB_DRIVER", "mysql")
+	check("", "")
 }

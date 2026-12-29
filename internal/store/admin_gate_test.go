@@ -11,8 +11,8 @@ import (
 
 	"gorm.io/gorm"
 
-	"git.nite07.com/nite/engram/internal/dbtest"
-	"git.nite07.com/nite/engram/internal/pgtest"
+	"github.com/lrhtom/aIELTS_backend/internal/dbtest"
+	"github.com/lrhtom/aIELTS_backend/internal/pgtest"
 )
 
 // gateDatabases returns production-shaped SQLite (store.Open: single connection) and optionally PostgreSQL.

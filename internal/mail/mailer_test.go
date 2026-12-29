@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"git.nite07.com/nite/engram/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
 // recordingOutbox stands in for the outbox: it records what is enqueued and can report SMTP as unconfigured or fail.

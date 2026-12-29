@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"git.nite07.com/nite/engram/internal/jobs"
-	"git.nite07.com/nite/engram/internal/store"
-	"git.nite07.com/nite/engram/internal/worker"
+	"github.com/lrhtom/aIELTS_backend/internal/jobs"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/worker"
 )
 
 // This file covers the periodic task endpoints of the admin jobs page: the overview, the manual run and its refusals,

@@ -232,13 +232,13 @@
 - id: review.empty_card.notice
   translation: "Diese Karte ist leer. Die Bereinigung „Leere Karten“ entfernt sie."
 - id: m20.metadata_template
-  translation: "Vorlagen können nicht auf das Feld engram_meta verweisen."
+  translation: "Vorlagen können nicht auf das Feld aielts_meta verweisen."
 - id: m20.reserved_prefix
-  translation: "Feldnamen, die mit engram_ beginnen, sind reserviert, außer engram_meta."
+  translation: "Feldnamen, die mit aielts_ beginnen, sind reserviert, außer aielts_meta."
 - id: m20.reserved_prefix_import
-  translation: "Feldnamen, die mit engram_ begannen, wurden als gewöhnliche Felder importiert."
+  translation: "Feldnamen, die mit aielts_ begannen, wurden als gewöhnliche Felder importiert."
 - id: m20.metadata_field_locked
-  translation: "Das Feld engram_meta ist integriert und kann nicht umbenannt oder entfernt werden."
+  translation: "Das Feld aielts_meta ist integriert und kann nicht umbenannt oder entfernt werden."
 - id: mail.study.reminder.subject
   translation: "Zeit zum Lernen - {{.site}}"
 - id: mail.study.reminder.title

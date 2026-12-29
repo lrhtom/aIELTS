@@ -10,7 +10,7 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
-	"git.nite07.com/nite/engram/internal/mediatype"
+	"github.com/lrhtom/aIELTS_backend/internal/mediatype"
 )
 
 // mediaDeckName is the one rule that turns a content sha and a mime into a deck-scoped file name:

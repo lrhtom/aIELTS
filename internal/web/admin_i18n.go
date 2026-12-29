@@ -1,7 +1,7 @@
 package web
 
 import (
-	"git.nite07.com/nite/engram/internal/i18n"
+	"github.com/lrhtom/aIELTS_backend/internal/i18n"
 )
 
 // The admin panel's language pack completeness report.

@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"git.nite07.com/nite/engram/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
 // A short, renewable lease serializes one account/thread across sockets and

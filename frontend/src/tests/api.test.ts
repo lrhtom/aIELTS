@@ -45,7 +45,7 @@ describe('Centralized typed same-origin REST API client', () => {
       expect(result.filename).toBe('deck-8.apkg');
       expect(await result.blob.text()).toBe('package-bytes');
       const [url, init] = mockFetch.mock.calls[0]!;
-      expect(url).toBe('/api/v1/decks/8%20%2F/package?format=apkg&include_progress=1&include_media=0&include_reviews=1&include_weights=1&include_engram_meta=1');
+      expect(url).toBe('/api/v1/decks/8%20%2F/package?format=apkg&include_progress=1&include_media=0&include_reviews=1&include_weights=1&include_aielts_meta=1');
       expect(init?.credentials).toBe('same-origin');
       expect(new Headers(init?.headers).get('Accept')).toBe('application/octet-stream, application/zip');
     });
@@ -56,10 +56,10 @@ describe('Centralized typed same-origin REST API client', () => {
         .mockResolvedValueOnce(new Response(new Blob(['off']), { status: 200 }));
 
       await client.downloadDeckPackage('5');
-      await client.downloadDeckPackage('6', { includeEngramMeta: false });
+      await client.downloadDeckPackage('6', { includeAIELTSMeta: false });
 
-      expect(mockFetch.mock.calls[0]?.[0]).toBe('/api/v1/decks/5/package?format=apkg&include_media=1&include_engram_meta=1');
-      expect(mockFetch.mock.calls[1]?.[0]).toBe('/api/v1/decks/6/package?format=apkg&include_media=1&include_engram_meta=0');
+      expect(mockFetch.mock.calls[0]?.[0]).toBe('/api/v1/decks/5/package?format=apkg&include_media=1&include_aielts_meta=1');
+      expect(mockFetch.mock.calls[1]?.[0]).toBe('/api/v1/decks/6/package?format=apkg&include_media=1&include_aielts_meta=0');
     });
 
     it('posts the cloze metadata switch in the batch export body', async () => {
@@ -74,7 +74,7 @@ describe('Centralized typed same-origin REST API client', () => {
         includeProgress: true,
         includeReviews: true,
         includeWeights: true,
-        includeEngramMeta: false,
+        includeAIELTSMeta: false,
       });
 
       expect(mockFetch.mock.calls[0]?.[0]).toBe('/api/v1/decks/export-zip');
@@ -84,7 +84,7 @@ describe('Centralized typed same-origin REST API client', () => {
         include_progress: false,
         include_reviews: false,
         include_weights: false,
-        include_engram_meta: true,
+        include_aielts_meta: true,
       });
       expect(JSON.parse(String(mockFetch.mock.calls[1]?.[1]?.body))).toEqual({
         deck_ids: ['d3'],
@@ -92,7 +92,7 @@ describe('Centralized typed same-origin REST API client', () => {
         include_progress: true,
         include_reviews: true,
         include_weights: true,
-        include_engram_meta: false,
+        include_aielts_meta: false,
       });
     });
 
@@ -179,7 +179,7 @@ describe('Centralized typed same-origin REST API client', () => {
       expect(url).toBe('/api/v1/decks/deck%20%2F1/preview/cards?page=2&per_page=20&sort=note_type');
       expect(init?.method ?? 'GET').toBe('GET');
       expect(init?.credentials).toBe('same-origin');
-      expect(new Headers(init?.headers).get('X-Engram-Frame')).toBe('1');
+      expect(new Headers(init?.headers).get('X-AIELTS-Frame')).toBe('1');
     });
 
     it('omits the query and the frame header when nothing is asked', async () => {
@@ -189,7 +189,7 @@ describe('Centralized typed same-origin REST API client', () => {
       await client.deckPreviewCards('d1');
       const [url, init] = mockFetch.mock.calls[0]!;
       expect(url).toBe('/api/v1/decks/d1/preview/cards');
-      expect(new Headers(init?.headers ?? {}).get('X-Engram-Frame')).toBeNull();
+      expect(new Headers(init?.headers ?? {}).get('X-AIELTS-Frame')).toBeNull();
     });
 
     it('resolves a note step with the cursor, direction and order', async () => {
@@ -202,7 +202,7 @@ describe('Centralized typed same-origin REST API client', () => {
       expect(url).toBe('/api/v1/decks/deck%20%2F1/preview/note-step?from=3&dir=next&sort=note_type');
       expect(init?.method ?? 'GET').toBe('GET');
       expect(init?.credentials).toBe('same-origin');
-      expect(new Headers(init?.headers ?? {}).get('X-Engram-Frame')).toBeNull();
+      expect(new Headers(init?.headers ?? {}).get('X-AIELTS-Frame')).toBeNull();
     });
   });
 

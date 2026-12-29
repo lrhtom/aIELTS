@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"git.nite07.com/nite/engram/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
 // This file is the acceptance test for the admin panel's "system settings / mail / identity and OIDC" cutover to the SPA.
@@ -285,7 +285,7 @@ func TestAdminOIDCReadSaveAndTest(t *testing.T) {
 
 	// Valid save: the issuer is persisted.
 	if rec := adminPostJSON(t, srv, "/api/v1/admin/oidc", adminOIDCRequest{
-		Enabled: true, Issuer: "https://idp.example.com/", ClientID: "engram", Scopes: "openid email",
+		Enabled: true, Issuer: "https://idp.example.com/", ClientID: "aielts", Scopes: "openid email",
 	}, cookies, csrf); rec.Code != http.StatusNoContent {
 		t.Fatalf("save oidc = %d, want 204 (body %s)", rec.Code, snippet(rec.Body.String()))
 	}

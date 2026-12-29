@@ -12,8 +12,8 @@ import (
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
 
-	"git.nite07.com/nite/engram/internal/dbtest"
-	"git.nite07.com/nite/engram/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/dbtest"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
 // testEnv wires up real SQLite, real stores and the real middleware; the database is not mocked (AGENTS.md §2.5).
@@ -309,5 +309,47 @@ func TestAuthenticate(t *testing.T) {
 				t.Errorf("Authenticate() error = %v, want %v", err, tc.wantErr)
 			}
 		})
+	}
+}
+
+func TestPreviousSessionCookieMigration(t *testing.T) {
+	e := newTestEnv(t)
+	u := e.createUser(t, "previouscookie")
+	signed, sess := e.startSession(t, u.ID)
+	previous := func(value string) *httptest.ResponseRecorder {
+		return doOn(e.router, previousSessionCookieName, http.MethodGet, "/me", value, nil)
+	}
+	rec := previous(signed)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("session migration: %d", rec.Code)
+	}
+	var issued, expired bool
+	for _, cookie := range rec.Result().Cookies() {
+		switch cookie.Name {
+		case previousSessionCookieName:
+			expired = cookie.MaxAge < 0
+		case DefaultSessionCookieName:
+			issued = cookie.Value == signed && cookie.HttpOnly && cookie.Secure && cookie.SameSite == http.SameSiteLaxMode && cookie.MaxAge > 0 && cookie.MaxAge <= int(sess.ExpiresAt.Sub(e.manager.now()).Seconds())+1
+		}
+	}
+	if !issued || !expired {
+		t.Fatalf("session replacement=%v, old name cleared=%v", issued, expired)
+	}
+	if previous("invalid").Code != http.StatusUnauthorized {
+		t.Fatal("invalid previous cookie authenticated")
+	}
+	req := httptest.NewRequest(http.MethodGet, "/me", nil)
+	req.AddCookie(&http.Cookie{Name: previousSessionCookieName, Value: signed})
+	req.AddCookie(&http.Cookie{Name: DefaultSessionCookieName, Value: "bad"})
+	both := httptest.NewRecorder()
+	e.router.ServeHTTP(both, req)
+	if both.Code != http.StatusUnauthorized {
+		t.Fatal("invalid current cookie allowed fallback")
+	}
+	if err := e.sessions.Revoke(t.Context(), sess.ID, e.manager.now()); err != nil {
+		t.Fatal(err)
+	}
+	if previous(signed).Code != http.StatusUnauthorized {
+		t.Fatal("revoked session migrated")
 	}
 }

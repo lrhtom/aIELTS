@@ -12,10 +12,10 @@ import (
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
-	"git.nite07.com/nite/engram/internal/auth"
-	"git.nite07.com/nite/engram/internal/config"
-	"git.nite07.com/nite/engram/internal/media"
-	"git.nite07.com/nite/engram/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/auth"
+	"github.com/lrhtom/aIELTS_backend/internal/config"
+	"github.com/lrhtom/aIELTS_backend/internal/media"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
 // This file is the SPA JSON endpoint for the admin panel's "system settings".

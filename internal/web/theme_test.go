@@ -19,9 +19,9 @@ func TestThemeBootstrapRunsBeforeStylesheet(t *testing.T) {
 	if head < 0 {
 		t.Fatalf("rendered shell has no <head>: %s", snippet(body))
 	}
-	script := strings.Index(body, `localStorage.getItem("engram-theme")`)
+	script := strings.Index(body, `localStorage.getItem("aielts-theme")`)
 	if script < 0 {
-		t.Fatalf("head has no inline theme bootstrap (engram-theme lookup): %s", snippet(body))
+		t.Fatalf("head has no inline theme bootstrap (aielts-theme lookup): %s", snippet(body))
 	}
 	if headEnd := strings.Index(body, "</head>"); headEnd >= 0 && script > headEnd {
 		t.Errorf("theme bootstrap must sit inside <head>: head=%d script=%d headEnd=%d", head, script, headEnd)
@@ -29,7 +29,7 @@ func TestThemeBootstrapRunsBeforeStylesheet(t *testing.T) {
 
 	// Asserts item by item what the bootstrap must cover: the storage key, color-scheme, the dark canvas background, and the system-theme fallback.
 	for _, want := range []string{
-		`engram-theme`,
+		`aielts-theme`,
 		`colorScheme`,
 		`#09090b`,
 		`#f8fafc`,

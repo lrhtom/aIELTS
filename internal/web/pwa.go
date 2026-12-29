@@ -9,8 +9,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"git.nite07.com/nite/engram/internal/i18n"
-	"git.nite07.com/nite/engram/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/i18n"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
 // PWA shell.
@@ -200,12 +200,12 @@ func shellVersion(urls []string) string {
 // the function takes no API or review endpoints and cannot write them (the negative acceptance is asserted in tests).
 func serviceWorkerJS(version string, urls []string) string {
 	var b strings.Builder
-	b.WriteString("// Engram service worker: caches only the static shell, never API responses or answer data.\n")
+	b.WriteString("// aIELTS service worker: caches only the static shell, never API responses or answer data.\n")
 	b.WriteString("// The version is derived from static asset content; activation clears every old version cache.\n")
 	b.WriteString("var SW_VERSION = \"")
 	b.WriteString(version)
 	b.WriteString("\";\n")
-	b.WriteString("var STATIC_CACHE = \"engram-static-\" + SW_VERSION;\n")
+	b.WriteString("var STATIC_CACHE = \"aielts-static-\" + SW_VERSION;\n")
 	b.WriteString("var STATIC_ASSETS = [\n")
 	for _, u := range urls {
 		b.WriteString("  \"")
@@ -234,7 +234,8 @@ self.addEventListener("activate", function (event) {
       return Promise.all(
         names
           .filter(function (name) {
-            return name.indexOf("engram-static-") === 0 && name !== STATIC_CACHE;
+            return name.indexOf("engram-static-") === 0 ||
+              (name.indexOf("aielts-static-") === 0 && name !== STATIC_CACHE);
           })
           .map(function (name) {
             return caches.delete(name);

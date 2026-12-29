@@ -13,7 +13,7 @@ vi.mock('../lib/components/ui/toast', () => ({ toast: { success: vi.fn(), warnin
 const oidc: AdminOIDCResponse = {
   enabled: true,
   issuer: 'https://idp.example.com',
-  client_id: 'engram',
+  client_id: 'aielts',
   secret_configured: true,
   redirect_uri: 'https://app.example.com/auth/oidc/callback',
   scopes: 'openid email',

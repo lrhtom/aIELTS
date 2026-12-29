@@ -242,7 +242,7 @@ def main():
         start_services(env)
         load_model_settings(env, PROJECT / ".env")
         print("Starting local aIELTS UI, API and classroom worker at " + env["BASE_URL"], flush=True)
-        cmd = ["go", "run", "-buildvcs=false", "./cmd/engram", "serve"]
+        cmd = ["go", "run", "-buildvcs=false", "./cmd/aielts", "serve"]
     raise SystemExit(subprocess.call(cmd, env=env))
 
 

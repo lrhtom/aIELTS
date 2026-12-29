@@ -10,8 +10,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
-	"git.nite07.com/nite/engram/internal/ielts"
-	"git.nite07.com/nite/engram/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/ielts"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
 func TestIELTSTutorAccountGuard(t *testing.T) {

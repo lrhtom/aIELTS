@@ -48,7 +48,7 @@ func TestShellDeclaresPWAHead(t *testing.T) {
 	// The theme bootstrap must be inline inside <head>, before </head>: an external script is a separate request, so dark mode would first paint a frame of white.
 	head := strings.Index(body, "<head>")
 	headEnd := strings.Index(body, "</head>")
-	script := strings.Index(body, `localStorage.getItem("engram-theme")`)
+	script := strings.Index(body, `localStorage.getItem("aielts-theme")`)
 	if head < 0 || headEnd < 0 || script < 0 || !(head < script && script < headEnd) {
 		t.Errorf("inline theme bootstrap must sit in <head>: head=%d script=%d headEnd=%d", head, script, headEnd)
 	}
@@ -65,7 +65,7 @@ func TestShellThemeBootstrapMatchesSSR(t *testing.T) {
 	srv := newRenderServer(t, nil)
 	body := fetchShellBody(t, srv, "/", nil)
 
-	start := strings.Index(body, "<script>(function(){var s;try{s=localStorage.getItem(\"engram-theme\")")
+	start := strings.Index(body, "<script>(function(){var s;try{s=localStorage.getItem(\"aielts-theme\")")
 	if start < 0 {
 		t.Fatal("SPA shell has no inline theme bootstrap <script>")
 	}
@@ -91,7 +91,7 @@ func TestShellThemeBootstrapHashWhitelisted(t *testing.T) {
 	}
 	body := rec.Body.String()
 
-	start := strings.Index(body, "<script>(function(){var s;try{s=localStorage.getItem(\"engram-theme\")")
+	start := strings.Index(body, "<script>(function(){var s;try{s=localStorage.getItem(\"aielts-theme\")")
 	if start < 0 {
 		t.Fatal("SPA shell has no inline theme bootstrap <script>")
 	}

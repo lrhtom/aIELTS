@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"testing"
 
-	"git.nite07.com/nite/engram/internal/api"
-	"git.nite07.com/nite/engram/internal/auth"
+	"github.com/lrhtom/aIELTS_backend/internal/api"
+	"github.com/lrhtom/aIELTS_backend/internal/auth"
 )
 
 // assertLockedOut asserts the response is a lockout refusal: 429, the stable code rate_limited, and a positive integer Retry-After.

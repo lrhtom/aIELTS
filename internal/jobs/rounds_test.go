@@ -10,9 +10,9 @@ import (
 
 	"gorm.io/gorm"
 
-	"git.nite07.com/nite/engram/internal/pgtest"
-	"git.nite07.com/nite/engram/internal/store"
-	"git.nite07.com/nite/engram/internal/worker"
+	"github.com/lrhtom/aIELTS_backend/internal/pgtest"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/worker"
 )
 
 // roundDrivers returns a migrated database per available driver: SQLite always, PostgreSQL when TEST_PG_DSN is set.

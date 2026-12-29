@@ -4,7 +4,7 @@ import (
 	"path"
 	"strings"
 
-	"git.nite07.com/nite/engram/internal/notetype"
+	"github.com/lrhtom/aIELTS_backend/internal/notetype"
 )
 
 // noteTypeMediaStrings returns every string of a note type config that may carry a media reference: each template's

@@ -8,10 +8,10 @@ import (
 	"strconv"
 	"strings"
 
-	"git.nite07.com/nite/engram/internal/config"
-	"git.nite07.com/nite/engram/internal/i18n"
-	"git.nite07.com/nite/engram/internal/media"
-	"git.nite07.com/nite/engram/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/config"
+	"github.com/lrhtom/aIELTS_backend/internal/i18n"
+	"github.com/lrhtom/aIELTS_backend/internal/media"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
 // Definitions of the editable system settings items.

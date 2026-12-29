@@ -13,7 +13,7 @@ import type { FullConfig } from '@playwright/test';
  *   - a free loopback port is reserved by binding port 0 and reading the assigned port;
  *   - a throwaway directory holds the SQLite database and the media root;
  *   - the frontend is built first, because `go run` embeds `frontend/dist` and refuses to compile without it;
- *   - `go run ./cmd/engram serve` is spawned from the repository root and polled through the public `/healthz`;
+ *   - `go run ./cmd/aielts serve` is spawned from the repository root and polled through the public `/healthz`;
  *   - the server's process group is stopped and the directory removed when the run ends, including on failure.
  *
  * The browser and server use the same loopback origin for API and WebSocket requests.
@@ -86,7 +86,7 @@ export default async function globalSetup(config: FullConfig): Promise<() => Pro
   // located from the marker file instead of assuming a fixed depth.
   const repoRoot = findRepoRoot(config.rootDir);
   const frontendDir = join(repoRoot, 'frontend');
-  const tmpDir = mkdtempSync(join(tmpdir(), 'engram-e2e-'));
+  const tmpDir = mkdtempSync(join(tmpdir(), 'aielts-e2e-'));
   const port = await freePort();
   const baseURL = `http://127.0.0.1:${port}`;
 
@@ -101,7 +101,7 @@ export default async function globalSetup(config: FullConfig): Promise<() => Pro
     throw new Error(`frontend build failed with status ${String(build.status)}; the Go server cannot embed frontend/dist`);
   }
 
-  const child = spawn('go', ['run', './cmd/engram', 'serve'], {
+  const child = spawn('go', ['run', './cmd/aielts', 'serve'], {
     cwd: repoRoot,
     env: {
       ...process.env,
@@ -139,7 +139,7 @@ export default async function globalSetup(config: FullConfig): Promise<() => Pro
     const deadline = Date.now() + HEALTH_TIMEOUT_MS;
     for (;;) {
       if (child.exitCode !== null) {
-        throw new Error(`engram server exited with code ${String(child.exitCode)} before /healthz answered:\n${logs.join('')}`);
+        throw new Error(`aielts server exited with code ${String(child.exitCode)} before /healthz answered:\n${logs.join('')}`);
       }
       try {
         const response = await fetch(`${baseURL}/healthz`);
@@ -148,7 +148,7 @@ export default async function globalSetup(config: FullConfig): Promise<() => Pro
         // The listener is not up yet.
       }
       if (Date.now() > deadline) {
-        throw new Error(`engram server did not answer /healthz within ${HEALTH_TIMEOUT_MS}ms:\n${logs.join('')}`);
+        throw new Error(`aielts server did not answer /healthz within ${HEALTH_TIMEOUT_MS}ms:\n${logs.join('')}`);
       }
       await delay(200);
     }
@@ -158,8 +158,8 @@ export default async function globalSetup(config: FullConfig): Promise<() => Pro
   }
 
   // Playwright passes environment changes made during global setup on to the worker processes.
-  process.env.ENGRAM_E2E_BASE_URL = baseURL;
-  console.log(`[e2e] engram server ready at ${baseURL} (sqlite: ${join(tmpDir, 'e2e.db')})`);
+  process.env.AIELTS_E2E_BASE_URL = baseURL;
+  console.log(`[e2e] aielts server ready at ${baseURL} (sqlite: ${join(tmpDir, 'e2e.db')})`);
 
   return stop;
 }

@@ -6,8 +6,8 @@ import (
 
 	"gorm.io/gorm"
 
-	"git.nite07.com/nite/engram/internal/auth"
-	"git.nite07.com/nite/engram/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/auth"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
 // Acceptance test for user management: one test per action, focusing on session invalidation and last-admin protection.

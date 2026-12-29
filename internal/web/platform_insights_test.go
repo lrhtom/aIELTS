@@ -2,7 +2,7 @@ package web
 
 import (
 	"context"
-	"git.nite07.com/nite/engram/internal/ielts"
+	"github.com/lrhtom/aIELTS_backend/internal/ielts"
 	"net/http"
 	"strings"
 	"testing"

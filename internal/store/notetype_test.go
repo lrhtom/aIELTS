@@ -9,7 +9,7 @@ import (
 
 	"gorm.io/gorm"
 
-	"git.nite07.com/nite/engram/internal/notetype"
+	"github.com/lrhtom/aIELTS_backend/internal/notetype"
 )
 
 // noteTypeConfig builds a valid normal note type config for the tests; templateName lets a case vary the template.

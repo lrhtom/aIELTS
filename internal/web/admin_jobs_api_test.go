@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"testing"
 
-	"git.nite07.com/nite/engram/internal/i18n"
+	"github.com/lrhtom/aIELTS_backend/internal/i18n"
 )
 
 // This file is the acceptance test for the admin panel's "jobs / language pack" pages cutover to the SPA.

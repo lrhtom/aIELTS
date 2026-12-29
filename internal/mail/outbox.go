@@ -11,8 +11,8 @@ import (
 
 	"gorm.io/gorm"
 
-	"git.nite07.com/nite/engram/internal/store"
-	"git.nite07.com/nite/engram/internal/worker"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/worker"
 )
 
 // Outbox is the mail queue and the background worker.
@@ -112,7 +112,7 @@ type Outbox struct {
 }
 
 // NewOutbox builds an Outbox; it does not start the worker, call Start for that.
-// The signature is fixed to *Outbox by the interface contract (no error return): cmd/engram
+// The signature is fixed to *Outbox by the interface contract (no error return): cmd/aielts
 // guarantees the dependencies are present at assembly time, and a missing DB is reported explicitly
 // by Enqueue/Start at runtime instead of giving the constructor one more branch every caller has to
 // handle.

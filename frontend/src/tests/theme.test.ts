@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 // Theme switching really reads and writes document/localStorage, so this file alone needs a DOM environment —
 // the other cases still run in vitest.config.ts's default node environment (no global config change for a single file).
+import { readPreference } from '../lib/preferences';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import {
   THEME_STORAGE_KEY,
@@ -77,7 +78,7 @@ afterEach(() => {
 
 describe('theme module', () => {
   it('pins the storage key and canvas colours that theme.go and pwa.js also use', () => {
-    expect(THEME_STORAGE_KEY).toBe('engram-theme');
+    expect(THEME_STORAGE_KEY).toBe('aielts-theme');
     expect(DARK_CANVAS).toBe('#09090b');
     expect(LIGHT_CANVAS).toBe('#f8fafc');
   });
@@ -139,5 +140,32 @@ describe('theme module', () => {
     applyTheme(false);
     expect(toggleTheme()).toBe(true);
     expect(document.documentElement.classList.contains('dark')).toBe(true);
+  });
+});
+
+describe('display preference migration', () => {
+  it('copies a saved theme once and preserves subsequent choices', () => {
+    storage.setItem('engram-theme', 'dark');
+    expect(storedTheme()).toBe('dark');
+    expect(storage.getItem('aielts-theme')).toBe('dark');
+    expect(storage.getItem('engram-theme')).toBeNull();
+    storage.setItem('engram-theme', 'light');
+    expect(storedTheme()).toBe('dark');
+  });
+
+  it('migrates only valid sidebar choices and respects unavailable writes', () => {
+    storage.setItem('engram-sidebar-collapsed', 'no');
+    expect(readPreference(storage, 'aielts-sidebar-collapsed')).toBeNull();
+    storage.setItem('engram-sidebar-collapsed', '1');
+    expect(readPreference(storage, 'aielts-sidebar-collapsed')).toBe('1');
+    expect(storage.getItem('engram-sidebar-collapsed')).toBeNull();
+    storage.setItem('engram-theme', 'light');
+    const write = vi.spyOn(storage, 'setItem').mockImplementation(() => { throw new Error('read only'); });
+    try {
+      expect(storedTheme()).toBe('light');
+      expect(storage.getItem('engram-theme')).toBe('light');
+    } finally {
+      write.mockRestore();
+    }
   });
 });

@@ -98,7 +98,7 @@ var BuiltinMigrations = []Migration{
 		Up:   backfillNoteSearchText,
 	},
 	{
-		// Note content moves from the kind-based model to note types: one engram stock note type per (deck, kind), every field value
+		// Note content moves from the kind-based model to note types: one aIELTS stock note type per (deck, kind), every field value
 		// converted from Markdown to HTML with the audio/TTS/media rewrites, and source_url / extra moved to their own columns.
 		// It refuses to run while an array item contains a newline, because the joined HTML cannot keep one item on one line.
 		Name: "0012_convert_notes_to_note_types",

@@ -15,7 +15,7 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
-	"git.nite07.com/nite/engram/internal/notetype"
+	"github.com/lrhtom/aIELTS_backend/internal/notetype"
 )
 
 // This file holds the one-time conversion of the old kind-based note content to
@@ -210,7 +210,7 @@ func convertNotesToNoteTypes(tx *gorm.DB) error {
 			"warnings", len(report.Warnings))
 	}
 
-	types, err := createEngramNoteTypes(tx)
+	types, err := createAIELTSNoteTypes(tx)
 	if err != nil {
 		return err
 	}
@@ -231,11 +231,11 @@ type noteTypeRef struct {
 	plainFields map[string]bool
 }
 
-// createEngramNoteTypes creates the note type a deck needs for each kind its
+// createAIELTSNoteTypes creates the note type a deck needs for each kind its
 // notes use, and returns the numeric id per (deck, kind). Soft-deleted notes
 // are included: they can be restored, and migration 0013 makes note_type_id
 // NOT NULL, so a note without a type would be impossible to keep.
-func createEngramNoteTypes(tx *gorm.DB) (map[deckKind]noteTypeRef, error) {
+func createAIELTSNoteTypes(tx *gorm.DB) (map[deckKind]noteTypeRef, error) {
 	var rows []struct {
 		DeckID uint64 `gorm:"column:deck_id"`
 		Kind   string `gorm:"column:kind"`
@@ -248,7 +248,7 @@ func createEngramNoteTypes(tx *gorm.DB) (map[deckKind]noteTypeRef, error) {
 	}
 	out := make(map[deckKind]noteTypeRef, len(rows))
 	for _, row := range rows {
-		stock, ok := notetype.EngramMigrationStockByKind(row.Kind)
+		stock, ok := notetype.AIELTSMigrationStockByKind(row.Kind)
 		if !ok {
 			return nil, fmt.Errorf("convert notes to note types: deck %d uses unknown kind %q", row.DeckID, row.Kind)
 		}
@@ -592,7 +592,7 @@ func expandTTSShortcodesWithSpeech(html string, speech func(string) string) stri
 }
 
 // expandAudioShortcodes turns every {{audio:/media/S|...}} marker into an Anki
-// sound tag, wrapped in the engram-sound span when the author set any segment,
+// sound tag, wrapped in the aielts-sound span when the author set any segment,
 // rate or loop. Without parameters the plain [sound:S.ext] form is emitted, so
 // Anki reads the file name directly.
 func (c *fieldConverter) expandAudioShortcodes(html string) string {
@@ -627,7 +627,7 @@ func (c *fieldConverter) expandAudioShortcodes(html string) string {
 			return sound
 		}
 		var b strings.Builder
-		b.WriteString(`<span class="engram-sound"`)
+		b.WriteString(`<span class="aielts-sound"`)
 		for _, key := range []string{"start", "end", "rate"} {
 			if value, ok := values[key]; ok {
 				b.WriteString(` data-` + key + `="` + value + `"`)

@@ -84,7 +84,7 @@ func GenerateCards(cfg Config, data RenderData) ([]GeneratedCard, error) {
 		fields[id] = value
 	}
 	for _, field := range cfg.Fields {
-		if field.Name == MetadataFieldName {
+		if IsMetadataField(field.Name) {
 			delete(fields, field.ID)
 		}
 	}
@@ -136,7 +136,7 @@ func generateClozeCards(cfg Config, data RenderData) []GeneratedCard {
 	values := make([]string, len(cfg.Fields))
 	for i, field := range cfg.Fields {
 		// Capability JSON is not card content, even when malformed or containing cloze markers.
-		if field.Name == MetadataFieldName {
+		if IsMetadataField(field.Name) {
 			continue
 		}
 		values[i] = data.Fields[field.ID]

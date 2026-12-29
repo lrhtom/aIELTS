@@ -150,7 +150,7 @@ export type DataChangeKind = 'decks' | 'cards' | 'review';
 /**
  * Options of a request whose card-face HTML is rendered by the card frame.
  *
- * With `frame: true` the request carries `X-Engram-Frame: 1`, so the server hands out the card-face HTML with media names
+ * With `frame: true` the request carries `X-AIELTS-Frame: 1`, so the server hands out the card-face HTML with media names
  * relative to the frame's `<base href>` and reports that base as `media_base`. The flag is set only on the calls whose HTML
  * actually enters the frame: choice-option HTML stays in the parent page and keeps the absolute `/media/<sha256>` names.
  */
@@ -160,7 +160,7 @@ export interface CardFaceRequestOptions {
 
 /** The header map for one card-face request; absent when the HTML is not going into the frame. */
 function frameHeaders(options?: CardFaceRequestOptions): Record<string, string> | undefined {
-  return options?.frame ? { 'X-Engram-Frame': '1' } : undefined;
+  return options?.frame ? { 'X-AIELTS-Frame': '1' } : undefined;
 }
 
 /** The query string of the two review-queue reads; both take the same deck, tag and limit parameters. */
@@ -343,7 +343,7 @@ export class ApiClient {
     if (options.includeReviews) params.set('include_reviews', '1');
     if (options.includeWeights) params.set('include_weights', '1');
     if (!params.has('include_media')) params.set('include_media', '1');
-    params.set('include_engram_meta', options.includeEngramMeta === false ? '0' : '1');
+    params.set('include_aielts_meta', options.includeAIELTSMeta === false ? '0' : '1');
     const query = params.toString();
     const path = `/api/v1/decks/${encodeURIComponent(String(deckId))}/package${query ? `?${query}` : ''}`;
     const headers = new Headers({ Accept: 'application/octet-stream, application/zip' });
@@ -709,7 +709,7 @@ export class ApiClient {
       include_progress: options.includeProgress ?? false,
       include_reviews: options.includeReviews ?? false,
       include_weights: options.includeWeights ?? false,
-      include_engram_meta: options.includeEngramMeta ?? true,
+      include_aielts_meta: options.includeAIELTSMeta ?? true,
     };
     const res = await this.fetchFn(this.baseUrl ? `${this.baseUrl}/api/v1/decks/export-zip` : '/api/v1/decks/export-zip', {
       method: 'POST',

@@ -7,7 +7,7 @@ import (
 
 	"gorm.io/gorm"
 
-	"git.nite07.com/nite/engram/internal/notetype"
+	"github.com/lrhtom/aIELTS_backend/internal/notetype"
 )
 
 // ParseFields decodes fields_json into its generic map form, used where a caller works with a value of any JSON type.
@@ -48,7 +48,7 @@ func noteSearchText(cfg notetype.Config, values map[string]string) string {
 	parts := make([]string, 0, len(cfg.Fields))
 	for _, field := range cfg.Fields {
 		// Imported metadata may lack the flag; its machine data is never searchable.
-		if field.ExcludeFromSearch || field.Name == notetype.MetadataFieldName {
+		if field.ExcludeFromSearch || notetype.IsMetadataField(field.Name) {
 			continue
 		}
 		text := notetype.PlainText(values[field.ID])

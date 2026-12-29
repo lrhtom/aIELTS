@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"git.nite07.com/nite/engram/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
 // TestIdentityLinkServiceBind covers the self-service bind path: attaching an identity to the caller's account, idempotency,

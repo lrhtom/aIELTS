@@ -1847,7 +1847,7 @@ export const zhTW: LocaleCatalog = {
   'package.import.url_placeholder': 'https://example.com/deck.apkg',
   'dropzone.import_hint': '支援 .zip 與 .apkg',
   // ---- M20-1: Cloze alternative wordings & metadata ----
-  'package.report.reserved_prefix_notice': '欄位名稱以 engram_ 開頭，已依一般欄位匯入。',
+  'package.report.reserved_prefix_notice': '欄位名稱以 aielts_ 開頭，已依一般欄位匯入。',
   'package.report.reserved_prefix_fields': '保留前綴欄位',
   'review.graded.canonical_label': '標準答案',
   'review.graded.also_accepted': '也接受',
@@ -1886,8 +1886,8 @@ export const zhTW: LocaleCatalog = {
   'note_edit.cloze_alternatives.err_reassociate_invalid_source': '此未關聯項目包含損壞資料，無法重新關聯。如不再需要，可手動移除。',
   'note_edit.cloze_alternatives.unlinked_invalid_group_warning': '此未關聯克漏字序號包含損壞資料，手動移除前將予以保留。',
   // ---- M20-3: built-in metadata field and the package export switch ----
-  'package.export.include_engram_meta': '包含克漏字備選答案',
-  'package.export.include_engram_meta_hint': '關閉後匯出的封裝檔不含克漏字備選答案，重新匯入 aIELTS 時無法還原。',
+  'package.export.include_aielts_meta': '包含克漏字備選答案',
+  'package.export.include_aielts_meta_hint': '關閉後匯出的封裝檔不含克漏字備選答案，重新匯入 aIELTS 時無法還原。',
   'notetype.fields.meta_locked': '系統內建欄位：名稱與選項固定，用於儲存克漏字備選答案。',
   // ---- M21-1: deck card preview ----
   'deck.preview.open': '預覽卡片',

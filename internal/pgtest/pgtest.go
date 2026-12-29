@@ -106,7 +106,7 @@ func schemaName(t *testing.T) string {
 	if len(cleaned) > 40 {
 		cleaned = cleaned[:40]
 	}
-	return fmt.Sprintf("engram_test_%s_%s", cleaned, hex.EncodeToString(b[:]))
+	return fmt.Sprintf("aielts_test_%s_%s", cleaned, hex.EncodeToString(b[:]))
 }
 
 // closeGorm closes the underlying sql.DB so connections do not pile up in the test process.

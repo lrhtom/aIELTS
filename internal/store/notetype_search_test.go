@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"git.nite07.com/nite/engram/internal/notetype"
+	"github.com/lrhtom/aIELTS_backend/internal/notetype"
 )
 
 // searchFields returns the two fields the search tests vary: front and back.

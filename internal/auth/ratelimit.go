@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"git.nite07.com/nite/engram/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
 // Default parameters for login rate limiting. The delay grows as base × 2^(failure count-1) and is capped at MaxDelay.

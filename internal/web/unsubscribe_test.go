@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"git.nite07.com/nite/engram/internal/auth"
-	"git.nite07.com/nite/engram/internal/mail"
-	"git.nite07.com/nite/engram/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/auth"
+	"github.com/lrhtom/aIELTS_backend/internal/mail"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
 // This file is the HTTP-level acceptance for (RFC 8058 one-click unsubscribe). It covers three acceptances:

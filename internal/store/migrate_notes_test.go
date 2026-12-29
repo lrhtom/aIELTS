@@ -14,9 +14,9 @@ import (
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
 
-	"git.nite07.com/nite/engram/internal/answer"
-	"git.nite07.com/nite/engram/internal/dbtest"
-	"git.nite07.com/nite/engram/internal/notetype"
+	"github.com/lrhtom/aIELTS_backend/internal/answer"
+	"github.com/lrhtom/aIELTS_backend/internal/dbtest"
+	"github.com/lrhtom/aIELTS_backend/internal/notetype"
 )
 
 // autoMigratePreNoteTypeNotNull builds the schema with notes.note_type_id nullable, the shape a
@@ -419,7 +419,7 @@ func TestMigrationConvertsNotesToNoteTypes(t *testing.T) {
 					t.Fatalf("note kind %q fields: %v", kind, err)
 				}
 				fieldsByKind[kind] = fields
-				stock, _ := notetype.EngramStockByKind(kind)
+				stock, _ := notetype.AIELTSStockByKind(kind)
 				if nt := byName[stock.Name]; nt.ID != row.NoteTypeID {
 					t.Errorf("note kind %q note_type_id = %d, want the %q type %d", kind, row.NoteTypeID, stock.Name, nt.ID)
 				}
@@ -437,7 +437,7 @@ func TestMigrationConvertsNotesToNoteTypes(t *testing.T) {
 				strings.Contains(basicFront, "secret[anki:tts]secret[/anki:tts]") {
 				t.Errorf("basic front hidden TTS = %q, want the leading visible copy omitted", basicFront)
 			}
-			if !strings.Contains(basicFront, `<span class="engram-sound" data-start="1" data-end="2" data-rate="1.5" data-loop="1">[sound:`+audSha+`.mp3]</span>`) {
+			if !strings.Contains(basicFront, `<span class="aielts-sound" data-start="1" data-end="2" data-rate="1.5" data-loop="1">[sound:`+audSha+`.mp3]</span>`) {
 				t.Errorf("basic front audio = %q", basicFront)
 			}
 			if !strings.Contains(basicFront, `<img src="`+imgSha+`.png" alt="diagram">`) {
@@ -593,7 +593,7 @@ func TestMigrationConvertsNotesToNoteTypes(t *testing.T) {
 					t.Errorf("note type %q sort field = %q, want the first field %q", name, cfg.SortFieldID, cfg.Fields[0].ID)
 				}
 				if cfg.OriginalStockKind != nil {
-					t.Errorf("note type %q original_stock_kind = %v, want null (an engram kind, not an Anki stock kind)", name, *cfg.OriginalStockKind)
+					t.Errorf("note type %q original_stock_kind = %v, want null (an aielts kind, not an Anki stock kind)", name, *cfg.OriginalStockKind)
 				}
 			}
 			// The cloze type is a cloze note type with one template and the cloze control.
@@ -729,7 +729,7 @@ func TestMigrationPreservesCardPlainText(t *testing.T) {
 			}
 
 			for _, note := range notes {
-				stock, _ := notetype.EngramMigrationStockByKind(note.Kind)
+				stock, _ := notetype.AIELTSMigrationStockByKind(note.Kind)
 				fields := stringFields(converted[note.Kind])
 				for _, card := range note.Cards {
 					templateID := card.Template

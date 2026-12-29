@@ -1,14 +1,14 @@
 package web
 
 import (
-	"git.nite07.com/nite/engram/internal/media"
+	"github.com/lrhtom/aIELTS_backend/internal/media"
 	"net/http"
 	"strconv"
 	"strings"
 
-	"git.nite07.com/nite/engram/internal/auth"
-	"git.nite07.com/nite/engram/internal/store"
 	"github.com/gin-gonic/gin"
+	"github.com/lrhtom/aIELTS_backend/internal/auth"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
 const (

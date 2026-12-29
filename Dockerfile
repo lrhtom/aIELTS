@@ -37,7 +37,7 @@ COPY --from=frontend-builder /src/frontend/dist ./frontend/dist
 
 RUN CGO_ENABLED=0 go build -trimpath \
          -ldflags "-s -w -X main.version=${VERSION}" \
-         -o /out/engram ./cmd/engram
+         -o /out/aielts ./cmd/aielts
 RUN CGO_ENABLED=0 go build -trimpath -o /out/aielts-worker ./cmd/aielts-worker
 
 # ---- runtime stage: alpine + tzdata, non-root, minimal runnable surface ----
@@ -49,7 +49,7 @@ RUN apk add --no-cache ca-certificates tzdata \
     && mkdir -p /data/media \
     && chown -R 10001:10001 /data
 
-COPY --from=builder /out/engram /usr/local/bin/engram
+COPY --from=builder /out/aielts /usr/local/bin/aielts
 COPY --from=builder /out/aielts-worker /usr/local/bin/aielts-worker
 USER 10001:10001
 WORKDIR /app
@@ -58,7 +58,7 @@ WORKDIR /app
 # a real deployment must override them via environment variables, and the image carries no real credentials.
 ENV HTTP_ADDR=0.0.0.0:8080 \
     DB_DRIVER=sqlite \
-    DB_DSN=/data/engram.db \
+    AIELTS_SQLITE_DIR=/data \
     AUTO_MIGRATE=1 \
     MEDIA_DIR=/data/media \
     BASE_URL=http://localhost:8080
@@ -68,5 +68,5 @@ ENV HTTP_ADDR=0.0.0.0:8080 \
 
 EXPOSE 8080
 
-ENTRYPOINT ["/usr/local/bin/engram"]
+ENTRYPOINT ["/usr/local/bin/aielts"]
 CMD ["serve"]

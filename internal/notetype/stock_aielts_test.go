@@ -4,13 +4,13 @@ import (
 	"strings"
 	"testing"
 
-	"git.nite07.com/nite/engram/internal/answer"
-	"git.nite07.com/nite/engram/internal/notetype"
+	"github.com/lrhtom/aIELTS_backend/internal/answer"
+	"github.com/lrhtom/aIELTS_backend/internal/notetype"
 )
 
-// TestEngramStockConfigs pins the ten engram stock note types: today's kinds, today's field names as field ids, the
+// TestAIELTSStockConfigs pins the ten aIELTS stock note types: today's kinds, today's field names as field ids, the
 // table's front templates and answer controls, and the bindings every declared role needs.
-func TestEngramStockConfigs(t *testing.T) {
+func TestAIELTSStockConfigs(t *testing.T) {
 	type want struct {
 		templates []string
 		front     string
@@ -41,7 +41,7 @@ func TestEngramStockConfigs(t *testing.T) {
 			front:     "{{cloze:text}}{{type:cloze:text}}",
 			control:   "cloze_blanks",
 			bindings:  map[string]string{"text": "text"},
-			fields:    []string{"text", "engram_meta"},
+			fields:    []string{"text", "aielts_meta"},
 		},
 		"typed": {
 			templates: []string{"forward"},
@@ -101,9 +101,9 @@ func TestEngramStockConfigs(t *testing.T) {
 		},
 	}
 
-	stocks := notetype.EngramStockConfigs()
+	stocks := notetype.AIELTSStockConfigs()
 	if len(stocks) != len(cases) {
-		t.Fatalf("EngramStockConfigs() = %d note types, want %d", len(stocks), len(cases))
+		t.Fatalf("AIELTSStockConfigs() = %d note types, want %d", len(stocks), len(cases))
 	}
 	seen := map[string]bool{}
 	for _, stock := range stocks {
@@ -120,7 +120,7 @@ func TestEngramStockConfigs(t *testing.T) {
 				t.Error("note type name is empty")
 			}
 			if stock.Config.OriginalStockKind != nil {
-				t.Error("original_stock_kind is set; an engram kind is not an Anki stock kind")
+				t.Error("original_stock_kind is set; an aielts kind is not an Anki stock kind")
 			}
 			if got, want := stock.Config.SortFieldID, stock.Config.Fields[0].ID; got != want {
 				t.Errorf("sort field = %q, want the first field %q", got, want)
@@ -215,7 +215,7 @@ func TestEngramStockConfigs(t *testing.T) {
 	}
 	for kind := range cases {
 		if !seen[kind] {
-			t.Errorf("kind %q is missing from EngramStockConfigs()", kind)
+			t.Errorf("kind %q is missing from AIELTSStockConfigs()", kind)
 		}
 	}
 }
@@ -240,30 +240,30 @@ func fieldExists(cfg notetype.Config, id string) bool {
 	return false
 }
 
-// TestEngramStockByKind covers the lookup the migration uses.
-func TestEngramStockByKind(t *testing.T) {
-	stock, ok := notetype.EngramStockByKind("typed")
+// TestAIELTSStockByKind covers the lookup the migration uses.
+func TestAIELTSStockByKind(t *testing.T) {
+	stock, ok := notetype.AIELTSStockByKind("typed")
 	if !ok || stock.Kind != "typed" {
-		t.Fatalf("EngramStockByKind(typed) = %+v, %v", stock, ok)
+		t.Fatalf("AIELTSStockByKind(typed) = %+v, %v", stock, ok)
 	}
-	if _, ok := notetype.EngramStockByKind("unknown"); ok {
-		t.Error("EngramStockByKind(unknown) reported a match")
+	if _, ok := notetype.AIELTSStockByKind("unknown"); ok {
+		t.Error("AIELTSStockByKind(unknown) reported a match")
 	}
 }
 
-// TestEngramMigrationStockByKind pins the definitions the note migration converts old notes with. The basic kinds keep
+// TestAIELTSMigrationStockByKind pins the definitions the note migration converts old notes with. The basic kinds keep
 // the answer sides the old engine rendered, which differ from the creation definitions; every other kind is the
 // creation definition unchanged, and asking for a migration definition leaves the creation definition intact.
-func TestEngramMigrationStockByKind(t *testing.T) {
+func TestAIELTSMigrationStockByKind(t *testing.T) {
 	wantBacks := map[string][]string{
 		"basic":      {"{{back}}"},
 		"basic_both": {"{{back}}", "{{front}}"},
 	}
-	for _, created := range notetype.EngramStockConfigs() {
+	for _, created := range notetype.AIELTSStockConfigs() {
 		t.Run(created.Kind, func(t *testing.T) {
-			migrated, ok := notetype.EngramMigrationStockByKind(created.Kind)
+			migrated, ok := notetype.AIELTSMigrationStockByKind(created.Kind)
 			if !ok {
-				t.Fatalf("EngramMigrationStockByKind(%q) not found", created.Kind)
+				t.Fatalf("AIELTSMigrationStockByKind(%q) not found", created.Kind)
 			}
 			if len(migrated.Config.Templates) != len(created.Config.Templates) {
 				t.Fatalf("templates = %d, want %d", len(migrated.Config.Templates), len(created.Config.Templates))
@@ -280,7 +280,7 @@ func TestEngramMigrationStockByKind(t *testing.T) {
 					t.Errorf("template %q front = %q, want the creation front %q", tmpl.ID, tmpl.QFormat, created.Config.Templates[i].QFormat)
 				}
 			}
-			again, _ := notetype.EngramStockByKind(created.Kind)
+			again, _ := notetype.AIELTSStockByKind(created.Kind)
 			for i, tmpl := range again.Config.Templates {
 				if tmpl.AFormat != created.Config.Templates[i].AFormat {
 					t.Errorf("creation template %q back changed to %q after a migration lookup", tmpl.ID, tmpl.AFormat)
@@ -288,7 +288,41 @@ func TestEngramMigrationStockByKind(t *testing.T) {
 			}
 		})
 	}
-	if _, ok := notetype.EngramMigrationStockByKind("no_such_kind"); ok {
-		t.Errorf("EngramMigrationStockByKind(no_such_kind) found a definition")
+	if _, ok := notetype.AIELTSMigrationStockByKind("no_such_kind"); ok {
+		t.Errorf("AIELTSMigrationStockByKind(no_such_kind) found a definition")
 	}
+}
+
+func TestPreviousMetadataUsesStableIDs(t *testing.T) {
+	for _, stock := range notetype.AIELTSStockConfigs() {
+		cfg := stock.Config
+		for i, field := range cfg.Fields {
+			if field.Name != notetype.MetadataFieldName {
+				continue
+			}
+			cfg.Fields[i].Name = "engram_meta"
+			cfg.Fields[i].ID = "engram_meta"
+			values := map[string]string{"engram_meta": "saved-value"}
+			if got := answer.MetadataFieldValue(cfg, values); got != "saved-value" {
+				t.Fatal("existing metadata unreadable")
+			}
+			count := len(cfg.Fields)
+			notetype.EnsureMetadataField(&cfg)
+			if len(cfg.Fields) != count || cfg.Fields[i].ID != "engram_meta" || !cfg.Fields[i].ExcludeFromSearch {
+				t.Fatal("existing private metadata changed identity")
+			}
+			if kind := notetype.AIELTSStockKindFor(cfg); kind != stock.Kind {
+				t.Fatalf("unrecognized stock kind %q", kind)
+			}
+			if err := cfg.Validate(); err != nil {
+				t.Fatalf("previous metadata: %v", err)
+			}
+			cfg.Fields = append(cfg.Fields, field)
+			if err := cfg.Validate(); err == nil {
+				t.Fatal("duplicate metadata accepted")
+			}
+			return
+		}
+	}
+	t.Fatal("missing stock metadata field")
 }

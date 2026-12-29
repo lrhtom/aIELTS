@@ -249,14 +249,14 @@
   translation: "這張卡片是空的。清理空卡片會將它刪除。"
 
 - id: m20.metadata_template
-  translation: "範本不能引用 engram_meta 欄位。"
+  translation: "範本不能引用 aielts_meta 欄位。"
 
 - id: m20.reserved_prefix
-  translation: "以 engram_ 開頭的欄位名稱已保留，engram_meta 除外。"
+  translation: "以 aielts_ 開頭的欄位名稱已保留，aielts_meta 除外。"
 - id: m20.reserved_prefix_import
-  translation: "欄位名稱以 engram_ 開頭，已依一般欄位匯入。"
+  translation: "欄位名稱以 aielts_ 開頭，已依一般欄位匯入。"
 - id: m20.metadata_field_locked
-  translation: "engram_meta 欄位為內建欄位，不能重新命名或刪除。"
+  translation: "aielts_meta 欄位為內建欄位，不能重新命名或刪除。"
 
 # Separate first New ratings from subsequent study ratings.
 - id: mail.study.reminder.subject

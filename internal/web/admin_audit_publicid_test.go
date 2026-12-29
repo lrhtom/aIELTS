@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"git.nite07.com/nite/engram/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
 // TestAdminAuditFilterAcceptsPublicTargetID asserts that the target_id filter in audit search accepts public ids:

@@ -9,9 +9,9 @@ import (
 	"net"
 	"time"
 
-	"git.nite07.com/nite/engram/internal/ielts"
-	"git.nite07.com/nite/engram/internal/store"
 	"github.com/go-sql-driver/mysql"
+	"github.com/lrhtom/aIELTS_backend/internal/ielts"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
 const tutorRetryLimit = 10

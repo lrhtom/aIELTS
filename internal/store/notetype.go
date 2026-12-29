@@ -10,8 +10,8 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
-	"git.nite07.com/nite/engram/internal/answer"
-	"git.nite07.com/nite/engram/internal/notetype"
+	"github.com/lrhtom/aIELTS_backend/internal/answer"
+	"github.com/lrhtom/aIELTS_backend/internal/notetype"
 )
 
 var (
@@ -66,7 +66,7 @@ func (nt *NoteType) SetConfig(name string, cfg notetype.Config) error {
 	// cloze_blanks rule: a type may carry the field without using that control (an imported or
 	// manually added type), and its values must stay out of note search either way.
 	for i := range cfg.Fields {
-		if cfg.Fields[i].Name == notetype.MetadataFieldName {
+		if notetype.IsMetadataField(cfg.Fields[i].Name) {
 			cfg.Fields[i].ExcludeFromSearch = true
 		}
 	}
@@ -104,7 +104,7 @@ func validateAnswerSpecs(cfg notetype.Config) error {
 			continue
 		}
 		for role, id := range template.Answer.Bindings {
-			if fieldNameByID[id] == notetype.MetadataFieldName {
+			if notetype.IsMetadataField(fieldNameByID[id]) {
 				// The metadata field carries capability data, not card content: a control that
 				// read it would grade against a value the field is excluded from rendering.
 				return &notetype.ValidationError{Rule: notetype.RuleAnswerSpec, Detail: fmt.Sprintf("template %q: role %q is bound to the reserved metadata field %q", template.Name, role, notetype.MetadataFieldName)}

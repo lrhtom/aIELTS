@@ -19,14 +19,14 @@ import (
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
 
-	"git.nite07.com/nite/engram/internal/auth"
-	"git.nite07.com/nite/engram/internal/i18n"
-	"git.nite07.com/nite/engram/internal/ielts"
-	"git.nite07.com/nite/engram/internal/jobs"
-	"git.nite07.com/nite/engram/internal/mail"
-	"git.nite07.com/nite/engram/internal/media"
-	"git.nite07.com/nite/engram/internal/store"
-	"git.nite07.com/nite/engram/internal/worker"
+	"github.com/lrhtom/aIELTS_backend/internal/auth"
+	"github.com/lrhtom/aIELTS_backend/internal/i18n"
+	"github.com/lrhtom/aIELTS_backend/internal/ielts"
+	"github.com/lrhtom/aIELTS_backend/internal/jobs"
+	"github.com/lrhtom/aIELTS_backend/internal/mail"
+	"github.com/lrhtom/aIELTS_backend/internal/media"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/worker"
 )
 
 // Deps holds the explicitly wired dependencies (AGENTS.md §2.4: explicit wiring at the entry point, no container).
@@ -143,7 +143,7 @@ type Server struct {
 	jobStore    *jobs.Store
 	// tasks is the periodic worker registry the admin jobs page reads and triggers.
 	tasks *worker.Registry
-	// mail is the mail outbox; cmd/engram starts and stops its worker.
+	// mail is the mail outbox; cmd/aielts starts and stops its worker.
 	mail *mail.Outbox
 	// mailer is the single path for composing and sending mail.
 	mailer *mail.Mailer
@@ -399,12 +399,12 @@ func New(addr string, deps Deps) (*Server, error) {
 // Handler returns the underlying handler, so tests can inject requests directly.
 func (s *Server) Handler() http.Handler { return s.router }
 
-// Mail returns the mail outbox; cmd/engram uses it to start and gracefully stop its background worker.
+// Mail returns the mail outbox; cmd/aielts uses it to start and gracefully stop its background worker.
 // nil when not wired.
 func (s *Server) Mail() *mail.Outbox { return s.mail }
 
 // setMailOutbox attaches the outbox and builds the process's one Mailer around it: the web layer sends through it and
-// cmd/engram hands it to the periodic workers (Server.Mailer), so templates, site name, unsubscribe links and
+// cmd/aielts hands it to the periodic workers (Server.Mailer), so templates, site name, unsubscribe links and
 // preference gates are wired exactly once. ob may be nil when mail is not wired.
 func (s *Server) setMailOutbox(ob *mail.Outbox, baseURL string) {
 	s.mail = ob
@@ -423,10 +423,10 @@ func (s *Server) setMailOutbox(ob *mail.Outbox, baseURL string) {
 	s.mailer = mail.NewMailer(md)
 }
 
-// Mailer returns the process's single mail.Mailer, for cmd/engram to hand to the review reminder and weekly digest workers.
+// Mailer returns the process's single mail.Mailer, for cmd/aielts to hand to the review reminder and weekly digest workers.
 func (s *Server) Mailer() *mail.Mailer { return s.mailer }
 
-// Tasks returns the periodic worker registry wired through Deps.Tasks; cmd/engram adds each worker before starting it.
+// Tasks returns the periodic worker registry wired through Deps.Tasks; cmd/aIELTS adds each worker before starting it.
 func (s *Server) Tasks() *worker.Registry {
 	return s.tasks
 }

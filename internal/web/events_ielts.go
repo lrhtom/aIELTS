@@ -9,10 +9,10 @@ import (
 	"strconv"
 	"time"
 
-	"git.nite07.com/nite/engram/internal/api"
-	"git.nite07.com/nite/engram/internal/auth"
-	"git.nite07.com/nite/engram/internal/store"
 	"github.com/gin-gonic/gin"
+	"github.com/lrhtom/aIELTS_backend/internal/api"
+	"github.com/lrhtom/aIELTS_backend/internal/auth"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 	"github.com/redis/go-redis/v9"
 )
 

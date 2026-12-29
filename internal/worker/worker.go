@@ -4,7 +4,7 @@
 //
 // This package converges only that verbatim-identical skeleton layer; the business phase (what to scan, what to send) is injected by the caller via
 // Config.RunOnce, so the package imports no business package and holds no business dependency such as a DB or a mailer.
-// Persisting a round is likewise injected: the Registry is built with a record function, which cmd/engram wires to the jobs table.
+// Persisting a round is likewise injected: the Registry is built with a record function, which cmd/aielts wires to the jobs table.
 //
 // Each worker supplies its own failure message. A failed round does not stop the next tick.
 // The mail outbox runs on the same skeleton; its extra trigger (a wake-up on every enqueue) is Config.Wake.

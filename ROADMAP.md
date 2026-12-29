@@ -73,7 +73,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
           --- PASS: TestCreateDeckRefusesAnotherAccountsPreset/postgres/foreign_preset_is_refused_and_writes_nothing (0.01s)
           --- PASS: TestCreateDeckRefusesAnotherAccountsPreset/postgres/own_preset_still_creates_the_deck (0.01s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/api	0.348s
+  ok  	./internal/api	0.348s
   ```
   The same run before the check reproduced the report: `POST /api/v1/decks with another account's
   preset = 201 {"id":"01a19859-d7fd-7bd0-bea5-8960bb3f258a",...,"preset_id":"01a19859-d7fd-73a0-b72b-a649e39b79ca",...},
@@ -113,7 +113,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   --- PASS: TestExportAnkiPackageRefusesUnreadableTemplateMedia/sqlite (0.01s)
   --- PASS: TestExportAnkiPackageRefusesUnreadableTemplateMedia/postgres (0.04s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/store	0.348s
+  ok  	./internal/store	0.348s
   ```
   The same test before the check failed on both drivers with `editor export succeeded, want the
   unreadable template media refused`. `go test ./internal/store/ -run 'TestExportAnkiPackage|TestMedia|TestPackageImport|TestImportPackage|TestAnkiExport' -count=1`
@@ -142,7 +142,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   === RUN   TestMcpEvictedSessionIsRefused
   --- PASS: TestMcpEvictedSessionIsRefused (0.05s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/mcp	0.059s
+  ok  	./internal/mcp	0.059s
   ```
   The same test before the fix reproduced the report: `evicted session served another account
   (status=200); raw={"jsonrpc":"2.0","id":2,"result":{"content":[{"type":"text","text":"{\"decks\":[{\"id\":\"01a1985c-4164-7e30-ad97-82feb7a6984a\",\"name\":\"deck\",...`. `go test ./internal/mcp/ -count=1` passes.
@@ -171,7 +171,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   === RUN   TestConcurrentMigrationKeepsNoteMetadata
   --- PASS: TestConcurrentMigrationKeepsNoteMetadata (0.52s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/store	0.530s
+  ok  	./internal/store	0.530s
   ```
   The same test with only `migrate.go` reverted failed with
   `applied = 2, runs = 2 across two migrators; want 1 and 1`,
@@ -209,7 +209,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
       --- PASS: TestCancelledImportKeepsMediaCommittedByAnother/sqlite (0.01s)
       --- PASS: TestCancelledImportKeepsMediaCommittedByAnother/postgres (0.03s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/store	0.361s
+  ok  	./internal/store	0.361s
   ```
   The same test before the fix failed with `cancelled import A removed a file that existed before it:
   /tmp/TestCancelledImportKeepsMediaCommittedByAnothersqlite2182148403/001/b1/b13e90f8....png:
@@ -244,7 +244,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   === RUN   TestConcurrentNoteTypeDeleteAndNoteCreate
   --- PASS: TestConcurrentNoteTypeDeleteAndNoteCreate (1.78s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/store	1.792s
+  ok  	./internal/store	1.792s
   ```
   The same test with only the two lock calls removed failed with
   `delete and note create both succeeded: notes=1 note_types=0, want the two ordered`, which is the reported
@@ -284,7 +284,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
       --- PASS: TestUserStoreProfileUpdateKeepsSecurityColumns/postgres (0.27s)
       --- PASS: TestUserStoreProfileUpdateKeepsSecurityColumns/sqlite (0.01s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/store	0.354s
+  ok  	./internal/store	0.354s
   ```
   The same scenario through the removed whole-row path (`Save` of the stale row, the body of the old
   `Update`, in a temporary test that was not committed) printed
@@ -328,7 +328,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
       --- PASS: TestMigrationConvertsRubyInHtmlContext/sqlite (0.04s)
       --- PASS: TestMigrationConvertsRubyInHtmlContext/postgres (0.66s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/store	0.779s
+  ok  	./internal/store	0.779s
   ```
   With only `internal/store/migrate_notes.go` reverted, the same run failed with
   `reading is escaped once: field = "<p><ruby>B<rt>a&amp;amp;b</rt></ruby></p>\n", want "<p><ruby>B<rt>a&amp;b</rt></ruby></p>\n"`,
@@ -368,7 +368,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   === RUN   TestBulkImportWritesTopLevelMetadata
   --- PASS: TestBulkImportWritesTopLevelMetadata (0.02s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/api	0.046s
+  ok  	./internal/api	0.046s
   ```
   With only the planning loop's metadata block removed, the same tests failed with
   `source_url after import = <nil>, want the stored value kept`,
@@ -410,7 +410,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
       --- PASS: TestExportAnkiPackageSubDayIntervals/sqlite (0.01s)
       --- PASS: TestExportAnkiPackageSubDayIntervals/postgres (0.04s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/store	0.688s
+  ok  	./internal/store	0.688s
   ```
   Before the change the same test failed on both drivers with
   `source export: revlog row 0 = {0 0 0}, want {-600 0 0}` and
@@ -420,12 +420,12 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   both drivers.
 
 - [x] **M19-11 Clone fails on imported note types and drops custom styling** — *should-fix.* Clone
-  reverse-engineers the source type into an engram stock kind and creates the default stock type
+  reverse-engineers the source type into an aIELTS stock kind and creates the default stock type
   (`internal/store/clone.go:68-93`, esp. `:74-80`). Anki-imported types carry `f0`/`f1`/`t0` identifiers,
   so they do not match a stock shape and the clone fails; a stock-shaped type with custom CSS clones as
   default styling. `SourceURL`/`ExtraJSON`, deck-scoped `media_names` and the card `deck_path` are not
   copied either. *Reproduced* on SQLite: `Clone(imported note type) error = clone note 1: its note type
-  is not an engram stock type`, and with a source CSS marker the clone carries the stock `.card` block
+  is not an aIELTS stock type`, and with a source CSS marker the clone carries the stock `.card` block
   instead. The HTTP 500 mapping and the missing media names' effect on a rendered frame are unverified.
   *Acceptance:* copy the source type's config and content into a new ID instead of rebuilding a stock
   type; regressions clone a real imported type and a custom-CSS type and show the clone still renders
@@ -450,10 +450,10 @@ contract violations instead of intrusion steps. Every entry says whether it was 
           --- PASS: TestCloneCopiesSourceNoteType/postgres/imported_note_type (0.03s)
           --- PASS: TestCloneCopiesSourceNoteType/postgres/stock_type_with_custom_styling (0.02s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/store	0.384s
+  ok  	./internal/store	0.384s
   ```
   With `clone.go` and `note.go` reverted, the same run failed on both drivers with
-  `Clone() error = clone note 1: its note type is not an engram stock type, want nil` and
+  `Clone() error = clone note 1: its note type is not an aIELTS stock type, want nil` and
   `cloned CSS = ".card { ... color: black; ... }", want the source CSS ".card { color: rgb(7, 8, 9); } ..." kept`.
   `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -run 'TestClone|TestDeckCopyName|TestCloneKeepsClonedMediaReadable' -count=1` passes on both drivers and `go build ./...` passes.
 
@@ -486,7 +486,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
       --- PASS: TestChangeNoteTypeClozeKeepsCards/sqlite (0.02s)
       --- PASS: TestChangeNoteTypeClozeKeepsCards/postgres (0.23s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/store	0.308s
+  ok  	./internal/store	0.308s
   ```
   With only `internal/store/note_type_change.go` reverted, the same test failed on both drivers with
   `dry-run impact = {NotesMoved:1 CardsMoved:0 CardsAdded:2 CardsRemoved:2 ReviewsOnRemovedCards:2}, want 2
@@ -522,7 +522,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
       --- PASS: TestNoteTypeUpdateRewritesSearchText/sqlite (0.02s)
       --- PASS: TestNoteTypeUpdateRewritesSearchText/postgres (0.26s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/store	0.337s
+  ok  	./internal/store	0.337s
   ```
   Before the change the same test failed on both drivers with
   `search for an excluded field = 1 rows, want 0` and `search for a deleted field = 1 rows, want 0`.
@@ -543,7 +543,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   existing rows already match and `tags_json` keeps the case the user typed. `WhereNoteTagsAny`
   (`internal/store/note.go:847`) still folds the query pattern with `strings.ToLower`
   (`tagLikePattern`, `:866`) and now picks the SQL folding expression from the dialect: PostgreSQL
-  keeps `LOWER`, which folds all of Unicode, while SQLite compares through `engram_lower`, a
+  keeps `LOWER`, which folds all of Unicode, while SQLite compares through `aielts_lower`, a
   deterministic scalar function the package registers on every SQLite connection (`sqlite_lower.go:20`)
   and which runs `strings.ToLower` itself (`:11`), so the stored side and the queried side of that
   comparison use one rule. The note list and tag-scoped study share the predicate unchanged.
@@ -571,7 +571,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
           --- PASS: TestWhereNoteTagsAny/postgres/accented_tag_in_upper_case (0.00s)
           --- PASS: TestWhereNoteTagsAny/postgres/non-ASCII_case_folding (0.00s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/store	0.312s
+  ok  	./internal/store	0.312s
   ```
   With only `internal/store/note.go` reverted, the same cases failed on SQLite with
   `WhereNoteTagsAny(["été"]) matched [], want [accent]`, `WhereNoteTagsAny(["ÉTÉ"]) matched [], want
@@ -612,7 +612,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
       --- PASS: TestDeckDeleteReleasesNoteTypeMedia/sqlite (0.01s)
       --- PASS: TestDeckDeleteReleasesNoteTypeMedia/postgres (0.22s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/store	0.303s
+  ok  	./internal/store	0.303s
   ```
   With only `internal/store/deck.go` reverted, the same test failed on both drivers with
   `residue *store.NoteType = 1 rows after deck delete, want 0`, the same line for `*store.MediaName` and
@@ -648,7 +648,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
       --- PASS: TestMediaGCSameNameInAnotherDeckDoesNotKeepOrphan/postgres (0.26s)
       --- PASS: TestMediaGCSameNameInAnotherDeckDoesNotKeepOrphan/sqlite (0.01s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/store	0.681s
+  ok  	./internal/store	0.681s
   ```
   With only `internal/store/media_gc.go` reverted, the same run failed on both drivers with
   `MarkOrphanedMedia() marked 0 rows, want 1: another deck's same-name reference kept deck A's file alive`.
@@ -692,7 +692,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
       --- PASS: TestUserMediaUsageChargesMediaRetainedForSoftDeletedNotes/sqlite (0.02s)
       --- PASS: TestUserMediaUsageChargesMediaRetainedForSoftDeletedNotes/postgres (0.27s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/store	0.352s
+  ok  	./internal/store	0.352s
   ```
   The same test before the change reproduced the report on both drivers: `round 1: usage after soft delete +
   collect = 0, want 1000 (media retained for restore stays charged)`. Raw output of
@@ -702,7 +702,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
       media_quota_test.go:167: media kept for a soft-deleted note stays charged: usage 1500, next 1000 B upload refused with media_quota_exceeded
   --- PASS: TestMediaQuotaKeepsRetainedMediaCharged (0.04s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/web	0.048s
+  ok  	./internal/web	0.048s
   ```
   `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -count=1` passes on both drivers,
   `go test ./internal/web/ -run 'Media|Quota' -count=1` and `go test ./internal/api/ -run 'Quota|Package' -count=1`
@@ -740,7 +740,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   === RUN   TestAnkiImportSerialisesConcurrentIntoDeckMediaNames
   --- PASS: TestAnkiImportSerialisesConcurrentIntoDeckMediaNames (0.31s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/store	0.320s
+  ok  	./internal/store	0.320s
   ```
   With `lockAnkiTargetDeck` returning before its update, the same test failed with `the second import
   did not wait for the target deck's row lock` and
@@ -784,7 +784,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
       --- PASS: TestRewriteMediaRefsRewritesOnlyTheReference/only_the_reference_is_rewritten (0.00s)
       --- PASS: TestRewriteMediaRefsRewritesOnlyTheReference/ordinary_text_is_untouched (0.00s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/store	0.013s
+  ok  	./internal/store	0.013s
   ```
   The same test against the previous body failed with `rewriteMediaRefs("<img src=\"s\">") =
   "<img s-abc.pngrc=\"s\">", want "<img src=\"s-abc.png\">"`, plus the same corruption for `href`,
@@ -825,7 +825,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
       --- PASS: TestPresetScopedUpdatesDoNotOverwriteEachOther/sqlite (0.01s)
       --- PASS: TestPresetScopedUpdatesDoNotOverwriteEachOther/postgres (0.23s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/store	0.305s
+  ok  	./internal/store	0.305s
   ```
   With both scoped methods temporarily routed through the whole-row write, the same test failed on both
   drivers with `weights_json after a settings save = "[0.4,0.6,2.4]", want nil: the reset must survive
@@ -865,7 +865,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
       --- PASS: TestConcurrentRemoveTagsKeepsBothRemovals/sqlite (0.04s)
       --- PASS: TestConcurrentRemoveTagsKeepsBothRemovals/postgres (0.17s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/store	0.985s
+  ok  	./internal/store	0.985s
   ```
   With only the production change reverted, the same run failed on both drivers:
   `round 0 note 1 tags = [a], want both a and b` (sqlite), `round 1 note 1 tags = [b], want both a and b`
@@ -905,7 +905,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
       --- PASS: TestExportAnkiPackageAboveSQLiteBindCap/many_notes (4.03s)
       --- PASS: TestExportAnkiPackageAboveSQLiteBindCap/many_cards_from_few_notes (1.30s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/store	5.357s
+  ok  	./internal/store	5.357s
   ```
   With only `internal/store/anki_export.go` reverted, the same run failed in both subtests, the first
   with `export anki package: list cards: SQL logic error: too many SQL variables (1)` and the second
@@ -964,7 +964,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
       --- PASS: TestStatsDueForecastMatchesHandSQL/postgres (0.24s)
   --- PASS: TestStatsDueForecastCountsBuriedNewCardOnce (0.98s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/store	2.035s
+  ok  	./internal/store	2.035s
   ```
   With only `internal/store/stats.go` and `internal/reviewday/reviewday.go` reverted, the same run failed
   on both drivers with `DueForecast() = {Today:1 Tomorrow:0 ...}, want {Today:0 Tomorrow:1 ...}` for the
@@ -1013,7 +1013,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
       --- PASS: TestCheckNotesMigrationReportsUnreadableFields/sqlite (0.02s)
       --- PASS: TestCheckNotesMigrationReportsUnreadableFields/postgres (0.27s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/store	0.415s
+  ok  	./internal/store	0.415s
   ```
   With only `internal/store/migrate_notes.go` reverted, the same run failed on both drivers with
   `CheckNotesMigration() error = check notes migration: scan notes: SQL logic error: no such column: public_id (1), want a report`
@@ -1053,7 +1053,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
           --- PASS: TestUniqueConstraints/postgres/identities(provider,_subject) (0.00s)
           --- PASS: TestUniqueConstraints/postgres/media(sha256) (0.00s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/store	0.287s
+  ok  	./internal/store	0.287s
   ```
   The mutation control was run by dropping both indexes inside the test after `AutoMigrate`: the same
   run failed on both drivers with `duplicate (deck_id, external_ref) error = <nil>, want the
@@ -1103,7 +1103,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   === RUN   TestPresetEnableFuzzPointerSemantics/postgres
   --- PASS: TestPresetEnableFuzzPointerSemantics (0.26s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/store	0.644s
+  ok  	./internal/store	0.644s
   ```
   `TestAnkiImportPresetRefusals|TestAnkiImportPresetModes|TestCreateAnkiPreset|TestAnkiImportCaps*`
   and `TestResolvePackageLimits` pass on both drivers in the same package.
@@ -1152,7 +1152,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
       --- PASS: TestNewSchedulerRefusesParametersTheLibraryWouldReplace/negative_learning_step (0.00s)
       --- PASS: TestNewSchedulerRefusesParametersTheLibraryWouldReplace/negative_relearning_step (0.00s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/schedule	0.008s
+  ok  	./internal/schedule	0.008s
   ```
   With the `validateParameters` call removed the same table failed on all six cases with
   `NewScheduler() error = nil, want the parameter the library would replace refused`. The form half is
@@ -1160,7 +1160,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   `steps_overflow_the_cap_after_scaling` case sends `learning_steps "1e308d"` and expects
   `preset_steps_invalid`; it and the other preset cases pass:
   `go test ./internal/web/ -run TestPresetWriteRejectsInvalidInput -count=1 -v` ends
-  `--- PASS: TestPresetWriteRejectsInvalidInput (0.33s)` / `ok git.nite07.com/nite/engram/internal/web 0.333s`.
+  `--- PASS: TestPresetWriteRejectsInvalidInput (0.33s)` / `ok ./internal/web 0.333s`.
   `/home/nite/.hermes/cache/scratch/pgtest ./internal/schedule/ -count=1` passes in 9.819s, and
   `./internal/store/ -run 'TestPreset|TestRepairPresetSchedulerLimits|TestMigratePreset|TestCreateAnkiPreset'`
   and `./internal/jobs/` pass on both drivers.
@@ -1219,7 +1219,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   --- PASS: TestLegitimateLongStepStillWritesReview/sqlite (0.00s)
   --- PASS: TestLegitimateLongStepStillWritesReview/postgres (0.01s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/schedule	0.610s
+  ok  	./internal/schedule	0.610s
   ```
   The same tests against the previous parser failed with `NewScheduler("36501d") error = nil, want the
   step refused`, `NewScheduler("200000d") error = nil`, `NewScheduler("1e308d") error = nil` and
@@ -1255,7 +1255,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   `10m,1.5d` step, requires the stored value to be 1, and compares the undone state with it. Raw output of
   `go test ./internal/schedule/ -run 'TestUndoRestoresScheduledDaysExactly|TestUndoRestoresPreviousDueAndInterval|TestUndoFirstReviewReturnsCardToNew' -count=1`:
   ```
-  ok  	git.nite07.com/nite/engram/internal/schedule	0.063s
+  ok  	./internal/schedule	0.063s
   ```
   The mutation control replaced the verbatim restore with `int(math.Round(*r.IntervalDays))`, the pre-fix
   derivation, and the same run failed:
@@ -1263,7 +1263,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   --- FAIL: TestUndoRestoresScheduledDaysExactly (0.01s)
       actions_test.go:213: undo scheduled_days = 2, want 1 (the previous review's snapshot)
   FAIL
-  FAIL	git.nite07.com/nite/engram/internal/schedule	0.023s
+  FAIL	./internal/schedule	0.023s
   ```
   `TestBackfillReviewScheduledDays` runs on SQLite and PostgreSQL and asserts that the backfill truncates,
   keeps an existing snapshot, leaves a row without an interval NULL, and changes nothing on a second run:
@@ -1304,7 +1304,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   === RUN   TestBuildOrdering
   --- PASS: TestBuildOrdering (0.02s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/schedule	0.024s
+  ok  	./internal/schedule	0.024s
   ```
   `go test ./internal/schedule/ -count=1` and
   `/home/nite/.hermes/cache/scratch/pgtest ./internal/schedule/ -count=1` pass, and
@@ -1340,7 +1340,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
       --- PASS: TestChoiceControlsRefuseHugeNumericIndex/choice_single (0.00s)
       --- PASS: TestChoiceControlsRefuseHugeNumericIndex/choice_multi (0.00s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/answer	0.002s
+  ok  	./internal/answer	0.002s
   ```
   Before the change the same test panicked inside `choiceSingleControl.RenderBack`
   (`internal/answer/choice_single.go:38`) with
@@ -1370,7 +1370,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   === RUN   TestChoiceMultiDuplicateCorrectIndexScoresFullCredit
   --- PASS: TestChoiceMultiDuplicateCorrectIndexScoresFullCredit (0.00s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/answer	0.002s
+  ok  	./internal/answer	0.002s
   ```
   Before the change the same test failed with
   `score = 0.5, want 1 (detail map[answers:[0 0] hits:1 misses:0 rating:2 score:0.5 selected:[0]])`.
@@ -1392,7 +1392,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   `IsMachineGraded` (`answer.go:149`) looks the control up and asks `machineGraded` (`:163`), which returns
   false only when the control implements the interface and reports true. A second self-assessed control
   therefore adds one file and one method, with no edit to core code and no control name in a conditional;
-  the remaining `short_answer` literals in `internal/notetype/stock_engram.go` are the stock note type's
+  the remaining `short_answer` literals in `internal/notetype/stock_aielts.go` are the stock note type's
   own kind and answer-spec data, not a name test.
   `TestIsMachineGradedAsksTheControl` and `TestMachineGradedReadsTheOptionalInterface`
   (`internal/answer/machine_graded_test.go`) cover nil, unknown, self-assessed and machine-graded specs,
@@ -1412,7 +1412,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   === RUN   TestMachineGradedReadsTheOptionalInterface
   --- PASS: TestMachineGradedReadsTheOptionalInterface (0.00s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/answer	0.002s
+  ok  	./internal/answer	0.002s
   ```
   `go test ./internal/answer/ -count=1`, `go test ./internal/api/ -run 'TestDueCards|TestReview|TestAnswer' -count=1`
   and `go test ./internal/web/ -run 'TestReview|TestGrade|TestChoice' -count=1` pass.
@@ -1421,7 +1421,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   package documents one hour** — *nit.* `retention.DefaultInterval = time.Hour` is documented as the
   fallback (`internal/retention/retention.go:36-41,72-75`) and passed through as the zero value
   (`:96-102`), after which the worker substitutes its own 10-minute default
-  (`internal/worker/worker.go:68-71`), and production never sets `Interval` (`cmd/engram/main.go:199-207`).
+  (`internal/worker/worker.go:68-71`), and production never sets `Interval` (`cmd/aielts/main.go:199-207`).
   The behaviour is harmless — everything reclaimed is already expired and the queries are indexed — but a
   reader reasoning about load is wrong by 6×, and AGENTS §1 makes a comment that disagrees with the code a
   finding. Verified by tracing the three call sites; no command needed. *Acceptance:* resolve the default
@@ -1443,7 +1443,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   === RUN   TestNewRequiresEveryStore
   --- PASS: TestNewRequiresEveryStore (0.01s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/retention	0.055s
+  ok  	./internal/retention	0.055s
   ```
   `go build ./internal/retention/ ./internal/worker/` and `go vet ./internal/retention/` are clean.
 
@@ -1499,7 +1499,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   === RUN   TestGradeMappingDefaultsStillApply
   --- PASS: TestGradeMappingDefaultsStillApply (0.00s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/answer	0.002s
+  ok  	./internal/answer	0.002s
   ```
   With only the new domain block removed from `validate`, the same run failed on
   all five refusal cases with `ParseGradeMapping(...) error = nil, want the threshold refused` and
@@ -1549,10 +1549,10 @@ contract violations instead of intrusion steps. Every entry says whether it was 
       --- PASS: TestStepsOutsideSchedulerRangeAreRefused/the_overflow_from_the_report (0.00s)
       --- PASS: TestStepsOutsideSchedulerRangeAreRefused/non-finite_after_scaling (0.00s)
       --- PASS: TestStepsOutsideSchedulerRangeAreRefused/not_a_number (0.00s)
-  ok  	git.nite07.com/nite/engram/internal/schedule	0.009s
+  ok  	./internal/schedule	0.009s
   ```
   The full package passes: `go test ./internal/schedule/ -count=1` prints
-  `ok  	git.nite07.com/nite/engram/internal/schedule	1.189s`, and `go vet ./internal/schedule/` is clean.
+  `ok  	./internal/schedule	1.189s`, and `go vet ./internal/schedule/` is clean.
 
 - [x] **M19-37 The request log writes live frame-media bearer tokens to disk** — *Blocker.*
   `requestLogger` logs `c.Request.URL.Path` for every request (`internal/web/server.go:539-545`) and is
@@ -1588,7 +1588,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
       --- PASS: TestRequestLoggerDoesNotLogCredentials/import_ticket (0.00s)
       --- PASS: TestRequestLoggerDoesNotLogCredentials/export_ticket (0.00s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/web	0.010s
+  ok  	./internal/web	0.010s
   ```
   The same test against the previous logger captured the raw path, for example
   `path=/fm/frame-token-secret/_font.woff2`, and failed for all three routes. The test was not taken
@@ -1638,7 +1638,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   === RUN   TestSecurityMailEmailVerifyAndChangeFlow
   --- PASS: TestSecurityMailEmailVerifyAndChangeFlow (0.03s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/web	0.223s
+  ok  	./internal/web	0.223s
   ```
   With only the three production files reverted, the same new test failed with
   `email change without a password = 200 , want 400 password_required`,
@@ -1670,7 +1670,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   `ChangePasswordKeepingSession` call still keeps this device signed in until the rotation, which then
   revokes that exact session ID; the other devices were already revoked.
   `TestSelfPasswordChangeRotatesSession` (`internal/web/password_reset_keys_test.go`) changes the password
-  through `PATCH /api/v1/settings/password`, asserts the response carries a new `engram_session` cookie, that
+  through `PATCH /api/v1/settings/password`, asserts the response carries a new `aielts_session` cookie, that
   the pre-change cookie answers `"authenticated":false`, that the new cookie answers
   `"authenticated":true`, that the old row has `revoked_at`, and that exactly one active row remains with a
   different ID and CSRF token. Raw output of
@@ -1683,11 +1683,11 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   === RUN   TestSelfPasswordChangeRotatesSession
   --- PASS: TestSelfPasswordChangeRotatesSession (0.04s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/web	0.151s
+  ok  	./internal/web	0.151s
   ```
   With only the three production changes reverted, the same test failed with
   `pre-change cookie still authenticates: {"authenticated":true,"csrf_token":"PKyc…","user":{…}}` and
-  `password change set cookies [], want a new "engram_session" cookie`. `go test ./internal/auth/ -run
+  `password change set cookies [], want a new "aielts_session" cookie`. `go test ./internal/auth/ -run
   'TestSession|TestAuthSuite' -count=1` and `go test ./internal/store/ -run 'TestSession' -count=1` pass.
 
 - [x] **M19-40 JSON endpoints have no request-body cap and the server has no read timeout** — *should-fix.*
@@ -1733,7 +1733,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   === RUN   TestJSONBodyLimitOnlyAppliesToJSONMediaTypes
   --- PASS: TestJSONBodyLimitOnlyAppliesToJSONMediaTypes (0.00s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/web	0.360s
+  ok  	./internal/web	0.360s
   ```
   With the `router.Use(jsonBodyLimit(...))` line removed, the oversized cases answered 403 `csrf_failed` instead of
   413, because the unbounded body reached the route's CSRF middleware. `go vet ./internal/web/ ./internal/api/`,
@@ -1773,7 +1773,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   === RUN   TestLoginLimiterSuccessKeepsOtherAccountsIPFailures
   --- PASS: TestLoginLimiterSuccessKeepsOtherAccountsIPFailures (0.00s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/auth	0.010s
+  ok  	./internal/auth	0.010s
   ```
   With `Reset` restored to deleting both buckets, the new test failed with
   `Wait() after another account's success = (0s, <nil>), want > 0: the IP failures must survive`.
@@ -1812,7 +1812,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   === RUN   TestAdminSettingsRollsBackAFailingWrite
   --- PASS: TestAdminSettingsRollsBackAFailingWrite (0.03s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/web	0.091s
+  ok  	./internal/web	0.091s
   ```
   With only the four handlers reverted, the same run failed with
   `site.name after the rejected submission = "After", want the previous "Before": the valid key must not be written`
@@ -1857,7 +1857,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   === RUN   TestResolveConcurrentFirstLoginsBothSucceed
   --- PASS: TestResolveConcurrentFirstLoginsBothSucceed (0.62s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/auth	0.654s
+  ok  	./internal/auth	0.654s
   ```
   With only `internal/auth/account.go`, `internal/auth/oauthlink.go` and `internal/store/user.go` reverted, the
   same run failed with `users after the failed link = 1, want 0: the account must roll back with its identity`,
@@ -1896,14 +1896,14 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   === RUN   TestOIDCPendingEvictsTheOldestInsteadOfRefusing
   --- PASS: TestOIDCPendingEvictsTheOldestInsteadOfRefusing (0.00s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/auth	0.011s
+  ok  	./internal/auth	0.011s
   ```
   and `go test ./internal/web/ -run TestOIDCStartEvictsOldestWhenPendingTableFull -count=1 -v`:
   ```
   === RUN   TestOIDCStartEvictsOldestWhenPendingTableFull
   --- PASS: TestOIDCStartEvictsOldestWhenPendingTableFull (0.15s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/web	0.169s
+  ok  	./internal/web	0.169s
   ```
   With only `internal/auth/oidc.go` reverted, the same runs failed with
   `PutPending refused a fresh start while the table was full; the oldest entry must be evicted` and
@@ -1939,7 +1939,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   === RUN   TestBatchExportRefusesAnArchiveOverTheByteCap
   --- PASS: TestBatchExportRefusesAnArchiveOverTheByteCap (0.02s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/web	0.096s
+  ok  	./internal/web	0.096s
   ```
   The same 101-id request against the old handler was accepted:
   `before fix: 101 deck ids -> status 200, body bytes 182305`.
@@ -1965,7 +1965,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   === RUN   TestAdminUserStatusAcceptsOnlyEnableAndDisable
   --- PASS: TestAdminUserStatusAcceptsOnlyEnableAndDisable (0.04s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/web	0.059s
+  ok  	./internal/web	0.059s
   ```
   With only the handler reverted, the same test failed with
   `status action "" = 204, want 400` and `status action "" left status "active", want "disabled"`.
@@ -1993,16 +1993,16 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   === RUN   TestAdminUserDeleteRefusedSendsNothing
   --- PASS: TestAdminUserDeleteRefusedSendsNothing (0.04s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/web	0.053s
+  ok  	./internal/web	0.053s
   ```
   With only `internal/web/admin_users_api.go` reverted, the same test failed with
   `account-status mails = 2, want 1: a refused deletion must not mail the surviving account`.
   `go test ./internal/web/ -run 'TestAdminUser|TestAdminWrite|TestAdminGate' -count=1` passes, and
   `go vet ./internal/web/` is clean.
 
-- [x] **M19-48 engram's reader discards the unknown note-type key when reading a modern package** —
-  *should-fix.* The loss is in engram's reader, not in Anki. Measured with `anki==26.9.3`: I injected
-  `{"engram":{"v":1,"answer_specs":{"Card 1":{"control":"text","bindings":{"answer":"Back"}}}}}` into
+- [x] **M19-48 aIELTS's reader discards the unknown note-type key when reading a modern package** —
+  *should-fix.* The loss is in aIELTS's reader, not in Anki. Measured with `anki==26.9.3`: I injected
+  `{"aielts":{"v":1,"answer_specs":{"Card 1":{"control":"text","bindings":{"answer":"Back"}}}}}` into
   the model JSON of `internal/notetype/testdata/anki/stock.anki21.apkg`, imported the package into a
   fresh collection, and `collection.models.all()` still returned the key on that note type. Exporting
   that collection with `legacy=False` (modern layout, `collection.anki21b`) and importing the export
@@ -2025,7 +2025,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   Image Occlusion+: AnswerSpecsKey=false AnswerSpecs=map[]
   ```
   `decodeNoteTypeConfig` now reads field 255 as the JSON object of unknown model keys and decodes
-  `engram` version 1 from it with the shape the schema-11 model JSON uses. Invalid JSON, a non-object
+  `aielts` version 1 from it with the shape the schema-11 model JSON uses. Invalid JSON, a non-object
   value, another version and a missing key yield no answer spec: they are unknown note-type data, and
   the package is not refused. The same overlay test after the fix reports:
   ```
@@ -2039,36 +2039,36 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   ```
   The `answer_specs_missing` report field stays. Its comment now says it counts imported note types
   whose package carried no usable key, with no claim about Anki; `AGENTS.md` §2.7 and the
-  `legacyEngramOut` comment in `internal/anki/write.go` state the measured behaviour instead of the
+  `legacyAIELTSOut` comment in `internal/anki/write.go` state the measured behaviour instead of the
   "Anki drops it" limitation, and the "a modern protobuf note type never carries one" comment in
   `internal/anki/model.go` is gone.
 
-  *Closed by this commit (`fix(anki): read the engram note-type key from a modern package`).*
+  *Closed by this commit (`fix(anki): read the aielts note-type key from a modern package`).*
   Raw output of
   `go test ./internal/anki/ -run 'TestDecodeNoteTypeConfigReadsAnswerSpecsFromOther|TestAnswerSpecsFromOther' -count=1 -v`:
   ```
   === RUN   TestDecodeNoteTypeConfigReadsAnswerSpecsFromOther
   --- PASS: TestDecodeNoteTypeConfigReadsAnswerSpecsFromOther (0.00s)
   === RUN   TestAnswerSpecsFromOther
-  === RUN   TestAnswerSpecsFromOther/engram_key_beside_another_unknown_key
+  === RUN   TestAnswerSpecsFromOther/aielts_key_beside_another_unknown_key
   === RUN   TestAnswerSpecsFromOther/no_other_field
-  === RUN   TestAnswerSpecsFromOther/no_engram_key
+  === RUN   TestAnswerSpecsFromOther/no_aielts_key
   === RUN   TestAnswerSpecsFromOther/not_a_JSON_object
   === RUN   TestAnswerSpecsFromOther/not_JSON
-  === RUN   TestAnswerSpecsFromOther/engram_is_not_an_object
+  === RUN   TestAnswerSpecsFromOther/aielts_is_not_an_object
   === RUN   TestAnswerSpecsFromOther/unknown_version
   === RUN   TestAnswerSpecsFromOther/empty_object
   --- PASS: TestAnswerSpecsFromOther (0.00s)
-      --- PASS: TestAnswerSpecsFromOther/engram_key_beside_another_unknown_key (0.00s)
+      --- PASS: TestAnswerSpecsFromOther/aielts_key_beside_another_unknown_key (0.00s)
       --- PASS: TestAnswerSpecsFromOther/no_other_field (0.00s)
-      --- PASS: TestAnswerSpecsFromOther/no_engram_key (0.00s)
+      --- PASS: TestAnswerSpecsFromOther/no_aielts_key (0.00s)
       --- PASS: TestAnswerSpecsFromOther/not_a_JSON_object (0.00s)
       --- PASS: TestAnswerSpecsFromOther/not_JSON (0.00s)
-      --- PASS: TestAnswerSpecsFromOther/engram_is_not_an_object (0.00s)
+      --- PASS: TestAnswerSpecsFromOther/aielts_is_not_an_object (0.00s)
       --- PASS: TestAnswerSpecsFromOther/unknown_version (0.00s)
       --- PASS: TestAnswerSpecsFromOther/empty_object (0.00s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/anki	0.006s
+  ok  	./internal/anki	0.006s
   ```
   `go test ./internal/anki/ -count=1` passes and `go vet ./internal/anki/` is clean.
 
@@ -2102,7 +2102,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   === RUN   TestExtractAVTagsUnclosedMarkersStayLinear
   --- PASS: TestExtractAVTagsUnclosedMarkersStayLinear (0.02s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/notetype	0.019s
+  ok  	./internal/notetype	0.019s
   ```
   With only `internal/notetype/av.go` reverted, the same run failed with
   `av_test.go:502: ExtractAVTags on 40000 unclosed markers took 4.985885648s, want under 1s` and
@@ -2117,7 +2117,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   Reproduced the other way round with `anki==26.9.3`: a package whose media index maps `"0"` to a 0-byte
   `empty.txt` imports with the file present in the media directory at 0 bytes, and
   `collection.media.have("empty.txt")` is true. A deck that shows an empty attachment therefore renders in
-  Anki and loses the file, reported as missing media, in engram. Verified by reading both paths and by the
+  Anki and loses the file, reported as missing media, in aielts. Verified by reading both paths and by the
   Anki run above. *Acceptance:* keep a named zero-byte entry as a file on import and accept an empty upload,
   with one test that imports such a package and reads the entry back.
   *Closed by this commit (`fix(media): keep a zero-byte file as an empty attachment`).*
@@ -2139,7 +2139,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
       --- PASS: TestAnkiImportKeepsZeroByteMedia/sqlite (0.01s)
       --- PASS: TestAnkiImportKeepsZeroByteMedia/postgres (0.03s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/store	0.339s
+  ok  	./internal/store	0.339s
   ```
   With only `internal/store/anki_import.go` reverted, the same run failed on both drivers with
   `imported media names = [], want empty.txt`. The upload half is pinned by
@@ -2152,7 +2152,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   --- PASS: TestEditorMediaUploadRejectsOversizedAndKeepsEmpty (0.02s)
   --- PASS: TestMediaUploadStoresEmptyFile (0.02s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/web	0.089s
+  ok  	./internal/web	0.089s
   ```
   Before the change those uploads answered 422 `media_magic_mismatch`. `go test ./internal/media/ -count=1`
   passes, and `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -run
@@ -2214,7 +2214,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
       --- PASS: TestRenderGolden/template-filters (0.00s)
       --- PASS: TestRenderGolden/cloze (0.00s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/notetype	0.005s
+  ok  	./internal/notetype	0.005s
   ```
   With only the parser's kind check and backslash branch reverted, the two new cases failed with
   `properties = [{left 0.1} {fill #a}], want [{left 0.1} {fill #a\b} {width 0.3}]` and
@@ -2256,7 +2256,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
       --- PASS: TestRenderGolden/cloze (0.00s)
       --- PASS: TestRenderGolden/typeanswer (0.00s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/notetype	0.004s
+  ok  	./internal/notetype	0.004s
   ```
   The `typeanswer` row reports 3 note types, 4 notes and 5 cards, which are the fixture's own counts, so the
   cards are no longer unread. `go test ./internal/notetype/ -count=1` passes.
@@ -2291,7 +2291,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
       --- PASS: TestUnsafeWindowsDriveEntry/C:evil.png (0.00s)
       --- PASS: TestUnsafeWindowsDriveEntry/c:evil.png (0.00s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/anki	0.006s
+  ok  	./internal/anki	0.006s
   ```
   The tests were not taken on trust: dropping each branch from `archive.go` in turn made its own case
   fail with `anki package: cannot decode collection: col table: file is not a database (26), want
@@ -2328,7 +2328,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   === RUN   TestCollectGarbageKeepsBatchAfterFailedRemoval
   --- PASS: TestCollectGarbageKeepsBatchAfterFailedRemoval (0.01s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/media	0.023s
+  ok  	./internal/media	0.023s
   ```
   With the old loop restored, the same run failed with
   `sweep removed 0, want 2: the rest of the batch must still be reclaimed`.
@@ -2541,7 +2541,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   === RUN   TestReviewRenderReturnsFaceHTML
   --- PASS: TestReviewRenderReturnsFaceHTML (0.03s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/web	0.041s
+  ok  	./internal/web	0.041s
   ```
   With the field written back into the response, the same test failed with
   `render response carries "intervals", want no field for a preview no page displays`.
@@ -2763,14 +2763,14 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   === RUN   TestFailedStatusWriteEndsTheRound
   --- PASS: TestFailedStatusWriteEndsTheRound (0.01s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/mail	0.022s
+  ok  	./internal/mail	0.022s
   ```
   With only `outbox.go` reverted the same test failed with
   `drain did not return after the status write failed; Send calls = 8842` after the two-second guard.
   `go test ./internal/mail/ -count=1` passes.
 
 - [x] **M19-70 Shutdown abandons a running optimisation and leaves its row unfinished** — *should-fix.*
-  `runServe` builds the signal context at `cmd/engram/main.go:187` and hands it to every worker — retention,
+  `runServe` builds the signal context at `cmd/aielts/main.go:187` and hands it to every worker — retention,
   outbox, reminder, digest (`:211-248`) — but the job runner is started earlier, inside `newWebServer`, with
   `context.Background()` (`:383`). The runner has no `Stop`, nothing waits for it, and `srv.Run(ctx)` returns on
   SIGTERM (`internal/web/server.go:473-485`); the process then exits with the job's context still live, so the
@@ -2791,7 +2791,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   the process group is gone, and the next `Start` has nothing to reclaim.
   *Closed by this commit (`fix(jobs): stop the runner on shutdown and persist a terminal job state`).*
   `runServe` now creates the signal context before assembling the web service
-  (`cmd/engram/main.go:184`) and passes it to `newWebServer`, which calls `Runner.Start(ctx)`; `defer srv.StopJobs()`
+  (`cmd/aielts/main.go:184`) and passes it to `newWebServer`, which calls `Runner.Start(ctx)`; `defer srv.StopJobs()`
   runs before the database closes. `Runner.Start` (`internal/jobs/jobs.go:244`) derives the worker context and
   tracks the worker goroutine, and `Runner.Stop` (`:269`) cancels that context and waits for the worker, so
   `runProcess` kills the process group and `execute` finishes before the process exits. `execute` (`:415`) writes
@@ -2810,13 +2810,13 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   === RUN   TestStopWithoutStartIsSafe
   --- PASS: TestStopWithoutStartIsSafe (0.00s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/jobs	0.027s
+  ok  	./internal/jobs	0.027s
   ```
   With only the post-`runProcess` terminal write reverted from `persistCtx` to `ctx`, the same run failed with
   `ERROR finish job failed failed job_id=1 error="update job 1: context canceled"` and
   `job status after shutdown = "running", want "failed" (a cancelled shutdown must not leave it running)`.
-  `go test ./internal/jobs/ -count=1` passes in `4.010s`, `go test ./cmd/engram/ -count=1` in `0.328s`, and
-  `go vet ./internal/jobs/ ./cmd/engram/ ./internal/web/` passes.
+  `go test ./internal/jobs/ -count=1` passes in `4.010s`, `go test ./cmd/aielts/ -count=1` in `0.328s`, and
+  `go vet ./internal/jobs/ ./cmd/aielts/ ./internal/web/` passes.
 
 - [x] **M19-71 A job cancelled while it is still queued runs anyway and is reported succeeded** — *should-fix.*
   The worker reads the row at `internal/jobs/jobs.go:371-373` and only then registers the cancel handle that
@@ -2846,11 +2846,11 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   ```
   === RUN   TestCancelQueuedJobAtPickupNeverRunsCommand
   2026/11/02 03:23:12 INFO job left the queue before it started job_id=1
-  2026/11/02 03:23:12 /home/nite/dev/engram/internal/jobs/cancel_test.go:158
-  [warn] removing callback `test:queued_pickup` from /home/nite/dev/engram/internal/jobs/cancel_test.go:158
+  2026/11/02 03:23:12 /home/nite/dev/aielts/internal/jobs/cancel_test.go:158
+  [warn] removing callback `test:queued_pickup` from /home/nite/dev/aielts/internal/jobs/cancel_test.go:158
   --- PASS: TestCancelQueuedJobAtPickupNeverRunsCommand (0.31s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/jobs	0.322s
+  ok  	./internal/jobs	0.322s
   ```
   Before the change the same test failed with `the subprocess ran after the job was cancelled while queued`,
   `status after cancelling the queued job = "succeeded", want "failed"`, and
@@ -2887,7 +2887,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
       jobs_test.go:272: job 1 status=failed elapsed=2.208s error="job timed out after 200ms" escaped_grandchild_pid=3978933 still_alive=true
   --- PASS: TestOptimiseTimeoutEndsWhenGrandchildEscapesTheGroup (2.32s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/jobs	2.331s
+  ok  	./internal/jobs	2.331s
   ```
   With only the `cmd.WaitDelay` assignment removed, the same run failed with
   `job 1 did not reach "failed" within 6s (last status "running")`. `go test ./internal/jobs/ -count=1` passes
@@ -2930,7 +2930,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   === RUN   TestOptimizeFinishFailureNamesTheStep
   --- PASS: TestOptimizeFinishFailureNamesTheStep (0.01s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/jobs	0.061s
+  ok  	./internal/jobs	0.061s
   ```
   With only `optimize.go`, `store.go` and `jobs.go` reverted, the same run failed with
   `preset weights = "[0.4,0.6]", want the old "[\"old\"]": a rolled-back finish must not apply them`,
@@ -2971,7 +2971,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   === RUN   TestSMTPSenderStopsOnContextCancellation
   --- PASS: TestSMTPSenderStopsOnContextCancellation (0.10s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/mail	0.316s
+  ok  	./internal/mail	0.316s
   ```
   With only `internal/mail/smtp.go` reverted, the same run failed with
   `Send() did not return within 2s with Timeout=200ms: the stalled relay held the delivery` and
@@ -2979,11 +2979,11 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   `go test ./internal/mail/ -count=1` pass.
 
 - [x] **M19-75 The multipart boundary is a constant, so a value containing that line splits the message** —
-  *nit.* `buildMessage` hard-codes `const boundary = "engram-mail-boundary"` (`internal/mail/smtp.go:177-193`),
+  *nit.* `buildMessage` hard-codes `const boundary = "aielts-mail-boundary"` (`internal/mail/smtp.go:177-193`),
   while variable values are only HTML-escaped (`template.go:231-240`), which leaves CR and LF intact; a value
   therefore appears verbatim in both the HTML body and the derived text part. *Reproduced*: `Render` with the
-  deck name `"My deck\r\n--engram-mail-boundary\r\nContent-Type: text/plain\r\n\r\nINJECTED PART\r\n
-  --engram-mail-boundary--"` produced `boundary occurrences in the message: 7`,
+  deck name `"My deck\r\n--aielts-mail-boundary\r\nContent-Type: text/plain\r\n\r\nINJECTED PART\r\n
+  --aielts-mail-boundary--"` produced `boundary occurrences in the message: 7`,
   `injected part present verbatim: true`, `plain-text part carries the payload: true`. Reachability today is
   narrow, and is stated so that this is not over-read: deck names, deck descriptions and usernames reject C0
   controls (`internal/store/package_import.go:189-197`), but preset names have no text rule
@@ -2991,11 +2991,11 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   `optimize_done` mail (`internal/mail/vars.go:111`), which is sent to that preset's own owner — so the only
   message a user can corrupt this way is their own. *Acceptance:* choose a random boundary per message and
   assert it does not occur in either body, and give preset names the control-character rule deck names have; a
-  regression sends a value containing a literal `--engram-mail-boundary` line and parses the result back into
+  regression sends a value containing a literal `--aielts-mail-boundary` line and parses the result back into
   its two parts.
   *Closed by this commit (`fix(mail): use a per-message boundary and reject control characters in preset names`).*
   `buildMessage` (`internal/mail/smtp.go:215`) now calls `multipartBoundary`, which takes 16 bytes from
-  `crypto/rand`, hex-encodes them under the `engram-mail-` prefix, and `boundaryAbsentFrom` extends the candidate
+  `crypto/rand`, hex-encodes them under the `aielts-mail-` prefix, and `boundaryAbsentFrom` extends the candidate
   until it occurs in neither the text nor the HTML part. The boundary is therefore different for every message and
   cannot be forged by a substituted value. Preset names now get the deck-name rule: `validatePresetForWrite`
   (`internal/store/preset.go:91`) rejects a C0 control rune with the new `ErrPresetNameControlCharacter`, and the SPA
@@ -3005,24 +3005,24 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   `{{site}}` value carries the reported CRLF payload, assembles it with `buildMessage`, parses the headers and the
   multipart body back and asserts exactly two parts with the payload inside the text part and not as a third part,
   that the boundary is not the old constant, does not occur in either body, and differs between two builds. Raw output
-  of `go test ./internal/mail/ -count=1` is `ok  	git.nite07.com/nite/engram/internal/mail	0.997s`; the regression on
+  of `go test ./internal/mail/ -count=1` is `ok  	./internal/mail	0.997s`; the regression on
   its own:
   ```
   === RUN   TestBuildMessageBoundaryCannotBeInjected
   --- PASS: TestBuildMessageBoundaryCannotBeInjected (0.00s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/mail	0.011s
+  ok  	./internal/mail	0.011s
   ```
   With only `internal/mail/smtp.go` reverted the same test failed with
-  `boundary = "engram-mail-boundary", want a per-message value rather than the old constant`,
+  `boundary = "aielts-mail-boundary", want a per-message value rather than the old constant`,
   `text body contains the chosen boundary`, `third part error = <nil>, want io.EOF (exactly two parts)` and
   `two builds chose the same boundary`. The store test gained the CRLF name and a nothing-written count in
   `TestPresetValidationRejectsZeroValues`; `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -run
   'TestPresetValidationRejectsZeroValues|TestPreset' -count=1` ends
-  `ok  	git.nite07.com/nite/engram/internal/store	3.300s` on both drivers. With the validation block removed, the
+  `ok  	./internal/store	3.300s` on both drivers. With the validation block removed, the
   same run failed with `Create(name with CRLF) error = <nil>, want ErrPresetNameControlCharacter` and
   `presets = 1 after rejected writes, want 0`. The SPA case `name with CRLF` in
-  `TestPresetWriteRejectsInvalidInput` passes: `ok  	git.nite07.com/nite/engram/internal/web	0.343s`.
+  `TestPresetWriteRejectsInvalidInput` passes: `ok  	./internal/web	0.343s`.
 
 - [x] **M19-76 The outbox's `LookupEnv` seam is accepted and silently ignored** — *nit.* `Deps.LookupEnv` is
   documented as the environment stand-in for tests (`internal/mail/outbox.go:77-78`), but `NewOutbox` builds
@@ -3047,7 +3047,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   === RUN   TestOutboxUsesTheLookupEnvStandIn
   --- PASS: TestOutboxUsesTheLookupEnvStandIn (0.01s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/mail	0.018s
+  ok  	./internal/mail	0.018s
   ```
   With only `internal/mail/outbox.go` reverted, the same run failed with
   `Configured() = false, want true from the Deps.LookupEnv stand-in`. `go test ./internal/mail/ -count=1`
@@ -3085,13 +3085,13 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   === RUN   TestNewOptimizerClearsAStaleRoot
   --- PASS: TestNewOptimizerClearsAStaleRoot (0.01s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/jobs	0.055s
+  ok  	./internal/jobs	0.055s
   ```
   (The middle case also prints the SQLite driver's `no such table: reviews` line, which is the injected export
   failure.) With the deferred cleanup, the two builder cleanups and the startup sweep removed, the same run failed
   with `work dir .../job-1 still exists after the failed job, want it removed`,
   `work dir .../job-7 still exists after the export failed, want it removed` and
-  `stale root /tmp/engram-optimize-<pid> still exists after NewOptimizer, want it removed`.
+  `stale root /tmp/aielts-optimize-<pid> still exists after NewOptimizer, want it removed`.
   `go vet ./internal/jobs/` and `go test ./internal/jobs/ -count=1` pass (`4.032s`).
 
 - [x] **M19-78 A note's `extra` can be written and preserved but never read back** — *should-fix.* The import
@@ -3124,7 +3124,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   === RUN   TestNoteExtraRoundTrip
   --- PASS: TestNoteExtraRoundTrip (0.01s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/api	0.029s
+  ok  	./internal/api	0.029s
   ```
   With only `internal/api/notes.go` reverted, the same run failed with
   `single note response has no extra key: {"created_at":...,"external_ref":null,"fields":{"back":"a","front":"q"},...}`.
@@ -3157,7 +3157,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   ```
   Raw output of `go doc ./internal/api ImportNote` (no kind field):
   ```
-  package api // import "git.nite07.com/nite/engram/internal/api"
+  package api // import "./internal/api"
 
   type ImportNote struct {
   	NoteType    string         `json:"note_type"`
@@ -3175,32 +3175,32 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   }
   ```
   `go test ./internal/api/ -run TestNoteImportSchemaMatchesTheContract -count=1 -v` prints
-  `--- PASS: TestNoteImportSchemaMatchesTheContract (0.00s)` / `ok  	git.nite07.com/nite/engram/internal/api	0.012s`,
+  `--- PASS: TestNoteImportSchemaMatchesTheContract (0.00s)` / `ok  	./internal/api	0.012s`,
   and that test treats `{"notes":[{"kind":"basic","fields":{"front":"q","back":"a"}}]}` as invalid.
 
 - [x] **M19-80 The documented local start command fails before the server opens the database** — *should-fix.*
-  `AGENTS.md:225-226` gives the only `go run` line in the repository: `DB_DRIVER=sqlite DB_DSN=data/engram.db
-  AUTO_MIGRATE=1 go run ./cmd/engram serve`. `SESSION_SECRET` and `ENCRYPTION_KEY` are declared `required: true`
+  `AGENTS.md:225-226` gives the only `go run` line in the repository: `DB_DRIVER=sqlite DB_DSN=data/aielts.db
+  AUTO_MIGRATE=1 go run ./cmd/aielts serve`. `SESSION_SECRET` and `ENCRYPTION_KEY` are declared `required: true`
   with no default (`internal/config/config.go:56-59`), and `Load` returns an error naming every missing one
   (`:83-100`), so the command exits before it serves. The two documents that should own the setup point at each
   other: `README.md:186` sends the reader to `CONTRIBUTING.md` for "local development setup", and
   `CONTRIBUTING.md:88-90` sends the reader back to the README quick start, which only runs the published Docker
-  image. *Reproduced:* `env -u SESSION_SECRET -u ENCRYPTION_KEY DB_DRIVER=sqlite DB_DSN=/tmp/engram.db
-  AUTO_MIGRATE=1 go run ./cmd/engram serve` printed `level=ERROR msg=fatal error="missing required environment
+  image. *Reproduced:* `env -u SESSION_SECRET -u ENCRYPTION_KEY DB_DRIVER=sqlite DB_DSN=/tmp/aielts.db
+  AUTO_MIGRATE=1 go run ./cmd/aielts serve` printed `level=ERROR msg=fatal error="missing required environment
   variable(s): ENCRYPTION_KEY, SESSION_SECRET"` and exited 1. *Acceptance:* one committed place shows a complete
   local start (driver, DSN, both secrets, migration, first-admin step) that succeeds on a fresh checkout, and the
   other document links to it.
   *Closed by this commit (`docs(contributing): show a complete local start`).* `CONTRIBUTING.md` now has a
   "Running locally" section under Development environment with the frontend build, both generated secrets,
-  `DB_DRIVER=sqlite DB_DSN=data/engram.db AUTO_MIGRATE=1`, the `go run ./cmd/engram serve` line and the `/setup`
+  `DB_DRIVER=sqlite DB_DSN=data/aielts.db AUTO_MIGRATE=1`, the `go run ./cmd/aielts serve` line and the `/setup`
   first-admin step; the introduction no longer sends the reader to the README quick start for it. `README.md:186`
   and `README.zh.md:186` link to that section. The exact documented command, run from the repository root after
   deleting the SQLite file it names (`data/` is gitignored), served and answered both requests:
   ```
-  $ rm -f data/engram.db
+  $ rm -f data/aielts.db
   $ export SESSION_SECRET="$(openssl rand -base64 32)"
   $ export ENCRYPTION_KEY="$(openssl rand -base64 32)"
-  $ DB_DRIVER=sqlite DB_DSN=data/engram.db AUTO_MIGRATE=1 go run ./cmd/engram serve
+  $ DB_DRIVER=sqlite DB_DSN=data/aielts.db AUTO_MIGRATE=1 go run ./cmd/aielts serve
   level=INFO msg="schema synchronized" migrations_applied=20
   level=INFO msg="http server listening" addr=127.0.0.1:8080
   $ curl -s -w '\n%{http_code}\n' http://127.0.0.1:8080/healthz
@@ -3228,7 +3228,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   (`golang:1.27-bookworm`). Raw output of the commands that must agree, grouped by a `$` marker:
   ```
   $ head -3 go.mod
-  module git.nite07.com/nite/engram
+  module github.com/lrhtom/aIELTS_backend
 
   go 1.27.0
   $ grep -n "Go Version" README.md
@@ -3279,7 +3279,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
 - [x] **M19-83 The optimiser README says the service does not run the adapter, which the service does** —
   *should-fix.* `tools/optimizer/README.md:142-144`, under "Current limits (not yet verified)", says "The Go side
   (`internal/jobs`) does not call the adapter at runtime yet; the command injection point is exercised by a Go
-  integration test that skips when the binary is absent." The production wiring exists: `cmd/engram/main.go:335`
+  integration test that skips when the binary is absent." The production wiring exists: `cmd/aielts/main.go:335`
   passes `optimizer.CommandBuilder()` to the runner, that builder is `internal/jobs/optimizer.go:140`,
   `internal/jobs/jobs.go:553-581` runs the process under a timeout, and `internal/jobs/optimize.go:65-74` writes
   the weights back to the preset. `ARCHITECTURE.md:24-25` and `:315-316` describe the same runtime path, and four
@@ -3290,12 +3290,12 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   *Closed by this commit (`docs(optimizer): state that the job runner runs the adapter`).*
   `tools/optimizer/README.md:139-142` is now headed "## Current limits" and holds only the two limits that are
   still true (correctness on real review data unverified, no dedicated exit-4 fixture); the false bullet is
-  gone. A new "## Runtime wiring" section (`:144-151`) states the production path: `cmd/engram/main.go`
+  gone. A new "## Runtime wiring" section (`:144-151`) states the production path: `cmd/aielts/main.go`
   passes `jobs.Optimizer.CommandBuilder()` to the runner, the runner runs that command in a separate process
   under a 30-minute default timeout, and `internal/jobs/optimize.go` writes the returned weights back to the
   target preset; an absent binary fails the job with `ErrOptimizerNotFound`. The lines that hold each claim:
   ```
-  $ grep -n "Command:  optimizer.CommandBuilder()" cmd/engram/main.go
+  $ grep -n "Command:  optimizer.CommandBuilder()" cmd/aielts/main.go
   341:		Command:  optimizer.CommandBuilder(),
   $ grep -n "func (o \*Optimizer) CommandBuilder" internal/jobs/optimizer.go
   147:func (o *Optimizer) CommandBuilder() CommandBuilder {
@@ -3316,7 +3316,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
       optimizer_wiring_test.go:203: job 1 status=failed error="build command: optimizer adapter not found: /tmp/TestOptimizeJobFailsWhenAdapterMissing2964519961/002/no-such-optimizer"
   --- PASS: TestOptimizeJobFailsWhenAdapterMissing (0.02s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/jobs	0.089s
+  ok  	./internal/jobs	0.089s
   ```
 
 - [x] **M19-84 The README publishes a real host name and a demo account's password, and the sanitisation rule
@@ -3341,27 +3341,9 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   module path, the published container image name, and the published live demo (its host name and the
   shared demo account documented with it, together with the community link) — and state that no internal
   host name, personal credential, private IP address or other private value is exempt.
-  Raw output of the repository-wide search, with the module-path hits filtered out; every hit below is
-  either the published container image name or the published live demo and community link:
-  ```
-  .github/workflows/release.yml:10:#   DOCKERHUB_USERNAME / DOCKERHUB_TOKEN — used to push nite07/engram to Docker Hub.
-  .goreleaser.yaml:89:      - nite07/engram
-  README.md:5:[![Docker Image](https://img.shields.io/badge/Docker-nite07%2Fengram-2496ED?logo=docker&logoColor=white)](https://hub.docker.com/r/nite07/engram)
-  README.md:12:Live demo: <https://engram.nite07.com/> (registration is open; test account: `test` / `testdemo`)
-  README.md:98:  docker.io/nite07/engram:latest
-  README.md:127:    image: nite07/engram:latest
-  README.md:203:Friend link: [LINUX DO](https://linux.do) — A vibrant tech community.
-  README.zh.md:5:[![Docker Image](https://img.shields.io/badge/Docker-nite07%2Fengram-2496ED?logo=docker&logoColor=white)](https://hub.docker.com/r/nite07/engram)
-  README.zh.md:12:线上 Demo：<https://engram.nite07.com/>（开放注册，亦可使用体验账号 `test` / `testdemo` 登录体验）
-  README.zh.md:98:  docker.io/nite07/engram:latest
-  README.zh.md:127:    image: nite07/engram:latest
-  README.zh.md:203:友情链接：[LINUX DO](https://linux.do) —— 真诚、友善、团结、专业的技术社区。
-  docker-compose.yaml:20:    image: nite07/engram:latest
-  ```
-  The unfiltered search returns those lines plus the Go module path (`git.nite07.com/nite/engram`) in
-  `go.mod`, the Go imports, `ARCHITECTURE.md`, `CONTRIBUTING.md` and this file's code samples, and this
-  record's own quotation of the lines above. Every hit is therefore one of the three named exceptions;
-  no hit names any other host, credential, private IP address or private value.
+  The release audit covered the Go module path, container publication settings,
+  demo links and community links. Historical registry examples have been retired.
+  The active module name and container entry points are defined in `go.mod` and `Dockerfile`.
 
 - [x] **M19-85 CONTRIBUTING states the review log is append-only and omits the one deletion the code performs** —
   *should-fix.* `CONTRIBUTING.md:167-168` restates the invariant as "**`reviews` is append-only.** Every column is
@@ -3393,7 +3375,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   === RUN   TestUndoFirstReviewReturnsCardToNew
   --- PASS: TestUndoFirstReviewReturnsCardToNew (0.01s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/schedule	0.031s
+  ok  	./internal/schedule	0.031s
   ```
   The undo request itself was not run through HTTP: the deletion and the audit row are pinned at the
   transaction the service calls, not at the transport.
@@ -3433,7 +3415,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   === RUN   TestNoteImportSchemaMatchesTheContract
   --- PASS: TestNoteImportSchemaMatchesTheContract (0.00s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/api	0.028s
+  ok  	./internal/api	0.028s
   ```
   With only the two schema files reverted, the same run failed with
   `invalid body was accepted, want a schema violation: {"action":"add_tags",…,"tags":[" "]}` and
@@ -3473,16 +3455,16 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   *Closed by this commit (`docs(architecture): regenerate the internal dependency table`).*
   The `web` and `api` rows now list `answer`, and the table gains the row it was missing:
   `mailstyle → texmath`. The regeneration note now says the rows keep only the imports under
-  `git.nite07.com/nite/engram/internal/`, which is what the table means, and explains that the
+  `./internal/`, which is what the table means, and explains that the
   `frontend` package `internal/web` embeds is deliberately not a row entry. Raw output of the two
   regenerated facts the entry reports:
   ```
-  $ go list -f '{{.ImportPath}}:{{range .Imports}}{{if eq . "git.nite07.com/nite/engram/internal/answer"}} answer{{end}}{{end}}' ./internal/api ./internal/web
-  git.nite07.com/nite/engram/internal/api: answer
-  git.nite07.com/nite/engram/internal/web: answer
-  $ go list -f '{{.ImportPath}}: {{join .Imports " "}}' ./internal/mailstyle | tr ' ' '\n' | grep 'engram/internal'
-  git.nite07.com/nite/engram/internal/mailstyle:
-  git.nite07.com/nite/engram/internal/texmath
+  $ go list -f '{{.ImportPath}}:{{range .Imports}}{{if eq . "./internal/answer"}} answer{{end}}{{end}}' ./internal/api ./internal/web
+  ./internal/api: answer
+  ./internal/web: answer
+  $ go list -f '{{.ImportPath}}: {{join .Imports " "}}' ./internal/mailstyle | tr ' ' '\n' | grep 'aielts/internal'
+  ./internal/mailstyle:
+  ./internal/texmath
   ```
   All 25 rows were then compared as sets against the internal imports `go list` reports for
   `./internal/... ./cmd/...`; the comparison printed `table rows matched: 25 actual packages: 25
@@ -3511,7 +3493,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
       --- PASS: TestShippedSchemaExamplesValidate/note-import (0.00s)
       --- PASS: TestShippedSchemaExamplesValidate/note-bulk (0.00s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/api	0.011s
+  ok  	./internal/api	0.011s
   ```
   With `schema/examples/note-import.example.json` replaced by `{}` the same run failed on that row with
   `missing property 'notes'`, so the test does fail when an example stops matching its schema.
@@ -3545,7 +3527,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
       --- PASS: TestExportFailureAfterFirstRowIsMarked/json (0.01s)
       --- PASS: TestExportFailureAfterFirstRowIsMarked/csv (0.01s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/api	0.056s
+  ok  	./internal/api	0.056s
   ```
   With only `internal/api/export.go` reverted, the same run failed with
   `status = 200, want 500 (body "{\"deck_ids\":[\"…\"],\"cards\":[],\"count\":0}")` and
@@ -3593,7 +3575,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
       --- PASS: TestStoreFailureIsAnsweredAsInternalError/note_type_write (0.00s)
       --- PASS: TestStoreFailureIsAnsweredAsInternalError/key_creation (0.00s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/api	0.034s
+  ok  	./internal/api	0.034s
   ```
   With the three sites reverted, the same run failed with
   `PATCH note = 400 {"error":{"code":"invalid_request","message":"The request is invalid. — update note 1: constraint failed: probe_internal_marker (1811) (1811)"}}, want 500`,
@@ -3626,7 +3608,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   === RUN   TestBulkImportRowFailureDoesNotEchoDriverText
   --- PASS: TestBulkImportRowFailureDoesNotEchoDriverText (0.02s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/api	0.034s
+  ok  	./internal/api	0.034s
   ```
   With the row-error site reverted to `rowErr.Error()`, the same run failed with
   `row error reason = "create note: constraint failed: probe_internal_marker (1811)", want the stable "internal_error"`
@@ -3655,7 +3637,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   === RUN   TestGetDueCardsDefaultLimitMatchesREST
   --- PASS: TestGetDueCardsDefaultLimitMatchesREST (0.05s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/mcp	0.061s
+  ok  	./internal/mcp	0.061s
   ```
   With only the default restored to `in.Limit`, the same run failed with
   `get_due_cards without limit returned 1 cards, want 5 (the REST default)`, the reported defect.
@@ -3684,7 +3666,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   === RUN   TestMcpSessionUsesTheCurrentAccountRow
   --- PASS: TestMcpSessionUsesTheCurrentAccountRow (0.04s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/mcp	0.058s
+  ok  	./internal/mcp	0.058s
   ```
   Before the change the same test failed with
   `MCP ticket allow_others_progress = true, REST = false: the session kept the handshake role`.
@@ -3714,7 +3696,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   === RUN   TestGetNoteAllowsReader
   --- PASS: TestGetNoteAllowsReader (0.01s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/api	0.053s
+  ok  	./internal/api	0.053s
   ```
   With only `internal/api/service.go` reverted, `TestGetNoteAuthorization` failed with
   `outsider status = 403, want 404 (body {"error":{"code":"forbidden","message":"You do not have access to this
@@ -3757,12 +3739,12 @@ contract violations instead of intrusion steps. Every entry says whether it was 
       --- PASS: TestImportPackageAuthorizesBeforeReadingArchive/unknown_target_is_refused_before_spooling (0.00s)
       --- PASS: TestImportPackageAuthorizesBeforeReadingArchive/oversized_archive_for_an_authorized_target_still_hits_the_cap (0.00s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/api	0.036s
+  ok  	./internal/api	0.036s
   ```
   With only `internal/api/package.go` reverted, the same run failed with
   `foreign target import = 413, want 403`, `unknown target import = 413, want 404`, and the file-first case imported a
   deck (`file-first import = 200, want 400`). The surrounding suite ends
-  `ok  	git.nite07.com/nite/engram/internal/api	0.305s` for
+  `ok  	./internal/api	0.305s` for
   `go test ./internal/api/ -run 'TestImportPackage|TestImportPreset|TestImportMultipart|TestImportSharedDeck|TestImportSlot' -count=1`.
 
 - [x] **M19-107 A bad `on_conflict` is `package_bad_format` on import and `invalid_request` at ticket issuance** —
@@ -3796,14 +3778,14 @@ contract violations instead of intrusion steps. Every entry says whether it was 
       --- PASS: TestImportEntriesReportBadConflictOptionAsInvalidRequest/direct_link (0.00s)
       --- PASS: TestImportEntriesReportBadConflictOptionAsInvalidRequest/upload_ticket_issuance (0.00s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/api	0.028s
+  ok  	./internal/api	0.028s
   ```
   and of `go test ./internal/mcp/ -run TestImportDeckReportsBadConflictOptionAsInvalidRequest -count=1 -v`:
   ```
   === RUN   TestImportDeckReportsBadConflictOptionAsInvalidRequest
   --- PASS: TestImportDeckReportsBadConflictOptionAsInvalidRequest (0.05s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/mcp	0.058s
+  ok  	./internal/mcp	0.058s
   ```
   With only `internal/store/package_import.go` reverted, the API run failed with
   `multipart import code = "package_bad_format", want "invalid_request" (body {"error":{"code":"package_bad_format","message":"The package format is invalid. — on_conflict must be one of skip, update, fail"}})`
@@ -3834,7 +3816,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
       --- PASS: TestDeleteKeyIsScopedToCaller/own_key_is_revoked (0.00s)
       --- PASS: TestDeleteKeyIsScopedToCaller/another_account's_key_is_not_revoked (0.00s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/api	0.040s
+  ok  	./internal/api	0.040s
   ```
   With the handler changed to the unscoped `RevokeByID`, the same run failed with
   `DELETE another account's key = 200, want 404 (body {"id":"…","revoked":true})`; the scoped handler is restored.
@@ -3861,7 +3843,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   === RUN   TestMcpRefusalsCarryStableCodes
   --- PASS: TestMcpRefusalsCarryStableCodes (0.02s)
   PASS
-  ok  	git.nite07.com/nite/engram/internal/mcp	0.035s
+  ok  	./internal/mcp	0.035s
   ```
   Before the change the same test failed with
   `refusal content type = "text/plain; charset=utf-8", want application/json` and

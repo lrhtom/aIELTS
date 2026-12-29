@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"git.nite07.com/nite/engram/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
 // This file is the acceptance test for the admin panel's read-only pages (overview / health / audit) cutover to the SPA, plus their JSON endpoints:

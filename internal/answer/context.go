@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"git.nite07.com/nite/engram/internal/notetype"
+	"github.com/lrhtom/aIELTS_backend/internal/notetype"
 )
 
 // Kind is how a bound field value is parsed.

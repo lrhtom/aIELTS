@@ -5,8 +5,8 @@ import (
 	"sync"
 	"testing"
 
-	"git.nite07.com/nite/engram/internal/pgtest"
-	"git.nite07.com/nite/engram/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/pgtest"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
 // TestResolveRollsBackTheAccountWhenTheLinkFails asserts that the first-login account and its identity link are one

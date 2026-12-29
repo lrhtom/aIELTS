@@ -9,9 +9,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"git.nite07.com/nite/engram/internal/ielts"
-	"git.nite07.com/nite/engram/internal/store"
 	"github.com/google/uuid"
+	"github.com/lrhtom/aIELTS_backend/internal/ielts"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
 // A claim covers exactly one call. Four workers per server, at most one

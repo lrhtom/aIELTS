@@ -4,7 +4,7 @@ import (
 	"log/slog"
 	"strings"
 
-	"git.nite07.com/nite/engram/internal/notetype"
+	"github.com/lrhtom/aIELTS_backend/internal/notetype"
 )
 
 // This file implements the template **fallback chain** and the "fall back to the built-in body when

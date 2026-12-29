@@ -21,8 +21,8 @@ config.local.*
 *_local.yaml
 
 # ── 构建产物 ────────────────────────────────────────────────
-/engram
-/engram.exe
+/aielts
+/aielts.exe
 /aielts-worker.exe
 /aielts-migrate.exe
 /bin/

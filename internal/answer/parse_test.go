@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"git.nite07.com/nite/engram/internal/notetype"
+	"github.com/lrhtom/aIELTS_backend/internal/notetype"
 )
 
 // TestParseText pins the text parse: PlainText, trimmed.

@@ -22,7 +22,7 @@ func TestSMTPSenderDeliversAndBuildsMessage(t *testing.T) {
 	}
 	err := SMTPSender{}.Send(context.Background(), cfg, Message{
 		To: "learner@example.com", Subject: "Hello", TextBody: "plain body",
-		Headers: map[string]string{"X-Engram-Type": "invite"},
+		Headers: map[string]string{"X-AIELTS-Type": "invite"},
 	})
 	if err != nil {
 		t.Fatalf("Send() error = %v", err)
@@ -31,7 +31,7 @@ func TestSMTPSenderDeliversAndBuildsMessage(t *testing.T) {
 	if len(got) != 1 {
 		t.Fatalf("received %d messages, want 1", len(got))
 	}
-	for _, want := range []string{"Subject: Hello", "plain body", "X-Engram-Type: invite"} {
+	for _, want := range []string{"Subject: Hello", "plain body", "X-AIELTS-Type: invite"} {
 		if !strings.Contains(got[0], want) {
 			t.Errorf("delivered message is missing %q:\n%s", want, got[0])
 		}
@@ -187,7 +187,7 @@ func TestBuildMessageBoundaryCannotBeInjected(t *testing.T) {
 	cfg := SMTPConfig{From: "no-reply@example.com"}
 	// The value follows the reported path: a user-supplied name reaches Render, whose parts are then
 	// assembled into the SMTP message.
-	payload := "My deck\r\n--engram-mail-boundary\r\nContent-Type: text/plain\r\n\r\nINJECTED PART\r\n--engram-mail-boundary--"
+	payload := "My deck\r\n--aielts-mail-boundary\r\nContent-Type: text/plain\r\n\r\nINJECTED PART\r\n--aielts-mail-boundary--"
 	rendered, err := Render(RenderInput{
 		Type:    TypePasswordReset,
 		Site:    "Example",
@@ -210,7 +210,7 @@ func TestBuildMessageBoundaryCannotBeInjected(t *testing.T) {
 	if ct := msg.Header.Get("Content-Type"); !strings.HasPrefix(ct, "multipart/alternative") {
 		t.Fatalf("Content-Type = %q, want a multipart/alternative value", ct)
 	}
-	if boundary == "engram-mail-boundary" {
+	if boundary == "aielts-mail-boundary" {
 		t.Errorf("boundary = %q, want a per-message value rather than the old constant", boundary)
 	}
 	for name, body := range map[string]string{"text": m.TextBody, "html": m.HTMLBody} {

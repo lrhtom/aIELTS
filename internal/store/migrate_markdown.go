@@ -19,7 +19,7 @@ import (
 	"github.com/yuin/goldmark/extension"
 	"github.com/yuin/goldmark/renderer/html"
 
-	"git.nite07.com/nite/engram/internal/texmath"
+	"github.com/lrhtom/aIELTS_backend/internal/texmath"
 )
 
 // migrationMarkdown is the Markdown configuration the migration renders with. The shortcode extension is deliberately

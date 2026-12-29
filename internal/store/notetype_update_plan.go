@@ -3,7 +3,7 @@ package store
 import (
 	"reflect"
 
-	"git.nite07.com/nite/engram/internal/notetype"
+	"github.com/lrhtom/aIELTS_backend/internal/notetype"
 )
 
 // noteTypeDerivedPlan records which note-level derived data a note type update must rebuild.
@@ -87,7 +87,7 @@ func noteTypeMetadataFieldIDsChanged(oldCfg, newCfg notetype.Config) bool {
 func metadataFieldIDs(cfg notetype.Config) map[string]struct{} {
 	ids := make(map[string]struct{})
 	for _, field := range cfg.Fields {
-		if field.Name == notetype.MetadataFieldName {
+		if notetype.IsMetadataField(field.Name) {
 			ids[field.ID] = struct{}{}
 		}
 	}

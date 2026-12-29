@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"git.nite07.com/nite/engram/internal/mail"
-	"git.nite07.com/nite/engram/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/mail"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
 // TestEmailChangeRequiresPasswordAndRevokesSessions pins the credential rules of the email-change flow:

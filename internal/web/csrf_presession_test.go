@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"testing"
 
-	"git.nite07.com/nite/engram/internal/auth"
+	"github.com/lrhtom/aIELTS_backend/internal/auth"
 )
 
 // This file is the acceptance test for (pre-session double-submit CSRF).

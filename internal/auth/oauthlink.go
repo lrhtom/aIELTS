@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"git.nite07.com/nite/engram/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
 // Stable error values of the identity-linking decision; the transport layer maps them to stable English codes and localized text
@@ -398,7 +398,7 @@ func sanitizeUsername(s string) string {
 }
 
 // NewStoreIdentityLinkStore adapts the three concrete stores into an IdentityLinkStore: it normalizes "not found" into
-// (nil, nil), so the decision function above need not understand GORM's sentinel errors. Production assembly is in cmd/engram.
+// (nil, nil), so the decision function above need not understand GORM's sentinel errors. Production assembly is in cmd/aielts.
 func NewStoreIdentityLinkStore(identities *store.IdentityStore, users *store.UserStore, accounts *AccountService) IdentityLinkStore {
 	return &storeIdentityLinkStore{identities: identities, users: users, accounts: accounts}
 }

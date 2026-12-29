@@ -22,8 +22,8 @@ import (
 
 	"gorm.io/gorm"
 
-	"git.nite07.com/nite/engram/internal/config"
-	"git.nite07.com/nite/engram/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/config"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
 // ErrNotConfigured means SMTP is not configured; flows that depend on email must disable themselves

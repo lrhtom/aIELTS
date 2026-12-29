@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"git.nite07.com/nite/engram/internal/dbtest"
-	"git.nite07.com/nite/engram/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/dbtest"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
 // pngBytes is a byte sequence with a PNG signature, enough to pass magic byte detection.

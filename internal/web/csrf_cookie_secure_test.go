@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"testing"
 
-	"git.nite07.com/nite/engram/internal/auth"
+	"github.com/lrhtom/aIELTS_backend/internal/auth"
 )
 
 // TestPreSessionCSRFCookieSecureMatchesSiteScheme asserts the Secure flag of the pre-login double-submit cookie is decided by

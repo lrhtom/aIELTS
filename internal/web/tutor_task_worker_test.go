@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"git.nite07.com/nite/engram/internal/ielts"
-	"git.nite07.com/nite/engram/internal/store"
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+	"github.com/lrhtom/aIELTS_backend/internal/ielts"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
 func TestTutorJobLifecycle(t *testing.T) {

@@ -1,3 +1,5 @@
+import { readPreference } from './preferences';
+
 /**
  * Light/dark theme switching (used by the navbar button).
  *
@@ -17,7 +19,7 @@
  */
 
 /** Storage key; identical to the literals in theme.go / pwa.js. */
-export const THEME_STORAGE_KEY = 'engram-theme';
+export const THEME_STORAGE_KEY = 'aielts-theme';
 
 /** Dark canvas background color (identical to theme.go and pwa.js). */
 export const DARK_CANVAS = '#09090b';
@@ -51,7 +53,8 @@ function store(): Storage | null {
 /** Read the user's explicit choice; returns null when nothing is chosen or storage is unavailable. */
 export function storedTheme(): ThemeChoice | null {
   try {
-    const raw = store()?.getItem(THEME_STORAGE_KEY);
+    const storage = store();
+    const raw = storage && readPreference(storage, THEME_STORAGE_KEY);
     return raw === 'light' || raw === 'dark' ? raw : null;
   } catch {
     return null;

@@ -7,7 +7,7 @@ import (
 
 	"gorm.io/gorm"
 
-	"git.nite07.com/nite/engram/internal/notetype"
+	"github.com/lrhtom/aIELTS_backend/internal/notetype"
 )
 
 // cleanupConfig is a normal note type with two templates: the forward card renders Front, the reverse card renders Back.

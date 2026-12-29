@@ -14,13 +14,14 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"git.nite07.com/nite/engram/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
 // Session defaults: the cookie name skips the __Host- prefix because development can run over http (Secure=false).
 const (
-	DefaultSessionCookieName = "engram_session"
-	DefaultSessionTTL        = 30 * 24 * time.Hour
+	DefaultSessionCookieName  = "aielts_session"
+	previousSessionCookieName = "engram_session"
+	DefaultSessionTTL         = 30 * 24 * time.Hour
 )
 
 // SessionConfig is the explicit configuration of the session middleware; construction fails when the secret is missing, and a predictable default secret is never used.
@@ -237,28 +238,36 @@ func (m *Manager) RevokeAllForUser(ctx context.Context, userID uint64) error {
 
 // setCookie hands out the session cookie: HttpOnly + SameSite=Lax + Secure (in production), Path=/.
 func (m *Manager) setCookie(c *gin.Context, id string) {
+	m.writeCookie(c, m.cookieName, m.sign(id), int(m.ttl.Seconds()))
+}
+
+func (m *Manager) clearCookie(c *gin.Context) {
+	m.writeCookie(c, m.cookieName, "", -1)
+}
+
+func (m *Manager) writeCookie(c *gin.Context, name, value string, maxAge int) {
 	http.SetCookie(c.Writer, &http.Cookie{
-		Name:     m.cookieName,
-		Value:    m.sign(id),
-		Path:     "/",
-		MaxAge:   int(m.ttl.Seconds()),
-		HttpOnly: true,
-		Secure:   m.secure,
-		SameSite: http.SameSiteLaxMode,
+		Name: name, Value: value, Path: "/", MaxAge: maxAge,
+		HttpOnly: true, Secure: m.secure, SameSite: http.SameSiteLaxMode,
 	})
 }
 
-// clearCookie overwrites the client-side session with a same-named cookie that expires immediately.
-func (m *Manager) clearCookie(c *gin.Context) {
-	http.SetCookie(c.Writer, &http.Cookie{
-		Name:     m.cookieName,
-		Value:    "",
-		Path:     "/",
-		MaxAge:   -1,
-		HttpOnly: true,
-		Secure:   m.secure,
-		SameSite: http.SameSiteLaxMode,
-	})
+// Only the default cookie namespace is eligible for migration. Never retry
+// authentication with a previous cookie after the current one fails validation.
+func (m *Manager) readCookie(c *gin.Context) (*http.Cookie, bool) {
+	current, _ := c.Request.Cookie(m.cookieName)
+	if m.cookieName != DefaultSessionCookieName {
+		return current, false
+	}
+	previous, err := c.Request.Cookie(previousSessionCookieName)
+	if err != nil {
+		return current, false
+	}
+	m.writeCookie(c, previousSessionCookieName, "", -1)
+	if current != nil {
+		return current, false
+	}
+	return previous, true
 }
 
 // CookieName returns the session cookie name, for tests and the login page to come.
@@ -268,8 +277,8 @@ func (m *Manager) CookieName() string { return m.cookieName }
 // Three server-side revocation paths converge here: the row was revoked, the cookie expired, the user was disabled/deleted.
 func (m *Manager) Middleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
-		cookie, err := c.Request.Cookie(m.cookieName)
-		if err != nil {
+		cookie, fromPrevious := m.readCookie(c)
+		if cookie == nil {
 			c.Next()
 			return
 		}
@@ -298,6 +307,12 @@ func (m *Manager) Middleware() gin.HandlerFunc {
 		c.Set(string(ctxSessionKey), sess)
 		if c.Request.Method == http.MethodGet && c.Request.URL.Path == "/api/v1/auth/session" && m.sessions.Renew(ctx, sess, m.now(), m.ttl) {
 			m.setCookie(c, sess.ID)
+		} else if fromPrevious {
+			// Reissue only after signature, session and account checks. Renaming a
+			// cookie must not extend its remaining lifetime.
+			if seconds := int(sess.ExpiresAt.Sub(m.now()).Seconds()); seconds > 0 {
+				m.writeCookie(c, m.cookieName, m.sign(sess.ID), seconds)
+			}
 		}
 		// Last-seen time is display only; a failure does not interrupt the request.
 		_ = m.sessions.Touch(ctx, sess.ID, m.now())

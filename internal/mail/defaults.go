@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"strings"
 
-	"git.nite07.com/nite/engram/internal/mailstyle"
+	"github.com/lrhtom/aIELTS_backend/internal/mailstyle"
 )
 
 // This file is the single definition of the "built-in body".

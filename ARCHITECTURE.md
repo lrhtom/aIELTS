@@ -8,11 +8,23 @@ fix this file in the same change that notices the disagreement.
 
 ---
 
+## Naming
+
+Use **aIELTS** for the product, `aielts` for commands, paths and new storage keys,
+and `AIELTS_` for product-specific environment variables. The Go module path is
+`github.com/lrhtom/aIELTS_backend`. The server command is `./cmd/aielts`.
+
+A validated session can move to `aielts_session` without changing its database ID.
+A previous second-factor challenge retains its signed expiration. Browser display
+preferences migrate on read. Existing metadata field IDs stay stable, and private
+fields stay out of search results and templates. A fresh standalone image creates
+`/data/aielts.db`. An explicit `DB_DSN` takes priority over volume discovery.
+
 ## 1. Shape of the system
 
-- **Go services.** cmd/engram runs the application. cmd/aielts-worker can process classroom receipts separately.
+- **Go services.** cmd/aielts runs the application. cmd/aielts-worker can process classroom receipts separately.
   cmd/aielts-migrate handles legacy migration. The web command supports serve, schema sync and version.
-  Server dependencies are wired in cmd/engram/main.go.
+  Server dependencies are wired in cmd/aielts/main.go.
 - **One single-page frontend.** `frontend/` is a React 19 application built by Vite into
   `frontend/dist`. `frontend/embed.go` embeds that directory into the binary with `go:embed`, and
   `internal/web` serves it. The build output is gitignored, so it must be built before the Go
@@ -32,7 +44,7 @@ aIELTS/
 ├── ROADMAP.md                # task backlog and release ledger
 ├── CONTRIBUTING.md           # guide for external contributors
 ├── README.md                 # bilingual project guide
-├── cmd/engram/               # the binary: subcommands and explicit wiring
+├── cmd/aielts/               # the binary: subcommands and explicit wiring
 ├── internal/                 # all Go packages
 ├── frontend/                 # React 19 SPA, its tests, and embed.go
 ├── tools/aielts/             # local startup, migration and integration utilities

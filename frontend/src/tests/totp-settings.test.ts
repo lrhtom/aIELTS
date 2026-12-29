@@ -39,7 +39,7 @@ describe('TOTPView renders the account-security states truthfully', () => {
         initialLoading: false,
         initialStatus: { ...disabled, pending: true },
         initialSecret: 'JBSWY3DPEHPK3PXP',
-        initialOtpauthUrl: 'otpauth://totp/Engram:owner?secret=JBSWY3DPEHPK3PXP',
+        initialOtpauthUrl: 'otpauth://totp/aIELTS:owner?secret=JBSWY3DPEHPK3PXP',
       },
     });
     expect(html).toContain('data-testid="totp-pending"');

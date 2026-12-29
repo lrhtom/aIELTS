@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"git.nite07.com/nite/engram/internal/config"
-	"git.nite07.com/nite/engram/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/config"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
 // TestUnconfiguredReturnsErrNotConfigured is the core of the gate: when SMTP is not configured,

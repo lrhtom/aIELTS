@@ -1876,7 +1876,7 @@ export const ru: LocaleCatalog = {
   'package.import.url_placeholder': 'https://example.com/deck.apkg',
   'dropzone.import_hint': 'Принимаются .zip и .apkg',
   // ---- M20-1: Cloze alternative wordings & metadata ----
-  'package.report.reserved_prefix_notice': 'Поля с именами, начинающимися с engram_, импортированы как обычные поля.',
+  'package.report.reserved_prefix_notice': 'Поля с именами, начинающимися с aielts_, импортированы как обычные поля.',
   'package.report.reserved_prefix_fields': 'Поля зарезервированного префикса',
   'review.graded.canonical_label': 'Текстовый ответ',
   'review.graded.also_accepted': 'Также принимается',
@@ -1915,8 +1915,8 @@ export const ru: LocaleCatalog = {
   'note_edit.cloze_alternatives.err_reassociate_invalid_source': 'Эта непривязанная запись содержит недействительные данные, и её нельзя привязать заново. Удалите её явно, если она больше не нужна.',
   'note_edit.cloze_alternatives.unlinked_invalid_group_warning': 'Этот непривязанный номер клоуза содержит недействительные данные. Он сохраняется до явного удаления.',
   // ---- M20-3: built-in metadata field and the package export switch ----
-  'package.export.include_engram_meta': 'Включить альтернативы клоуза',
-  'package.export.include_engram_meta_hint': 'Если выключено, пакет не содержит альтернатив клоуза, и при повторном импорте в aIELTS их нельзя восстановить.',
+  'package.export.include_aielts_meta': 'Включить альтернативы клоуза',
+  'package.export.include_aielts_meta_hint': 'Если выключено, пакет не содержит альтернатив клоуза, и при повторном импорте в aIELTS их нельзя восстановить.',
   'notetype.fields.meta_locked': 'Встроенное поле: его имя и параметры фиксированы, и оно хранит альтернативы клоуза.',
   // ---- M21-1: deck card preview ----
   'deck.preview.open': 'Предпросмотр карточек',

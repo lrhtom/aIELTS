@@ -10,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"git.nite07.com/nite/engram/internal/ielts"
-	"git.nite07.com/nite/engram/internal/store"
 	"github.com/google/uuid"
+	"github.com/lrhtom/aIELTS_backend/internal/ielts"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 	"gorm.io/gorm"
 )
 

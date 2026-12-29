@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"git.nite07.com/nite/engram/internal/notetype"
+	"github.com/lrhtom/aIELTS_backend/internal/notetype"
 )
 
 func TestClozeAlternativesTolerant(t *testing.T) {
@@ -59,8 +59,8 @@ func TestClozeMetadataAssociationWithExistingExtraction(t *testing.T) {
 }
 
 func TestMetadataFieldValue(t *testing.T) {
-	cfg := notetype.Config{Fields: []notetype.Field{{ID: "a", Name: "engram_notes"}, {ID: "b", Name: "engram_meta"}}}
-	if got := MetadataFieldValue(cfg, map[string]string{"a": "wrong", "b": "right", "engram_meta": "wrong"}); got != "right" {
+	cfg := notetype.Config{Fields: []notetype.Field{{ID: "a", Name: "aielts_notes"}, {ID: "b", Name: "aielts_meta"}}}
+	if got := MetadataFieldValue(cfg, map[string]string{"a": "wrong", "b": "right", "aielts_meta": "wrong"}); got != "right" {
 		t.Fatalf("got %q", got)
 	}
 }

@@ -17,7 +17,7 @@ export default defineConfig({
   reporter: [['list']],
 
   // Artifacts are written outside the repository so a failing run never leaves the working tree dirty.
-  outputDir: join(tmpdir(), 'engram-e2e-results'),
+  outputDir: join(tmpdir(), 'aielts-e2e-results'),
 
   globalSetup: './e2e/global-setup.ts',
 

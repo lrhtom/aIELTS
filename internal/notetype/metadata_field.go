@@ -4,7 +4,7 @@ import "strconv"
 
 // Metadata field construction.
 //
-// The field named exactly MetadataFieldName carries per-note capability data such as the
+// The reserved metadata field carries per-note capability data such as the
 // accepted alternative wordings of a cloze blank. It is a normal note field so every note write
 // path stores it with the note, but it is not card content: it is plain text, collapsed in the
 // editor, excluded from search and protected from deletion. The field is not referenced by any
@@ -34,7 +34,7 @@ func newMetadataField(id string) Field {
 // cloze blanks.
 //
 // A config that declares no cloze_blanks answer control is left untouched: pure Anki note types
-// and ordinary engram types never receive the field through this helper. Otherwise the helper
+// and ordinary aielts types never receive the field through this helper. Otherwise the helper
 // appends the field when it is absent and normalises the four flags of an existing field in
 // place, preserving its id, values and every other option.
 //
@@ -60,7 +60,7 @@ func EnsureMetadataField(cfg *Config) bool {
 	found := false
 	for i := range cfg.Fields {
 		field := &cfg.Fields[i]
-		if field.Name != MetadataFieldName {
+		if !IsMetadataField(field.Name) {
 			continue
 		}
 		found = true

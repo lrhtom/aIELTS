@@ -6,14 +6,14 @@ import (
 
 	"gorm.io/gorm"
 
-	"git.nite07.com/nite/engram/internal/notetype"
-	"git.nite07.com/nite/engram/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/notetype"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
-// createStockNoteType creates the deck's note type for one engram stock kind and returns it.
+// createStockNoteType creates the deck's note type for one aIELTS stock kind and returns it.
 func createStockNoteType(t *testing.T, db *gorm.DB, deckID uint64, kind string) *store.NoteType {
 	t.Helper()
-	stock, ok := notetype.EngramStockByKind(kind)
+	stock, ok := notetype.AIELTSStockByKind(kind)
 	if !ok {
 		t.Fatalf("unknown stock kind %q", kind)
 	}
@@ -22,7 +22,7 @@ func createStockNoteType(t *testing.T, db *gorm.DB, deckID uint64, kind string) 
 		t.Fatalf("list note types of deck %d: %v", deckID, err)
 	}
 	for i := range types {
-		if cfg, err := types[i].Config(); err == nil && notetype.EngramStockKindFor(cfg) == kind {
+		if cfg, err := types[i].Config(); err == nil && notetype.AIELTSStockKindFor(cfg) == kind {
 			return &types[i]
 		}
 	}
@@ -33,7 +33,7 @@ func createStockNoteType(t *testing.T, db *gorm.DB, deckID uint64, kind string) 
 	return nt
 }
 
-// stockNoteTypeID returns the deck's note type id for one engram stock kind, creating it when the deck has none.
+// stockNoteTypeID returns the deck's note type id for one aIELTS stock kind, creating it when the deck has none.
 func stockNoteTypeID(t *testing.T, db *gorm.DB, deckID uint64, kind string) uint64 {
 	t.Helper()
 	return createStockNoteType(t, db, deckID, kind).ID

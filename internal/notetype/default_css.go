@@ -1,6 +1,6 @@
 package notetype
 
-// DefaultCSS is the style a note type created in engram starts with.
+// DefaultCSS is the style a note type created in aielts starts with.
 //
 // It keeps the layout Anki's stock types have -- Arial, centred, black on white -- and states no
 // type size. The card frame draws the face inside a body that already carries a responsive scale at

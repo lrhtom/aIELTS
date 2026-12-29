@@ -1,7 +1,7 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 
 /**
- * The single source for the footer's app version is the `<meta name="engram-version">` the
+ * The single source for the footer's app version is the `<meta name="aielts-version">` the
  * server injects into the SPA entry <head> at assembly time. The test environment is node
  * (no DOM), so a minimal document stand-in is built by hand here.
  */
@@ -10,7 +10,7 @@ function installDocument(metaContent: string | null) {
   const metaEl = metaContent === null ? null : { getAttribute: () => metaContent };
   vi.stubGlobal('document', {
     querySelector(selector: string) {
-      return selector.includes('engram-version') ? metaEl : null;
+      return selector.includes('aielts-version') ? metaEl : null;
     },
   });
 }

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { signIn } from './session';
 
-test.use({ baseURL: process.env.ENGRAM_E2E_BASE_URL });
+test.use({ baseURL: process.env.AIELTS_E2E_BASE_URL });
 
 test('the tutor keeps permissions beside the model and saves the choice', async ({ page }) => {
   await signIn(page);

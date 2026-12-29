@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"git.nite07.com/nite/engram/internal/ielts"
+	"github.com/lrhtom/aIELTS_backend/internal/ielts"
 )
 
 func TestIELTSReActLimits(t *testing.T) {

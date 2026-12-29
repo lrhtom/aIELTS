@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"git.nite07.com/nite/engram/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
 // testSecretKey is the ENCRYPTION_KEY used in tests: base64(32 bytes), unrelated to any real key.

@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"strconv"
 
-	"git.nite07.com/nite/engram/internal/notetype"
+	"github.com/lrhtom/aIELTS_backend/internal/notetype"
 )
 
 // MetadataFieldValue resolves the reserved field by name, not by an assumed ID.
@@ -12,7 +12,7 @@ import (
 // or repaired, so invalid content stays unchanged and disables alternatives.
 func MetadataFieldValue(cfg notetype.Config, values map[string]string) string {
 	for _, field := range cfg.Fields {
-		if field.Name == "engram_meta" {
+		if notetype.IsMetadataField(field.Name) {
 			return values[field.ID]
 		}
 	}

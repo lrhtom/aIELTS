@@ -501,7 +501,7 @@ type templateNode struct {
 // {{FrontSide}}, or it inserts again every field the question side inserts (Anki's "Basic (type in the answer)" repeats
 // {{Front}}, and its cloze type renders the whole text again). Anki's reviewer shows the answer side alone, so such a
 // template is a whole answer screen; a reviewer that also kept the question on screen would show it twice. An answer
-// side that adds only new fields, as engram's own types do, relies on the question staying above it. A template that
+// side that adds only new fields, as aIELTS's own types do, relies on the question staying above it. A template that
 // does not parse, or a question that inserts no field, reports false.
 func AnswerIncludesQuestion(cfg Config, tmpl Template) bool {
 	back, err := parseTemplate(tmpl.AFormat, tmpl.Name, SideBack)

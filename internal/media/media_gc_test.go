@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"git.nite07.com/nite/engram/internal/notetype"
-	"git.nite07.com/nite/engram/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/notetype"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
 // TestCollectGarbage covers the full media reclamation timeline (real DB + real files):

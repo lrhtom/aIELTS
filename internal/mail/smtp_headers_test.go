@@ -12,13 +12,13 @@ import (
 //
 // A header may only be ASCII under RFC 5322: a Chinese subject written straight into Subject gets
 // squashed into "?" by a relay or client, and the recipient sees a row of question marks (a
-// real-world example: "?????? Engram ??????????????????"). At the same time the address itself must
+// real-world example: "?????? aIELTS ??????????????????"). At the same time the address itself must
 // stay ASCII -- an encoded-word is not allowed in addr-spec.
 func TestSMTPSenderEncodesNonASCIIHeaders(t *testing.T) {
 	f := newFakeSMTP(t)
 	cfg := SMTPConfig{
 		Host: f.host(), Port: f.port(), TLSMode: TLSModeNone,
-		From: "Engram 服务 <no-reply@example.com>",
+		From: "aIELTS 服务 <no-reply@example.com>",
 	}
 	const subject = "你的复习提醒：3 张卡到期"
 	if err := (SMTPSender{}).Send(context.Background(), cfg, Message{
@@ -60,7 +60,7 @@ func TestSMTPSenderLeavesASCIIHeadersAlone(t *testing.T) {
 	f := newFakeSMTP(t)
 	cfg := SMTPConfig{
 		Host: f.host(), Port: f.port(), TLSMode: TLSModeNone,
-		From: "Engram <no-reply@example.com>",
+		From: "aIELTS <no-reply@example.com>",
 	}
 	if err := (SMTPSender{}).Send(context.Background(), cfg, Message{
 		To: "learner@example.com", Subject: "Your review reminder", TextBody: "body",

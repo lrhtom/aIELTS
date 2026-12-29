@@ -1,6 +1,6 @@
 package mail
 
-import "git.nite07.com/nite/engram/internal/mailstyle"
+import "github.com/lrhtom/aIELTS_backend/internal/mailstyle"
 
 // This file is the mail package's view of the inline styles of a mail body.
 //

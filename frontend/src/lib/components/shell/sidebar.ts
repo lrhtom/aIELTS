@@ -1,11 +1,12 @@
+import { readPreference } from '../../preferences';
 import { writable } from '../../react/store';
 
 /** Storage key for the sidebar's collapsed state. It is only a local display preference and does not go into account settings. */
-const SIDEBAR_COLLAPSED_KEY = 'engram-sidebar-collapsed';
+const SIDEBAR_COLLAPSED_KEY = 'aielts-sidebar-collapsed';
 
 function readCollapsed(): boolean {
   try {
-    return typeof window !== 'undefined' && window.localStorage?.getItem(SIDEBAR_COLLAPSED_KEY) === '1';
+    return typeof window !== 'undefined' && readPreference(window.localStorage, SIDEBAR_COLLAPSED_KEY) === '1';
   } catch {
     // Accessing localStorage itself can throw in private mode; treat it as expanded.
     return false;

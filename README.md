@@ -10,7 +10,7 @@
 | --- | --- |
 | 学生端支持听、说、读、写练习，教师端负责班级教学，管理端负责系统管理。 | Students practise the four IELTS skills. Teachers manage classes, and administrators manage the system. |
 | 小 A 老师通过 Agent 流式回复并实时渲染 Markdown。模型选择与 Workflow 出题和批改按账号同步。 | Little A streams Markdown replies through the Agent. Tutoring, question generation, and grading share the model selected for each account. |
-| [前端](frontend)使用 React 19，[后端](cmd/engram)使用 Go。MySQL 保存业务数据，Redis 执行限流，RabbitMQ 处理班级交卷回执。 | The [React 19 frontend](frontend) and [Go server](cmd/engram) use MySQL for storage, Redis for rate limiting, and RabbitMQ for classroom submission receipts. |
+| [前端](frontend)使用 React 19，[后端](cmd/aielts)使用 Go。MySQL 保存业务数据，Redis 执行限流，RabbitMQ 处理班级交卷回执。 | The [React 19 frontend](frontend) and [Go server](cmd/aielts) use MySQL for storage, Redis for rate limiting, and RabbitMQ for classroom submission receipts. |
 
 ## 本地启动 / Local startup
 

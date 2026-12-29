@@ -27,7 +27,7 @@ func (s *SessionStore) Create(ctx context.Context, sess *Session) error {
 }
 
 // Start serializes logins for the aIELTS deployment so a second device
-// revokes the previous session atomically. Other Engram drivers retain their
+// revokes the previous session atomically. Other aIELTS drivers retain their
 // existing multi-session behavior.
 func (s *SessionStore) Start(ctx context.Context, sess *Session) error {
 	if s.db.Dialector.Name() != "mysql" {

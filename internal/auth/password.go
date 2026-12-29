@@ -78,7 +78,7 @@ func (h *PasswordHasher) Hash(password string) (string, error) {
 
 // dummyPlaintext is the plaintext behind the dummy hash; it never compares successfully against a real password,
 // and exists only to make the "user does not exist / no local password" branch pay the same argon2id cost as a real verification.
-const dummyPlaintext = "engram-dummy-password-for-timing-equalisation"
+const dummyPlaintext = "aielts-dummy-password-for-timing-equalisation"
 
 // verify is the hasher's single entry point for argon2id verification, responsible for firing the onVerify observation hook once the computation is done.
 func (h *PasswordHasher) verify(encoded, password string) (bool, error) {

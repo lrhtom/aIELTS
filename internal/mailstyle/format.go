@@ -25,7 +25,7 @@ import (
 
 	xhtml "golang.org/x/net/html"
 
-	"git.nite07.com/nite/engram/internal/texmath"
+	"github.com/lrhtom/aIELTS_backend/internal/texmath"
 )
 
 var markdown = goldmark.New(

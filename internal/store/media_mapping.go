@@ -12,7 +12,7 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
-	"git.nite07.com/nite/engram/internal/notetype"
+	"github.com/lrhtom/aIELTS_backend/internal/notetype"
 )
 
 // mediaFieldValues excludes only the metadata field: JSON must not grant media
@@ -23,7 +23,7 @@ func mediaFieldValues(cfg notetype.Config, values map[string]string) map[string]
 		filtered[id] = value
 	}
 	for _, field := range cfg.Fields {
-		if field.Name == notetype.MetadataFieldName {
+		if notetype.IsMetadataField(field.Name) {
 			delete(filtered, field.ID)
 		}
 	}

@@ -8,7 +8,7 @@ import (
 )
 
 // sqliteLowerFunc is the SQL name of the Unicode-aware lower-case function used on SQLite.
-const sqliteLowerFunc = "engram_lower"
+const sqliteLowerFunc = "aielts_lower"
 
 // init registers the function on every SQLite connection this process opens.
 //

@@ -87,7 +87,7 @@ describe('site migration core logic', () => {
     }
   });
 
-  it('maps all website routes cleanly without colliding with Engram routes', () => {
+  it('maps all website routes cleanly without colliding with aIELTS routes', () => {
     expect(sitePage('/')).toBe('dashboard');
     expect(sitePage('/practice/ai')).toBe('hub');
     expect(sitePage('/practice/ai/reading')).toBe('reading');
@@ -106,7 +106,7 @@ describe('site migration core logic', () => {
     expect(sitePage('/assets')).toBe('assets');
     expect(sitePage('/store')).toBe('store');
     expect(sitePage('/classroom')).toBe('classroom');
-    // Ensure Engram routes and separate admin/teacher portals are never mixed into student links.
+    // Ensure aIELTS routes and separate admin/teacher portals are never mixed into student links.
     const paths = Object.values(links);
     expect(paths).not.toContain('/console');
     expect(paths).not.toContain('/admin-portal');

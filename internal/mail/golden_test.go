@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"git.nite07.com/nite/engram/internal/i18n"
+	"github.com/lrhtom/aIELTS_backend/internal/i18n"
 	"golang.org/x/text/language"
 )
 

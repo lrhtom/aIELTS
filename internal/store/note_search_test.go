@@ -5,7 +5,7 @@ import (
 	"sort"
 	"testing"
 
-	"git.nite07.com/nite/engram/internal/notetype"
+	"github.com/lrhtom/aIELTS_backend/internal/notetype"
 
 	"gorm.io/gorm"
 )

@@ -234,9 +234,9 @@ func TestStockCSSLeavesTheTypeScaleToTheFrame(t *testing.T) {
 			t.Errorf("stock %v: CSS = %q, want DefaultCSS", *config.OriginalStockKind, config.CSS)
 		}
 	}
-	for _, stock := range EngramStockConfigs() {
+	for _, stock := range AIELTSStockConfigs() {
 		if stock.Config.CSS != DefaultCSS {
-			t.Errorf("engram stock %q: CSS = %q, want DefaultCSS", stock.Kind, stock.Config.CSS)
+			t.Errorf("aIELTS stock %q: CSS = %q, want DefaultCSS", stock.Kind, stock.Config.CSS)
 		}
 	}
 	if !strings.Contains(stockConfigs[0].CSS, "font-size: 20px") {

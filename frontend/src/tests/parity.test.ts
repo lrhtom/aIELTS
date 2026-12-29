@@ -30,13 +30,13 @@ describe('Locale catalog parity validation', () => {
   it('detects mismatched keys and fails parity check when keys are missing or extra', () => {
     // Build a deliberately mismatched test dictionary
     const baseCatalog = {
-      'app.name': 'Engram',
+      'app.name': 'aIELTS',
       'nav.today': '今日',
       'nav.decks': '卡组',
     };
 
     const mismatchedCatalog = {
-      'app.name': 'Engram',
+      'app.name': 'aIELTS',
       'nav.today': 'Today',
       // Missing 'nav.decks', extra 'nav.extra'
       'nav.extra': 'Extra',

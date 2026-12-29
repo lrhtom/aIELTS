@@ -103,7 +103,7 @@ jobs:
         run: |
           set -euo pipefail
           for arch in amd64 arm64; do
-            GOOS=windows GOARCH="$arch" CGO_ENABLED=0 go build -o /dev/null ./cmd/engram
+            GOOS=windows GOARCH="$arch" CGO_ENABLED=0 go build -o /dev/null ./cmd/aielts
             GOOS=windows GOARCH="$arch" go vet ./...
           done
 

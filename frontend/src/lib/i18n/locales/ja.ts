@@ -1848,7 +1848,7 @@ export const ja: LocaleCatalog = {
   'package.import.url_placeholder': 'https://example.com/deck.apkg',
   'dropzone.import_hint': '.zip と .apkg に対応',
   // ---- M20-1: Cloze alternative wordings & metadata ----
-  'package.report.reserved_prefix_notice': 'engram_ で始まるフィールド名は通常のフィールドとしてインポートされました。',
+  'package.report.reserved_prefix_notice': 'aielts_ で始まるフィールド名は通常のフィールドとしてインポートされました。',
   'package.report.reserved_prefix_fields': '予約プレフィックスのフィールド',
   'review.graded.canonical_label': 'テキストの答え',
   'review.graded.also_accepted': 'これも正解',
@@ -1887,8 +1887,8 @@ export const ja: LocaleCatalog = {
   'note_edit.cloze_alternatives.err_reassociate_invalid_source': 'この関連付けのない項目には無効なデータが含まれているため、関連付け直せません。不要なら明示的に削除してください。',
   'note_edit.cloze_alternatives.unlinked_invalid_group_warning': 'この関連付けのない穴埋め番号には無効なデータが含まれています。明示的に削除するまで保持されます。',
   // ---- M20-3: built-in metadata field and the package export switch ----
-  'package.export.include_engram_meta': '穴埋めの別解を含める',
-  'package.export.include_engram_meta_hint': 'オフにするとパッケージに穴埋めの別解が含まれず、aIELTS に戻しても復元できません。',
+  'package.export.include_aielts_meta': '穴埋めの別解を含める',
+  'package.export.include_aielts_meta_hint': 'オフにするとパッケージに穴埋めの別解が含まれず、aIELTS に戻しても復元できません。',
   'notetype.fields.meta_locked': '組み込みのフィールド。名前とオプションは固定で、穴埋めの別解を保存します。',
   // ---- M21-1: deck card preview ----
   'deck.preview.open': 'カードをプレビュー',

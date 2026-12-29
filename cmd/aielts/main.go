@@ -1,4 +1,4 @@
-// Command engram is the service's single entry point: one binary + subcommands.
+// Command aielts is the service's single entry point: one binary + subcommands.
 // Dependencies are assembled explicitly here (AGENTS.md §2.4).
 package main
 
@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"runtime/debug"
 	"strconv"
 	"strings"
@@ -16,16 +17,16 @@ import (
 
 	"gorm.io/gorm"
 
-	"git.nite07.com/nite/engram/internal/auth"
-	"git.nite07.com/nite/engram/internal/config"
-	"git.nite07.com/nite/engram/internal/geoip"
-	"git.nite07.com/nite/engram/internal/jobs"
-	"git.nite07.com/nite/engram/internal/mail"
-	"git.nite07.com/nite/engram/internal/media"
-	"git.nite07.com/nite/engram/internal/retention"
-	"git.nite07.com/nite/engram/internal/store"
-	"git.nite07.com/nite/engram/internal/web"
-	"git.nite07.com/nite/engram/internal/worker"
+	"github.com/lrhtom/aIELTS_backend/internal/auth"
+	"github.com/lrhtom/aIELTS_backend/internal/config"
+	"github.com/lrhtom/aIELTS_backend/internal/geoip"
+	"github.com/lrhtom/aIELTS_backend/internal/jobs"
+	"github.com/lrhtom/aIELTS_backend/internal/mail"
+	"github.com/lrhtom/aIELTS_backend/internal/media"
+	"github.com/lrhtom/aIELTS_backend/internal/retention"
+	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS_backend/internal/web"
+	"github.com/lrhtom/aIELTS_backend/internal/worker"
 )
 
 // version is injected at build time: -ldflags "-X main.version=<tag>"; devVersion when nothing was injected.
@@ -35,7 +36,7 @@ var version = devVersion
 // revision from the Go build info, so local development and untagged builds still show which commit they correspond to.
 const devVersion = "dev"
 
-// displayVersion returns the externally displayed program version. The `engram version` subcommand and the frontend footer share
+// displayVersion returns the externally displayed program version. The `aielts version` subcommand and the frontend footer share
 // this source, so the two never report different versions.
 func displayVersion() string {
 	info, _ := debug.ReadBuildInfo()
@@ -82,6 +83,26 @@ func vcsStamp(info *debug.BuildInfo) (revision string, modified bool) {
 	return revision, modified
 }
 
+// The image supplies a directory, while an explicit DSN always takes
+// precedence. An upgraded volume must not open an empty database.
+func configureSQLitePath() error {
+	dir := os.Getenv("AIELTS_SQLITE_DIR")
+	if dir == "" || os.Getenv("DB_DRIVER") != "sqlite" || os.Getenv("DB_DSN") != "" {
+		return nil
+	}
+	current := filepath.Join(dir, "aielts.db")
+	for _, name := range []string{current, filepath.Join(dir, "engram.db")} {
+		_, err := os.Stat(name)
+		if err == nil {
+			return os.Setenv("DB_DSN", name)
+		}
+		if !errors.Is(err, os.ErrNotExist) {
+			return fmt.Errorf("check SQLite volume: %w", err)
+		}
+	}
+	return os.Setenv("DB_DSN", current)
+}
+
 func main() {
 	if err := run(context.Background(), os.Args[1:]); err != nil {
 		slog.Error("fatal", "error", err)
@@ -90,6 +111,11 @@ func main() {
 }
 
 func run(ctx context.Context, args []string) error {
+	if len(args) == 0 || args[0] == "serve" || args[0] == "schema" {
+		if err := configureSQLitePath(); err != nil {
+			return err
+		}
+	}
 	if len(args) == 0 {
 		// The default subcommand is serve.
 		return runServe(ctx)
@@ -111,7 +137,7 @@ func run(ctx context.Context, args []string) error {
 }
 
 func printUsage() {
-	fmt.Fprintln(os.Stderr, "usage: aIELTS <command>")
+	fmt.Fprintln(os.Stderr, "usage: aielts <command>")
 	fmt.Fprintln(os.Stderr, "  serve           start the HTTP server (default)")
 	fmt.Fprintln(os.Stderr, "  schema sync     run AutoMigrate and the registered destructive migrations")
 	fmt.Fprintln(os.Stderr, "  version         print the version string")
@@ -330,7 +356,7 @@ func newAuthStack(cfg *config.Config, db *gorm.DB) (*auth.AccountService, *auth.
 
 func runSchema(ctx context.Context, args []string) error {
 	if len(args) != 1 || args[0] != "sync" {
-		return errors.New("usage: aIELTS schema sync")
+		return errors.New("usage: aielts schema sync")
 	}
 	logger := newLogger()
 	cfg, err := config.Load(os.LookupEnv, nil)
