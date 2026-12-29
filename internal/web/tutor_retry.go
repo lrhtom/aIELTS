@@ -17,6 +17,7 @@ import (
 const tutorRetryLimit = 10
 
 var (
+	errTutorSync          = errors.New("study result not acknowledged")
 	errTutorRate          = errors.New("study request window full")
 	errTutorQuota         = errors.New("study allowance exhausted")
 	errTutorBusy          = errors.New("reference service busy")
@@ -26,12 +27,15 @@ var (
 // A rejected request did not consume the reserved generation budget. Keep
 // the request record for rate limits, and never release an unknown delivery.
 func settleTutorUsage(settle func(int64), tokens int64, err error) {
+	settle(tutorUsage(tokens, err))
+}
+
+func tutorUsage(tokens int64, err error) int64 {
 	var status ielts.ProviderStatus
-	if tokens == 0 && (errors.Is(err, ielts.ErrNotSent) || errors.As(err, &status) && (status == 429 || status == 425 || status == 503)) {
-		settle(1)
-		return
+	if tokens == 0 && (errors.Is(err, ielts.ErrNotSent) || errors.As(err, &status) && (status == 402 || status == 429 || status == 425 || status == 503)) {
+		return 1
 	}
-	settle(tokens)
+	return tokens
 }
 
 // Only return fixed, learner-facing reasons. Never expose provider responses,
@@ -43,13 +47,15 @@ func tutorReason(err error) (reason string, retry bool) {
 	switch {
 	case errors.Is(err, context.Canceled):
 		return "操作已停止。", false
+	case errors.Is(err, errTutorSync):
+		return "生成结果尚未确认同步，请先查看学习记录。", false
 	case errors.Is(err, errTutorDenied):
 		return "当前账号或模型未获授权，请重新检查选择。", false
-	case errors.Is(err, errTutorQuota):
+	case errors.Is(err, errTutorQuota), errors.Is(err, errTutorRequests), errors.Is(err, errTutorRate):
 		return "本次可用额度或请求次数不足，请稍后再试。", false
 	case errors.Is(err, ielts.ErrTutorBatch):
-		return "这组操作无法一起执行。请将查询、学习修改和付费任务分开发送。", true
-	case errors.Is(err, ielts.ErrTutorResponse), errors.Is(err, errTutorInvalidResult):
+		return "部分步骤的内容重复或格式无效，本批次未执行。", true
+	case errors.Is(err, ielts.ErrPaperFormat), errors.Is(err, ielts.ErrTutorResponse), errors.Is(err, errTutorInvalidResult):
 		return "返回内容无法验证，请检查材料后重试。", true
 	case errors.Is(err, ielts.ErrInput):
 		return "材料不完整或格式不正确，请检查后重新提交。", false
@@ -72,7 +78,7 @@ func tutorReason(err error) (reason string, retry bool) {
 		default:
 			return "服务未返回可用结果。", status >= 500 && status < 600
 		}
-	case errors.Is(err, errTutorBusy):
+	case errors.Is(err, errTutorBusy), errors.Is(err, errTutorAccounting):
 		return "资料服务暂时繁忙。", true
 	case errors.Is(err, context.DeadlineExceeded):
 		return "请求超时。", true

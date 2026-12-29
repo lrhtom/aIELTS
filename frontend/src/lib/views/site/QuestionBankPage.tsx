@@ -484,6 +484,7 @@ const QuestionBankPage = View.component<ViewProps>(function QuestionBankPage(__i
                 </a>
                 {visibleSelected ? (
                   <Practice
+                    key={visibleSelected.attempt.id}
                     skill={visibleSelected.skill}
                     replace={(attempt) => addLegacy(visibleSelected.skill, attempt)}
                     attempt={visibleSelected.attempt}

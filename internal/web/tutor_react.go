@@ -31,15 +31,27 @@ func (r tutorRows) validFor(operation string) bool {
 
 type tutorAgent struct {
 	attempts *tutorAttempts
+	apply    func(ielts.TutorReply) (string, error)
+	fit      func(int) (int, error)
 	decide   func(ielts.TutorTrace, int) (ielts.TutorReply, error)
 	lookup   func(ielts.TutorReply) (any, error)
 	approve  func(ielts.TutorReply) (bool, error)
 }
 
-// A model retry sees the same verified observations. It cannot re-run earlier tools.
+// A decision may contain interleaved reads, edits and paid work. The server
+// owns ordering, permissions and the execution budget. Only the current
+// operation may retry. A model retry sees the same observations.
 func (a tutorAgent) run(ctx context.Context, prompt int) (ielts.TutorReply, int, error) {
 	var trace ielts.TutorTrace
-	seen := make(map[[3]string]bool)
+	seen := map[[3]string]bool{}
+	traceTokens := 0
+	var receipts []string
+	failure := func(err error) (ielts.TutorReply, int, error) {
+		if len(receipts) > 0 && ctx.Err() == nil && a.attempts.active() {
+			return ielts.TutorReply{Answer: strings.Join(receipts, "\n\n") + "\n\n" + a.attempts.message(err)}, prompt, nil
+		}
+		return ielts.TutorReply{}, prompt, err
+	}
 	for {
 		if ctx.Err() != nil || !a.attempts.active() {
 			return ielts.TutorReply{}, prompt, context.Canceled
@@ -52,70 +64,144 @@ func (a tutorAgent) run(ctx context.Context, prompt int) (ielts.TutorReply, int,
 			return e
 		})
 		if err != nil {
-			return ielts.TutorReply{}, prompt, err
+			return failure(err)
 		}
 		if trace.Final && reply.Action != "" {
-			return ielts.TutorReply{}, prompt, errTutorQuota
+			return failure(errTutorQuota)
 		}
-		if !reply.ReadOnly() {
-			switch reply.Action {
-			case ielts.TutorSearch:
-				approved, e := a.approve(reply)
-				if e != nil {
-					return ielts.TutorReply{}, prompt, e
-				}
-				if !approved {
-					return ielts.TutorReply{Answer: "已取消。 / Cancelled."}, prompt, nil
-				}
-				// Only one approval is allowed in a turn.
-				trace.Final = true
-			default:
-				if reply.Action != "" && a.attempts.count+1+len(reply.Related) > ielts.MaxTutorCalls {
-					return ielts.TutorReply{}, prompt, errTutorQuota
-				}
-				return reply, prompt, nil
+		if !reply.ReadOnly() && !reply.NeedsApproval() || reply.Operation == mockOperation {
+			return reply, prompt, nil
+		}
+		steps := append([]ielts.TutorReply{reply}, reply.Related...)
+		if a.attempts.count+len(steps) > ielts.MaxTutorCalls {
+			return failure(errTutorQuota)
+		}
+		results := make([]any, len(steps))
+		for index, step := range steps {
+			if ctx.Err() != nil || !a.attempts.active() {
+				return ielts.TutorReply{}, prompt, context.Canceled
 			}
-		}
-		batch := append([]ielts.TutorReply{reply}, reply.Related...)
-		results := make([]any, len(batch))
-		for index, query := range batch {
-			if a.attempts.count >= ielts.MaxTutorCalls {
-				results[index] = map[string]string{"status": "not executed: budget exhausted"}
-				continue
+			count := 1
+			if step.Operation == "batch" {
+				count = len(steps)
+			}
+			keys := [][3]string{{step.Action, step.Operation, strings.TrimSpace(step.Text)}}
+			if step.Operation == "batch" {
+				edits, e := approvedEdits(step)
+				if e != nil {
+					return failure(e)
+				}
+				keys = nil
+				for _, edit := range edits {
+					keys = append(keys, [3]string{"write", edit.Action, strings.TrimSpace(edit.Text)})
+				}
+			} else if step.NeedsApproval() {
+				keys[0] = [3]string{"write", step.ApprovalAction(), strings.TrimSpace(step.Text)}
+			} else {
+				keys[0][2] = strings.ToLower(keys[0][2])
+			}
+			duplicate := false
+			for _, key := range keys {
+				if seen[key] {
+					duplicate = true
+				}
 			}
 			var value any
-			key := [3]string{query.Action, query.Operation, strings.ToLower(strings.TrimSpace(query.Text))}
-			if seen[key] {
+			if duplicate {
 				trace.Final = true
-				value = map[string]string{"status": "duplicate", "instruction": "Use the earlier observation."}
+				value = map[string]string{"status": "duplicate", "instruction": "Use the earlier observation. No operation was repeated."}
 			} else {
-				seen[key] = true
-				err = a.attempts.run(ctx, func() error {
-					var e error
-					value, e = a.lookup(query)
-					return e
-				})
+				for _, key := range keys {
+					seen[key] = true
+				}
+				approved := true
+				if step.NeedsApproval() {
+					if a.approve == nil {
+						return failure(errTutorDenied)
+					}
+					approved, err = a.approve(step)
+					if err != nil {
+						return failure(err)
+					}
+				}
+				a.attempts.count += count
+				a.attempts.tries = 0
+				switch {
+				case !approved:
+					value = map[string]string{"status": "declined"}
+					receipts = append(receipts, "已取消。 / Cancelled.")
+					trace.Final = true
+				case step.ReadOnly() || step.Action == ielts.TutorSearch:
+					if step.Action == ielts.TutorSearch {
+						trace.Final = true
+					}
+					err = a.attempts.retry(ctx, func() error {
+						var e error
+						value, e = a.lookup(step)
+						return e
+					})
+				default:
+					if a.apply == nil {
+						return failure(errTutorDenied)
+					}
+					var status string
+					status, err = a.apply(step)
+					if err == nil {
+						value = map[string]string{"status": status}
+						receipts = append(receipts, status)
+						// A read after a write must see the new version.
+						for key := range seen {
+							if key[0] != "write" {
+								delete(seen, key)
+							}
+						}
+					}
+				}
 				if err != nil {
 					if ctx.Err() != nil || !a.attempts.active() {
 						return ielts.TutorReply{}, prompt, context.Canceled
 					}
-					return ielts.TutorReply{Answer: a.attempts.message(err)}, prompt, nil
+					reason := a.attempts.message(err)
+					value = map[string]string{"status": "failed", "reason": reason}
+					receipts = append(receipts, reason)
+					trace.Final = true
+					if errors.Is(err, ielts.ErrUnknownDelivery) || errors.Is(err, errTutorDenied) || errors.Is(err, errTutorQuota) {
+						return failureWithoutRetry(receipts, prompt)
+					}
+					err = nil
 				}
 			}
 			results[index] = value
+			if count > 1 {
+				for i := 1; i < count; i++ {
+					results[i] = value
+				}
+				break
+			}
 		}
 		extra, e := trace.ObserveBatch(reply, results)
 		if e != nil {
-			return ielts.TutorReply{}, prompt, e
+			return failure(e)
 		}
 		prompt += extra
+		traceTokens += extra
 		if prompt > ielts.TutorContextLimit-ielts.MaxGenerationTokens {
-			return ielts.TutorReply{}, prompt, ielts.ErrInput
+			if a.fit == nil {
+				return failure(ielts.ErrInput)
+			}
+			prompt, e = a.fit(traceTokens)
+			if e != nil {
+				return failure(e)
+			}
 		}
 		if a.attempts.count >= ielts.MaxTutorCalls {
 			trace.Final = true
 		}
 	}
+}
+
+func failureWithoutRetry(receipts []string, prompt int) (ielts.TutorReply, int, error) {
+	return ielts.TutorReply{Answer: strings.Join(receipts, "\n\n")}, prompt, nil
 }
 
 // A tool suggestion alone is not authority to send financial data to a model.
@@ -143,7 +229,7 @@ func tutorActivity(r ielts.TutorReply) string {
 		return "searching"
 	case "long_task", "update_plan", "update_study_plan", "schedule_review", "create_mock_exam":
 		return "planning"
-	case "generate_practice":
+	case "generate_practice", "generate_paper":
 		return "generating"
 	case "assess_writing", "assess_speaking":
 		return "assessing"
@@ -179,6 +265,7 @@ var tutorSubjects = map[string]string{
 	"get_attempt_evidence": "evidence",
 	"search_questions":     "bank",
 	"generate_practice":    "practice",
+	"generate_paper":       "practice",
 	"assess_writing":       "writing",
 	"assess_speaking":      "speaking",
 	"get_writing_detail":   "essays",

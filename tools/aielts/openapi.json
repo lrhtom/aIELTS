@@ -1501,6 +1501,26 @@
         }
       }
     },
+    "/workflows/generate/lookup": {
+      "post": {
+        "summary": "Recover an existing reading or listening job without starting generation",
+        "operationId": "lookup_paper_job",
+        "parameters": [
+          {"name":"X-CSRF-Token","in":"header","required":true,"schema":{"type":"string"}},
+          {"name":"X-Workflow-Owner","in":"header","required":true,"schema":{"type":"string"}},
+          {"name":"X-Workflow-Slot","in":"header","required":true,"schema":{"type":"string","maxLength":128}}
+        ],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{"$ref":"#/components/schemas/Workflow"}}}},
+        "responses": {
+          "200": {"description":"Existing paper"},
+          "202": {"description":"Existing pending job"},
+          "403": {"$ref":"#/components/responses/Failure"},
+          "404": {"$ref":"#/components/responses/Failure"},
+          "502": {"$ref":"#/components/responses/Failure"},
+          "504": {"$ref":"#/components/responses/Failure"}
+        }
+      }
+    },
     "/workflows/generate": {
       "post": {
         "summary": "Generate educational content",
@@ -2554,6 +2574,7 @@
             "enum": [
               "reading",
               "listening",
+                "papers",
               "speaking",
               "writing",
               "mock",

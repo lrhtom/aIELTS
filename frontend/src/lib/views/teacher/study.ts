@@ -8,8 +8,8 @@ export const skills = ['listening', 'speaking', 'reading', 'writing'] as const;
 export type Skill = typeof skills[number];
 export type Tool = 'words' | 'tasks' | 'notes';
 export type Word = { term: string; meaning: string };
-export type Message = { studyResult?: StudyResult; steps?: Step[]; taskId?:string; role: 'user' | 'assistant'; content: string };
-export type TutorContext = { messages: number; limit: number; totalTokens: number; estimated?: boolean; truncated?: boolean };
+export type Message = { studyResult?: StudyResult; studyResults?: StudyResult[]; steps?: Step[]; taskId?:string; role: 'user' | 'assistant'; content: string };
+export type TutorContext = { compacted?: number; messages: number; limit: number; totalTokens: number; estimated?: boolean; truncated?: boolean };
 export type Thread = { id: string; title?: string; messages: Message[]; sample?: number; remoteId?: string; context?: TutorContext };
 export type Exercise = {
   table?: string[][];

@@ -136,6 +136,8 @@ func modelFailureCode(err error) string {
 		return "cancelled"
 	case errors.Is(err, context.DeadlineExceeded):
 		return "timeout"
+	case errors.Is(err, ielts.ErrPaperFormat):
+		return "paper_format"
 	case errors.Is(err, ielts.ErrNotSent):
 		return "connection"
 	case errors.As(err, &status):

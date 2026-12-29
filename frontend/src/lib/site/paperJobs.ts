@@ -55,6 +55,8 @@ export function failureMessage(task: GenerationTask) {
 
 function failure(error: string | undefined, signal: AbortSignal, remote: boolean): Failure {
   if (signal.aborted) return signal.reason?.name === 'TimeoutError' ? 'timeout' : 'cancelled';
+  if (error === 'Delivery uncertain') return 'timeout';
+  if (error === 'Invalid paper') return 'invalid';
   if (error === 'Cancelled') return 'cancelled';
   if (error === 'Network unavailable') return 'network';
   if (error?.startsWith('HTTP ')) return 'rejected';
@@ -63,6 +65,7 @@ function failure(error: string | undefined, signal: AbortSignal, remote: boolean
 
 export type GenerationStep = {
   task: GenerationTask;
+  companion?: GenerationTask;
   remote: boolean;
   prepare: (settings: GenerationSettings | null) => Promise<() => void>;
 };
@@ -81,10 +84,15 @@ export async function runSteps(id: string, steps: GenerationStep[], maxRetries: 
     for (const step of steps) {
       const task = step.task;
       if (task.status === 'ready') continue;
-      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(300000)]);
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(11 * 60_000)]);
       task.status = 'running';
       delete task.error;
       delete task.code;
+      if (step.companion) {
+        step.companion.status = 'running';
+        delete step.companion.error;
+        delete step.companion.code;
+      }
       setRun(id, { controller, meta: null });
       let error: string | undefined;
       try {
@@ -109,6 +117,8 @@ export async function runSteps(id: string, steps: GenerationStep[], maxRetries: 
         const code = error?.match(/^HTTP (\d{3})$/)?.[1];
         if (code) task.code = Number(code);
         if (task.error === 'cancelled') controller.abort();
+      } finally {
+        if (step.companion) Object.assign(step.companion, task);
       }
     }
   } finally {

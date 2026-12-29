@@ -49,12 +49,17 @@ func countTutorText(text string) int {
 // TutorWindow is kept in the account's encrypted thread document. Usage
 // metadata stays outside Messages and is never forwarded as model input.
 type TutorWindow struct {
+	Summary        []TutorExcerpt `json:"summary,omitempty"`
+	Compacted      int            `json:"compacted,omitempty"`
+	includeSummary bool
+
 	Messages []Message `json:"messages"`
 	Model    string    `json:"model"`
 	Reported int       `json:"reported"`
 }
 
 func (w *TutorWindow) Load(data []byte) error {
+	*w = TutorWindow{}
 	data = bytes.TrimSpace(data)
 	if len(data) > 0 && data[0] == '[' {
 		// Legacy documents were bare message arrays.
@@ -63,14 +68,41 @@ func (w *TutorWindow) Load(data []byte) error {
 	return json.Unmarshal(data, w)
 }
 
-// Prepare keeps only the newest complete exchanges that fit alongside the
-// current user question and a full reply. Never truncate the new question.
+// Prepare retains whole exchanges and compacts older ones before sending.
+// The current user message is never truncated, even if the summary must wait.
 func (w *TutorWindow) Prepare(model, question string) (int, error) {
-	used := tutorOverhead + 4 + countTutorText(question)
-	if used > tutorPromptLimit || len(w.Messages)%2 != 0 {
+	if len(w.Messages)%2 != 0 {
 		return 0, ErrInput
 	}
-	costs := make([]int, len(w.Messages)/2)
+	if model != w.Model {
+		w.Reported = 0
+	}
+	w.Model = model
+	w.Messages = append(w.Messages, Message{Role: "user", Content: question})
+	used, err := w.fit(0)
+	if err != nil {
+		w.Messages = w.Messages[:len(w.Messages)-1]
+		return 0, err
+	}
+	w.Reported = 0
+	return used, nil
+}
+
+// FitTrace gives observations priority over old history on long ReAct turns.
+func (w *TutorWindow) FitTrace(traceTokens int) (int, error) {
+	if traceTokens < 0 || traceTokens > tutorPromptLimit || len(w.Messages)%2 != 1 {
+		return 0, ErrInput
+	}
+	return w.fit(traceTokens)
+}
+
+func (w *TutorWindow) fit(traceTokens int) (int, error) {
+	last := len(w.Messages) - 1
+	used := tutorOverhead + traceTokens + 4 + countTutorText(w.Messages[last].Content)
+	if used > tutorPromptLimit {
+		return 0, ErrInput
+	}
+	costs := make([]int, last/2)
 	total := 0
 	for i := range costs {
 		user, answer := w.Messages[2*i], w.Messages[2*i+1]
@@ -80,24 +112,31 @@ func (w *TutorWindow) Prepare(model, question string) (int, error) {
 		costs[i] = 8 + countTutorText(user.Content) + countTutorText(answer.Content)
 		total += costs[i]
 	}
-	// If the provider counted more tokens, scale the retained history up.
-	// Ignore the previous measurement after changing models.
-	adjusted := total
-	if w.Model == model {
-		adjusted = max(total, w.Reported-tutorOverhead)
-	}
+	// Keep the provider correction conservative for the retained raw turns.
+	summaryCost := w.summaryCost()
+	adjusted := max(total, w.Reported-tutorOverhead-summaryCost)
 	first := len(costs)
+	space := summaryCost
+	if used+adjusted+space > tutorPromptLimit {
+		space = summaryBudget
+	}
 	for first > 0 {
 		cost := int((int64(costs[first-1])*int64(adjusted) + int64(total) - 1) / int64(total))
-		if used+cost > tutorPromptLimit {
+		if used+cost+space > tutorPromptLimit {
 			break
 		}
 		used += cost
 		first--
 	}
-	w.Messages = append(w.Messages[2*first:], Message{Role: "user", Content: question})
-	w.Model = model
-	w.Reported = 0
+	if first > 0 {
+		w.summarize(w.Messages[:2*first])
+		w.Messages = append([]Message(nil), w.Messages[2*first:]...)
+		summaryCost = w.summaryCost()
+	}
+	w.includeSummary = summaryCost > 0 && used+summaryCost <= tutorPromptLimit
+	if w.includeSummary {
+		used += summaryCost
+	}
 	return used, nil
 }
 

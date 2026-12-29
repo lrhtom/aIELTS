@@ -82,9 +82,13 @@ func (s *Server) runTutorCheckpoint(parent context.Context, row store.TutorQueue
 	}
 	task := box.Current
 	now := time.Now()
+	leaseDuration := 4 * time.Minute
+	if task.MockSets > 0 && len(box.MockParts) < 2 {
+		leaseDuration = workflowLease
+	}
 	if task.Status == "running" {
 		// Never automatically repeat a provider call of unknown outcome after a crash.
-		if task.Updated > now.Add(-4*time.Minute).UnixMilli() {
+		if task.Updated > now.Add(-leaseDuration).UnixMilli() {
 			return
 		}
 		task.Status = "paused"
@@ -100,7 +104,7 @@ func (s *Server) runTutorCheckpoint(parent context.Context, row store.TutorQueue
 	}
 	task.Status = "running"
 	task.Updated = now.UnixMilli()
-	if store.WriteTutorMailbox(parent, s.db, s.secrets, &box, now.Add(4*time.Minute).UnixMilli()) != nil {
+	if store.WriteTutorMailbox(parent, s.db, s.secrets, &box, now.Add(leaseDuration).UnixMilli()) != nil {
 		return
 	}
 	var problem string
@@ -177,7 +181,11 @@ func scheduleTutorStep(task *store.TutorTask, problem string) int64 {
 }
 
 func (s *Server) executeTutorStep(parent context.Context, box *store.TutorMailbox) string {
-	ctx, cancel := context.WithTimeout(parent, 190*time.Second)
+	timeout := 190 * time.Second
+	if box.Current.MockSets > 0 && len(box.MockParts) < 2 {
+		timeout = workflowTimeout
+	}
+	ctx, cancel := context.WithTimeout(parent, timeout)
 	defer cancel()
 	if !s.taskLeaseValid(ctx, box) {
 		return "access"
@@ -194,12 +202,27 @@ func (s *Server) executeTutorStep(parent context.Context, box *store.TutorMailbo
 		return "context"
 	}
 	callID := uuid.NewString()
-	settle, err := s.reserveTutorFor(ctx, box.UserID, callID, prompt)
-	if errors.Is(err, errTutorRate) {
-		return "rate"
+	// Listening and reading reserve only uncached units after the claim.
+	settle := func(int64) {}
+	if task.MockSets == 0 {
+		settle, err = s.reserveTutorFor(ctx, box.UserID, callID, prompt)
+	} else if stage := len(box.MockParts); stage >= 2 {
+		inputSize, sizeErr := ielts.MockPromptBudget(mockInput(task.SavedSets, stage))
+		if sizeErr != nil {
+			return "context"
+		}
+		var grant tutorGrant
+		grant, err = s.reserveTutorBatch(ctx, box.UserID, []tutorCall{{callID, inputSize}}, minimumExamOutput)
+		if err == nil {
+			settle = grant.single
+			model.WorkflowLimit = grant.output
+		}
+	}
+	if problem := tutorBudgetProblem(err); problem != "" {
+		return problem
 	}
 	if err != nil {
-		return "quota"
+		return "budget"
 	}
 	// Keep the lease check independent of the HTTP connection. It also stops a
 	// provider request after a pause, cancellation, logout or account suspension.
@@ -241,6 +264,9 @@ func (s *Server) executeTutorStep(parent context.Context, box *store.TutorMailbo
 	}
 	if err != nil {
 		track(err)
+		if problem := tutorBudgetProblem(err); problem != "" {
+			return problem
+		}
 		if errors.Is(err, ielts.ErrUnknownDelivery) {
 			return "unknown"
 		}

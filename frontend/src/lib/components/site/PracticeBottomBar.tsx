@@ -1,3 +1,8 @@
+import { Flag } from 'lucide-react';
+import type { MockPractice } from '../../views/site/pages/mockPractice';
+import { teacherText as t } from '../../i18n/teacher';
+import { examText as m } from '../../i18n/SpeakingMock';
+import MockCountdown from '../../views/site/pages/MockCountdown';
 import { createPortal } from 'react-dom';
 import * as View from '../../react/view';
 import './PracticeBottomBar.css';
@@ -14,6 +19,7 @@ export interface BottomPartItem {
 }
 type ViewProps = {
   parts: BottomPartItem[];
+  mock?: MockPractice;
   clockTarget?: HTMLElement;
   answeredMap: Record<string, string>;
   resultMap?: Record<string, boolean>;
@@ -25,6 +31,7 @@ type ViewProps = {
   exitLabel?: string;
 };
 const PracticeBottomBar = View.component<ViewProps>(function PracticeBottomBar(__input) {
+  const mock = View.prop(__input, 'mock');
   const clockTarget = View.prop(__input, 'clockTarget');
   const parts = View.prop(__input, 'parts');
   const answeredMap = View.prop(__input, 'answeredMap');
@@ -47,7 +54,7 @@ const PracticeBottomBar = View.component<ViewProps>(function PracticeBottomBar(_
   }
 
   onMount(() => {
-    if (resultMap.value) return;
+    if (resultMap.value || mock.value) return;
     const interval = setInterval(() => {
       const active = parts.value.find((part) => part.active)?.timing;
       if (active !== last || active?.submitted || document.hidden) flushTimer();
@@ -62,6 +69,15 @@ const PracticeBottomBar = View.component<ViewProps>(function PracticeBottomBar(_
       flushTimer();
     };
   });
+  function clock() {
+    if (resultMap.value) return null;
+    const display = mock.value
+      ? <MockCountdown remaining={mock.value.remaining()} />
+      : <strong aria-label={e.value.elapsed}>{elapsedTime(total.value + pending.value)}</strong>;
+    if (clockTarget.value) return createPortal(display, clockTarget.value);
+    return <span className="clock view-practicebottombar">{display}</span>;
+  }
+
   View.expose({ flushTimer });
   return () => (
     <nav aria-label="Question navigator" className={View.classes('exam-bottom-bar', 'view-practicebottombar')}>
@@ -121,6 +137,7 @@ const PracticeBottomBar = View.component<ViewProps>(function PracticeBottomBar(_
                                   'view-practicebottombar',
                                 )}
                               >
+                                {mock.value?.part.marked?.includes(qid) && <Flag size={11} aria-label={m.value.marked} />}
                                 {part.numbers[qi] ?? qi + 1}
                               </button>
                             );
@@ -153,9 +170,7 @@ const PracticeBottomBar = View.component<ViewProps>(function PracticeBottomBar(_
       </div>
       {onSubmit.value || onExit.value ? (
         <div className={View.classes('action-row', 'view-practicebottombar')}>
-          {clockTarget.value
-            ? createPortal(<strong aria-label={e.value.elapsed}>{elapsedTime(total.value + pending.value)}</strong>, clockTarget.value)
-            : !resultMap.value && <span className="clock view-practicebottombar">{e.value.elapsed} · {elapsedTime(total.value + pending.value)}</span>}
+          {clock()}
           {onExit.value ? (
             <button
               type="button"
@@ -165,7 +180,7 @@ const PracticeBottomBar = View.component<ViewProps>(function PracticeBottomBar(_
               }}
               className={View.classes('site-btn sm', 'view-practicebottombar')}
             >
-              {exitLabel.value}
+              {mock.value ? t.value.exitPart : exitLabel.value}
             </button>
           ) : null}
           {onSubmit.value ? (
@@ -177,7 +192,7 @@ const PracticeBottomBar = View.component<ViewProps>(function PracticeBottomBar(_
               }}
               className={View.classes('site-btn primary sm', 'view-practicebottombar')}
             >
-              {submitLabel.value}
+              {mock.value ? t.value.turnIn : submitLabel.value}
             </button>
           ) : null}
         </div>

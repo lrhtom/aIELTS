@@ -253,6 +253,9 @@ func (s *Server) runWorkflow(c *gin.Context) {
 		s.workflowStart(c, user.ID, op, model, in)
 		return
 	}
+	if !s.workflowBudget(c, user.ID, op, in, 1, nil) {
+		return
+	}
 	requestID := c.Writer.Header().Get("X-Request-ID")
 	start := time.Now()
 	defer func() {

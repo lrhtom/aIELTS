@@ -1,45 +1,28 @@
-table.view-practice {
-  width: 100%;
-  margin-bottom: 20px;
-  text-align: left;
+.single-toolbar {
+  margin-bottom: 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #e5e9f0;
 }
-td.view-practice,
-th.view-practice {
-  padding: 6px 12px;
-  border: 1px solid #dfe4ec;
+.single-toolbar .site-field {
+  flex: 1 1 240px;
+  min-width: 0;
 }
-th.view-practice {
-  background: #f4f7fb;
+.single-question .source-panel,
+.single-question .questions-pane > .site-panel {
+  display: grid;
+  align-content: start;
+  justify-items: stretch;
+  gap: 14px;
+  line-height: 1.75;
+  overflow-wrap: anywhere;
 }
-article.view-practice {
-  margin-top: 26px;
-  line-height: 1.85;
-  font-size: 16px;
-}
-h2.view-practice {
-  margin: 24px 0 16px;
-  font-size: 18px;
-  font-weight: 600;
-}
-.passage.view-practice {
-  padding: 18px 22px;
-  border-left: 3px solid #4577ce;
-  background: #f5f8ff;
-}
-.choice.view-practice {
-  display: flex;
-  gap: 12px;
-  margin: 8px 0;
-  cursor: pointer;
-}
-details.view-practice,
-article.view-practice p:where(.view-practice),
-audio.view-practice {
-  margin: 16px 0;
-}
-audio.view-practice {
+.single-question :is(.site-btn, audio) {
   max-width: 100%;
+  justify-self: start;
 }
-summary.view-practice {
-  cursor: pointer;
+.single-question :is(.single-choice, summary) { cursor: pointer; }
+.single-feedback p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.75;
 }

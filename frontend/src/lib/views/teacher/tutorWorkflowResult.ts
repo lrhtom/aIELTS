@@ -1,3 +1,4 @@
+import { parsePaper, parsePaperPair } from '../../site/paperWorkflow';
 import { recordAssessment } from '../../site/assessmentHistory';
 import { readReport } from '../../site/writingReport';
 import type { ExtendedSiteState, SpeakingSessionRecord, WritingTaskDraft } from '../../site/types';
@@ -5,7 +6,7 @@ import { oralReport } from '../site/pages/SpeakingSession';
 import { attempt, skills, type Skill, type Study } from './study';
 import type { PanelRequest } from './learnerPanel';
 
-export type StudyResult = { kind: 'mock'; id: string } | {
+export type StudyResult = { kind: 'paper'; id: string; skill: 'listening'|'reading' } | { kind: 'mock'; id: string } | {
   kind: 'exercise' | 'essay' | 'oral';
   id: string;
   skill: Skill;
@@ -17,10 +18,38 @@ export function resultPath(result: StudyResult) {
   if (result.kind === 'mock') return '/practice/ai/mock';
   if (!skills.includes(result.skill)) return;
   const id = encodeURIComponent(result.id);
+  if (result.kind === 'paper' && (result.skill === 'reading' || result.skill === 'listening')) return '/' + result.skill + '?bankId=' + id;
   if (result.kind === 'essay') return '/writing/correction?id=' + id;
   if (result.kind === 'oral') return '/speaking/summary?id=' + id;
   if (result.kind === 'exercise') return '/practice/ai/bank?skill=' + result.skill + '&legacy=' + id;
   return undefined;
+}
+
+function savePaper(input: string, output: Record<string, unknown>, site: ExtendedSiteState) {
+  const scope = input.split('\n')[0]!;
+  if (!/^(both|reading(:[1-3])?|listening(:[1-4])?)$/.test(scope)) throw Error('Invalid scope');
+  const [subject, position] = scope.split(':');
+  if (output.skill !== (subject === 'both' ? 'papers' : subject)) throw Error('Wrong subject');
+  const shared = {
+    mode: 'full' as const, fullScope: position ? 'single' as const : 'all' as const,
+    customName: '', customDescription: '', customPrompt: '', customVocab: '',
+  };
+  const listening = { ...site.listeningConfig, ...shared, sectionNum: Number(position ?? 1) as 1|2|3|4 };
+  const reading = { ...site.readingConfig, ...shared, passageNum: Number(position ?? 1) as 1|2|3, questionTypes: undefined };
+  const pair = subject === 'both' ? parsePaperPair(output, listening, reading) : undefined;
+  const audio = subject === 'listening' ? parsePaper(output, listening) : pair?.listening;
+  const passages = subject === 'reading' ? parsePaper(output, reading) : pair?.reading;
+  if ((!audio && !passages) || pair === null) throw Error('Invalid paper');
+  const refs: StudyResult[] = [];
+  if (audio?.[0]?.paperId) {
+    site.listeningSections.unshift(...audio);
+    refs.push({ kind: 'paper', id: audio[0].paperId, skill: 'listening' });
+  }
+  if (passages?.[0]?.paperId) {
+    site.readingPassages.unshift(...passages);
+    refs.push({ kind: 'paper', id: passages[0].paperId, skill: 'reading' });
+  }
+  return { ref: refs[0]!, extra: refs.slice(1), summary: (audio?.[0]?.title ?? passages?.[0]?.title)! };
 }
 
 // Reuse the confirmed material. Never use an answer, record ID or URL supplied
@@ -28,6 +57,7 @@ export function resultPath(result: StudyResult) {
 export function saveWorkflowResult(request: PanelRequest, study: Study, site: ExtendedSiteState) {
   const output = request.result;
   const input = request.text ?? '';
+  if (request.approved && output && request.operation === 'generate_paper') return savePaper(input, output, site);
   const split = input.indexOf('\n');
   const prompt = input.slice(0, split).trim();
   const response = input.slice(split + 1).trim();

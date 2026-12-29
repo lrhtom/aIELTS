@@ -4,178 +4,122 @@ import { ArrowRight, Check, Clock3, Flag } from 'lucide-react';
 import { teacherText as t } from '../../../i18n/teacher';
 import { examText as m } from '../../../i18n/SpeakingMock';
 import { siteText as s } from '../../../i18n/site';
-import { countWords } from '../../../site/storage';
-import { clockText, type ExamPart } from '../../teacher/exams';
-import Practice from '../../teacher/Practice';
-import MockPaperView from './MockPaperView';
+import type { ExtendedSiteState } from '../../../site/types';
+import MockCountdown from './MockCountdown';
+import type { ExamPart } from '../../teacher/exams';
+import ListeningModule from '../ListeningModule';
+import ReadingModule from '../ReadingModule';
 import { syncSpeakingAnswers } from './MockPaper';
+import { bindMockPractice, mockDraft, shortOralSession, type EndSection } from './mockPractice';
 import SpeakingConversation from './SpeakingConversation';
-import WritingVisual from './WritingVisual';
+import WritingAnswer from './WritingAnswer';
+
 type ViewProps = {
+  ext: ExtendedSiteState;
+  examId: string;
   part: ExamPart;
   now: number;
-  end: (action: 'submit' | 'forfeit') => void;
+  end: EndSection;
 };
-const MockDoingPage = View.component<ViewProps>(function MockDoingPage(__input) {
-  const part = View.prop(__input, 'part');
-  const now = View.prop(__input, 'now');
-  const end = View.prop(__input, 'end');
-  const tab = View.computed(() => part.value.selected ?? 0);
-  const answered = View.computed(() => part.value.tasks.filter((task) => task.response.trim()).length);
-  return () =>
-    (() => {
-      const actions = (locked = false) => (
-        <>
-          <button onClick={() => end.value('forfeit')} className={View.classes('site-btn', 'view-mockdoingpage')}>
-            <Flag size={14} />
-            {t.value.exitPart}
-          </button>
-          <button
-            disabled={locked}
-            onClick={() => end.value('submit')}
-            className={View.classes('site-btn primary', 'view-mockdoingpage')}
-          >
-            {t.value.turnIn}
-            <ArrowRight size={14} />
-          </button>
-        </>
-      );
-      return (
-        <>
-          <div className={View.classes('site-row heading', 'view-mockdoingpage')}>
-            <strong className="view-mockdoingpage">{t.value[part.value.skill]}</strong>
-            <span className={View.classes('site-note', 'view-mockdoingpage')}>
-              {m.value.answered} {answered.value}
-              {' / '}
-              {part.value.tasks.length}
+
+const MockDoingPage = View.component<ViewProps>(function MockDoingPage(input) {
+  const ext = View.prop(input, 'ext');
+  const examId = View.prop(input, 'examId');
+  const part = View.prop(input, 'part');
+  const now = View.prop(input, 'now');
+  const end = View.prop(input, 'end');
+  const selected = View.computed(() => part.value.selected ?? 0);
+  const remaining = () => part.value.deadline === null ? null : part.value.deadline - now.value;
+  const paper = View.computed(() => bindMockPractice(examId.value, part.value, remaining, end.value));
+
+  View.onMount(() => {
+    if (part.value.skill === 'speaking' && !part.value.oral && part.value.tasks.length) {
+      part.value.oral = shortOralSession(part.value);
+    }
+  });
+
+  function actions(locked = false) {
+    return (
+      <>
+        <button onClick={() => end.value('forfeit')} className="site-btn view-mockdoingpage">
+          <Flag size={14} />{t.value.exitPart}
+        </button>
+        <button disabled={locked} onClick={() => end.value('submit')} className="site-btn primary view-mockdoingpage">
+          {t.value.turnIn}<ArrowRight size={14} />
+        </button>
+      </>
+    );
+  }
+
+  function workspace() {
+    const current = part.value;
+    switch (current.skill) {
+      case 'listening':
+        return <ListeningModule ext={ext.value} initialTab="practice" mock={paper.value} />;
+      case 'reading':
+        return <ReadingModule ext={ext.value} initialTab="practice" mock={paper.value} />;
+      case 'speaking':
+        return current.oral && (
+          <SpeakingConversation
+            key={current.oral.id}
+            session={current.oral}
+            onAnswer={() => syncSpeakingAnswers(current)}
+            children={actions}
+          />
+        );
+      case 'writing': {
+        const index = selected.value;
+        const draft = mockDraft(current, index);
+        const task = current.tasks[index];
+        return (
+          <>
+            <div className="site-row tabs view-mockdoingpage">
+              {current.tasks.map((item, i) => (
+                <button key={item.id} aria-pressed={index === i}
+                  onClick={() => { current.selected = i; }}
+                  className={View.classes('site-btn sm', index === i && 'primary', 'view-mockdoingpage')}>
+                  Task {i + 1}{item.response.trim() && <Check size={13} />}
+                </button>
+              ))}
+            </div>
+            {task && draft ? (
+              <WritingAnswer key={task.id} draft={draft} taskOne={index === 0}
+                response={task.response} onChange={(value) => {
+                  if (current.state === 'running') task.response = value;
+                }} />
+            ) : <p className="site-empty">{s.value.noData}</p>}
+            <div className="site-row actions view-mockdoingpage">
+              <span className="site-note">{m.value.reviewAfter}</span>
+              {actions()}
+            </div>
+          </>
+        );
+      }
+    }
+  }
+
+  return () => {
+    const current = part.value;
+    const isPaper = current.skill === 'reading' || current.skill === 'listening';
+    const answered = current.tasks.filter((task) => task.response.trim()).length;
+    return (
+      <>
+        <header className="site-row heading view-mockdoingpage">
+          <strong>{t.value[current.skill]}</strong>
+          <span className="site-note">{m.value.answered} {answered} / {current.tasks.length}</span>
+          {!!current.marked?.length && <span className="site-note">{m.value.marked} {current.marked.length}</span>}
+          <span className="site-note">{current.skill === 'writing' ? t.value.shareTime : t.value.localTimer}
+            {current.deadline && <> · {t.value.warningTime} · {m.value.autoSubmit}</>}
+          </span>
+          {!isPaper && (
+            <span className="site-row timer view-mockdoingpage">
+              <Clock3 size={18} /><MockCountdown remaining={remaining()} />
             </span>
-            {part.value.marked?.length ? (
-              <span className={View.classes('site-pill', 'view-mockdoingpage')}>
-                {m.value.marked} {part.value.marked.length}
-              </span>
-            ) : null}
-            <span
-              className={View.classes(
-                'site-row timer',
-                part.value.deadline && part.value.deadline - now.value <= 300000 && 'warning',
-                'view-mockdoingpage',
-              )}
-            >
-              <Clock3 size={18} />
-              {part.value.deadline ? clockText(part.value.deadline - now.value) : t.value.unlimited}
-            </span>
-          </div>
-          <p className={View.classes('site-note', 'view-mockdoingpage')}>
-            {part.value.skill === 'writing' ? t.value.shareTime : t.value.localTimer}{' '}
-            {part.value.deadline ? (
-              <>
-                {' · '}
-                {t.value.warningTime}
-                {' · '}
-                {m.value.autoSubmit}
-              </>
-            ) : null}
-          </p>
-          {part.value.oral ? (
-            <SpeakingConversation
-              session={part.value.oral}
-              onAnswer={() => syncSpeakingAnswers(part.value)}
-              children={(locked) => <>{actions(locked)}</>}
-            />
-          ) : (
-            <>
-              {part.value.paper ? (
-                <MockPaperView part={part.value} />
-              ) : (
-                <>
-                  {part.value.tasks.length > 1 ? (
-                    <div className={View.classes('site-row tabs', 'view-mockdoingpage')}>
-                      {View.items(part.value.tasks).map((task, index) => (
-                        <View.Fragment key={View.keyFor(index)}>
-                          {
-                            <button
-                              onClick={() => (part.value.selected = index)}
-                              className={View.classes(
-                                'site-btn sm',
-                                tab.value === index && 'primary',
-                                'view-mockdoingpage',
-                              )}
-                            >
-                              {' Task '}
-                              {index + 1}
-                              {task.response.trim() ? <Check size={13} /> : null}
-                            </button>
-                          }
-                        </View.Fragment>
-                      ))}
-                    </div>
-                  ) : null}
-                  {View.items(part.value.tasks).map((task, i) => (
-                    <View.Fragment key={View.keyFor(task.id)}>
-                      {
-                        <>
-                          {tab.value === i
-                            ? (() => {
-                                const draft = part.value.drafts?.[i];
-                                return (
-                                  <>
-                                    {draft ? (
-                                      <div className={View.classes('essay-split', 'view-mockdoingpage')}>
-                                        <article className={View.classes('site-panel', 'view-mockdoingpage')}>
-                                          <h2 className="view-mockdoingpage">
-                                            {'Task '}
-                                            {i + 1}
-                                          </h2>
-                                          <p className="view-mockdoingpage">{draft.prompt}</p>
-                                          <WritingVisual draft={draft} />
-                                        </article>
-                                        <div className={View.classes('editor', 'view-mockdoingpage')}>
-                                          <textarea
-                                            aria-label={t.value.yourAnswer}
-                                            placeholder={m.value.input}
-                                            className="view-mockdoingpage"
-                                            value={task.response ?? ''}
-                                            onInput={(__event) => {
-                                              task.response = View.inputValue(__event.currentTarget, task.response);
-                                            }}
-                                          />
-                                          <strong className={View.classes('site-note', 'view-mockdoingpage')}>
-                                            {s.value.wordCounter}
-                                            {' · '}
-                                            {countWords(task.response)}
-                                            {' / '}
-                                            {i ? 250 : 150}
-                                          </strong>
-                                        </div>
-                                      </div>
-                                    ) : (
-                                      <Practice
-                                        skill={part.value.skill}
-                                        exam={true}
-                                        attempt={part.value.tasks[i]!}
-                                        bind_attempt={(__next) => {
-                                          part.value.tasks[i]! = __next;
-                                        }}
-                                      />
-                                    )}
-                                  </>
-                                );
-                              })()
-                            : null}
-                        </>
-                      }
-                    </View.Fragment>
-                  ))}
-                </>
-              )}
-              <div className={View.classes('site-row actions', 'view-mockdoingpage')}>
-                <span className={View.classes('site-note', 'view-mockdoingpage')}>{m.value.reviewAfter}</span>
-                {actions()}
-              </div>
-            </>
           )}
-        </>
-      );
-    })();
+        </header>
+        {workspace()}
+      </>
+    );
+  };
 });
 export default MockDoingPage;

@@ -168,7 +168,7 @@ func (s *Server) planBackground(ctx context.Context, uid uint64, sid, thread, id
 // other conversation, work in progress or provider configuration.
 func (s *Server) restoreTaskAnswers(ctx context.Context, uid uint64, thread string, window *ielts.TutorWindow) {
 	for i := len(window.Messages) - 1; i > 0; i-- {
-		if window.Messages[i].Role != "assistant" || window.Messages[i].Content != queuedReply {
+		if window.Messages[i].Role != "assistant" || !strings.HasSuffix(window.Messages[i].Content, queuedReply) {
 			continue
 		}
 		box, err := store.ReadTutorMailbox(ctx, s.db, s.secrets, uid)
@@ -178,17 +178,17 @@ func (s *Server) restoreTaskAnswers(ctx context.Context, uid uint64, thread stri
 		tasks := append([]*store.TutorTask{box.Current}, box.Recent...)
 		for ; i > 0; i-- {
 			entry := &window.Messages[i]
-			if entry.Role != "assistant" || entry.Content != queuedReply {
+			if entry.Role != "assistant" || !strings.HasSuffix(entry.Content, queuedReply) {
 				continue
 			}
 			for j, task := range tasks {
 				if task != nil && task.Thread == thread && task.Goal == strings.TrimSpace(window.Messages[i-1].Content) {
 					if task.Status == "completed" {
-						entry.Content = task.Result
+						entry.Content = strings.TrimSuffix(entry.Content, queuedReply) + task.Result
 						window.Reported = 0
 					}
 					if task.Status == "cancelled" {
-						entry.Content = "[Cancelled]"
+						entry.Content = strings.TrimSuffix(entry.Content, queuedReply) + "[Cancelled]"
 					}
 					tasks[j] = nil
 					break
@@ -222,12 +222,13 @@ func (s *Server) saveTutorProgress(ctx context.Context, box *store.TutorMailbox,
 		for i := len(history.Messages) - 1; i > 0; i-- {
 			answer := &history.Messages[i]
 			prompt := history.Messages[i-1]
-			if answer.Role != "assistant" || answer.Content != queuedReply || prompt.Role != "user" || strings.TrimSpace(prompt.Content) != task.Goal {
+			if answer.Role != "assistant" || !strings.HasSuffix(answer.Content, queuedReply) || prompt.Role != "user" || strings.TrimSpace(prompt.Content) != task.Goal {
 				continue
 			}
-			answer.Content = task.Result
+			prefix := strings.TrimSuffix(answer.Content, queuedReply)
+			answer.Content = prefix + task.Result
 			if task.Status == "cancelled" {
-				answer.Content = "[Cancelled]"
+				answer.Content = prefix + "[Cancelled]"
 			}
 			history.Reported = 0
 			doc.Data, err = json.Marshal(history)

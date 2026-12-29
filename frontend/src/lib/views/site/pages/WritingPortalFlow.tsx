@@ -33,7 +33,7 @@ import {
   reviewChat,
   setLink,
 } from '../../../site/writingWorkflow';
-import WritingVisual from './WritingVisual';
+import WritingAnswer from './WritingAnswer';
 import WritingImage from './WritingImage';
 import WritingOptions from './WritingOptions';
 import WorkflowPipelineBar from '../../../components/site/WorkflowPipelineBar';
@@ -678,103 +678,43 @@ const WritingPortalFlow = View.component<ViewProps>(function WritingPortalFlow(_
                               ) : null}
                               <WorkflowPipelineBar meta={wfMeta.value} />
                               {visibleActiveDraft ? (
-                                <div className={View.classes('essay-split', 'view-writingportalflow')}>
-                                  <article className={View.classes('site-panel', 'view-writingportalflow')}>
-                                    <strong className="view-writingportalflow">{s.value.essayPrompt}</strong>
-                                    <div className={View.classes('site-row', 'view-writingportalflow')}>
-                                      <span className={View.classes('site-pill blue', 'view-writingportalflow')}>
-                                        {visibleActiveDraft.subType}
-                                      </span>
-                                      <span className={View.classes('site-note', 'view-writingportalflow')}>
-                                        {visibleActiveDraft.topic}
-                                      </span>
-                                    </div>
-                                    {visibleActiveDraft.customDescription ? (
-                                      <p className={View.classes('site-note', 'view-writingportalflow')}>
-                                        {visibleActiveDraft.customDescription}
-                                      </p>
-                                    ) : null}
-                                    <p
-                                      className="view-writingportalflow"
-                                      style={View.style('font-size:15px;line-height:1.75;')}
-                                    >
-                                      {visibleActiveDraft.prompt}
-                                    </p>
-                                    <WritingVisual draft={visibleActiveDraft} />
-                                    {node.value === 'chart_doing' ? (
-                                      <WritingImage
-                                        value={visibleActiveDraft.imageBase64}
-                                        disabled={busy.value}
-                                        update={(image) => {
-                                          visibleActiveDraft.imageBase64 = image || undefined;
-                                          visibleActiveDraft.feedback = '';
-                                          visibleActiveDraft.submittedAt = null;
-                                          visibleActiveDraft.updatedAt = Date.now();
-                                        }}
-                                        processing={processing.value}
-                                        bind_processing={(__next) => {
-                                          processing.value = __next;
-                                        }}
-                                      />
-                                    ) : null}
-                                  </article>
-                                  <div className={View.classes('site-panel', 'view-writingportalflow')}>
-                                    <strong className="view-writingportalflow">{s.value.essayBody}</strong>
-                                    <textarea
-                                      rows={12}
+                                <WritingAnswer
+                                  key={visibleActiveDraft.id}
+                                  draft={visibleActiveDraft}
+                                  response={visibleActiveDraft.response ?? ''}
+                                  disabled={busy.value}
+                                  taskOne={node.value === 'chart_doing'}
+                                  onChange={(value) => {
+                                    visibleActiveDraft.response = value;
+                                    visibleActiveDraft.updatedAt = Date.now();
+                                    visibleActiveDraft.submittedAt = null;
+                                    visibleActiveDraft.feedback = '';
+                                  }}
+                                  attachment={node.value === 'chart_doing' && (
+                                    <WritingImage
+                                      value={visibleActiveDraft.imageBase64}
                                       disabled={busy.value}
-                                      onInput={(__event) => {
-                                        visibleActiveDraft.response = View.inputValue(
-                                          __event.currentTarget,
-                                          visibleActiveDraft.response,
-                                        );
-                                        (() => {
-                                          visibleActiveDraft.updatedAt = Date.now();
-                                          visibleActiveDraft.submittedAt = null;
-                                          visibleActiveDraft.feedback = '';
-                                        })?.();
+                                      update={(image) => {
+                                        visibleActiveDraft.imageBase64 = image || undefined;
+                                        visibleActiveDraft.feedback = '';
+                                        visibleActiveDraft.submittedAt = null;
+                                        visibleActiveDraft.updatedAt = Date.now();
                                       }}
-                                      placeholder={s.value.essayBody}
-                                      className={View.classes('editor', 'view-writingportalflow')}
-                                      value={visibleActiveDraft.response ?? ''}
+                                      processing={processing.value}
+                                      bind_processing={(next) => { processing.value = next; }}
                                     />
-                                    <div
-                                      className={View.classes('site-row', 'view-writingportalflow')}
-                                      style={View.style('gap:12px;')}
+                                  )}
+                                  submit={(
+                                    <button
+                                      disabled={busy.value || processing.value || !visibleActiveDraft.response.trim()}
+                                      onClick={submitEssay}
+                                      className="site-btn primary view-writingportalflow"
                                     >
-                                      <progress
-                                        max={node.value === 'chart_doing' ? 150 : 250}
-                                        value={Math.min(
-                                          countWords(visibleActiveDraft.response),
-                                          node.value === 'chart_doing' ? 150 : 250,
-                                        )}
-                                        className="view-writingportalflow"
-                                        style={View.style('flex:1;height:7px;accent-color:#2563d9;')}
-                                      />
-                                      <span className={View.classes('site-note', 'view-writingportalflow')}>
-                                        {countWords(visibleActiveDraft.response)}
-                                        {' / '}
-                                        {node.value === 'chart_doing' ? 150 : 250} {s.value.wordCounter}
-                                      </span>
-                                    </div>
-                                    <div
-                                      className={View.classes('site-row', 'view-writingportalflow')}
-                                      style={View.style('justify-content:space-between;')}
-                                    >
-                                      <span className={View.classes('site-note', 'view-writingportalflow')}>
-                                        {node.value === 'chart_doing' ? s.value.minWords150 : s.value.minWords250}
-                                      </span>
-                                      <button
-                                        disabled={busy.value || processing.value || !visibleActiveDraft.response.trim()}
-                                        onClick={submitEssay}
-                                        className={View.classes('site-btn primary', 'view-writingportalflow')}
-                                      >
-                                        <WandSparkles size={15} />
-                                        {f.value.submit}
-                                      </button>
-                                    </div>
-                                  </div>
-                                </div>
+                                      <WandSparkles size={15} />
+                                      {f.value.submit}
+                                    </button>
+                                  )}
+                                />
                               ) : (
                                 <div className={View.classes('site-empty', 'view-writingportalflow')}>
                                   {s.value.noData}

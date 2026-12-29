@@ -5,7 +5,10 @@ import { writingText as w } from '../../../i18n/writing';
 import { mapPanels } from '../../../site/writingWorkflow';
 import { Maximize2, X } from 'lucide-react';
 import ChartSvg from '../../../components/site/ChartSvg';
-type ViewProps = { draft: WritingTaskDraft };
+export type WritingFigure = Pick<WritingTaskDraft,
+  'subType' | 'table' | 'chartLabels' | 'chartSeries' | 'mapSvgNote' | 'flowchartSteps' | 'source'
+>;
+type ViewProps = { draft: WritingFigure };
 const WritingVisual = View.component<ViewProps>(function WritingVisual(__input) {
   const draft = View.prop(__input, 'draft');
   const panels = View.computed(() => mapPanels(draft.value.mapSvgNote ?? ''));

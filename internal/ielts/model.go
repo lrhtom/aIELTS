@@ -27,10 +27,13 @@ var ErrUnavailable = errors.New("model not configured")
 var ErrInput = errors.New("invalid workflow input")
 
 type Model struct {
-	Tokens   *int64
-	Endpoint string
-	Name     string
-	Key      string
+	// A tutor workflow may have less than the global maximum available.
+	// Zero keeps the configured default for unmetered callers.
+	WorkflowLimit int `json:"-"`
+	Tokens        *int64
+	Endpoint      string
+	Name          string
+	Key           string
 }
 
 func ConfiguredModel() Model {
@@ -55,13 +58,34 @@ func (m Model) Complete(ctx context.Context, messages []Message, structured bool
 }
 
 func (m Model) requestCompletion(ctx context.Context, messages any, structured, requireComplete bool) (string, error) {
+	return m.completion(ctx, messages, structured, requireComplete, false)
+}
+
+// Paper generation has a separate latency envelope. Keep ordinary chat,
+// assessments and other providers on their existing configuration.
+const PaperTimeout = 8 * time.Minute
+
+func (m Model) completion(ctx context.Context, messages any, structured, requireComplete, paper bool) (string, error) {
+	limit := MaxGenerationTokens
+	if m.WorkflowLimit > 0 {
+		limit = min(limit, m.WorkflowLimit)
+	}
 	payload := map[string]any{
-		"model": m.Name, "messages": messages, "stream": false, "max_tokens": MaxGenerationTokens,
+		"model": m.Name, "messages": messages, "stream": false, "max_tokens": limit,
 	}
 	if structured {
 		payload["response_format"] = map[string]string{"type": "json_object"}
 	}
-	ctx, cancel := context.WithTimeout(ctx, 3*time.Minute)
+	timeout := 3 * time.Minute
+	if paper {
+		timeout = PaperTimeout
+		// Only the configured provider accepts this model-specific option.
+		// A custom route can reuse the model name with a different API.
+		if m.Name == "deepseek-v4-pro" && m.Endpoint != "" && m.Endpoint == os.Getenv("AIELTS_MODEL_URL") {
+			payload["thinking"] = map[string]string{"type": "disabled"}
+		}
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	body, err := m.post(ctx, payload)
 	if err != nil {
@@ -77,7 +101,13 @@ func (m Model) requestCompletion(ctx context.Context, messages any, structured, 
 			Finish  string  `json:"finish_reason"`
 		} `json:"choices"`
 	}
-	if json.NewDecoder(io.LimitReader(body, maxCompletionBodyBytes)).Decode(&result) != nil || len(result.Choices) == 0 {
+	if err := json.NewDecoder(io.LimitReader(body, maxCompletionBodyBytes)).Decode(&result); err != nil {
+		if paper && (ctx.Err() != nil || errors.Is(err, io.ErrUnexpectedEOF)) {
+			return "", ErrUnknownDelivery
+		}
+		return "", ErrTutorResponse
+	}
+	if len(result.Choices) == 0 {
 		return "", ErrTutorResponse
 	}
 	if m.Tokens != nil && result.Usage.Total > 0 && result.Usage.Total < 1_000_000_000 {
@@ -232,6 +262,20 @@ func workflowContract(operation string, in WorkflowInput) (string, error) {
 }
 
 func (m Model) Run(ctx context.Context, operation string, in WorkflowInput) (Output, error) {
+	if IsPaper(operation, in) {
+		batch, err := NewPaperBatch(in)
+		if err != nil {
+			return Output{}, err
+		}
+		results := batch.Generate(ctx, m, nil)
+		if m.Tokens != nil {
+			*m.Tokens = 0
+			for _, result := range results {
+				*m.Tokens += result.Tokens
+			}
+		}
+		return batch.Assemble(results)
+	}
 	rule, err := instruction(operation, in)
 	if err != nil {
 		return Output{}, err

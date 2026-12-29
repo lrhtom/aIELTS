@@ -121,3 +121,8 @@ export function locateSource(
   if (match) return { key: match.key, text: match.text };
   return null;
 }
+
+// Some saved papers encode line breaks twice. Normalize for display only.
+export function instructionText(text: string) {
+  return text.replace(/\\r\\n|\\n|\\r/g, '\n');
+}

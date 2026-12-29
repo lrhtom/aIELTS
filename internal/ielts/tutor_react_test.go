@@ -107,9 +107,9 @@ func TestIELTSReActParallelReads(t *testing.T) {
 	}
 	for _, other := range []tutorCall{
 		calls[0],
-		{id: "y", name: "study_edit", args: `{"operation":"save_note","text":"write"}`},
+		{id: "y", name: "study_edit", args: `{"operation":"save_note","text":""}`},
 		{id: "y", name: "study_read", args: `{"operation":"get_study_plan","owner":"other"}`},
-		{id: "y", name: "practice", args: `{"operation":"generate_practice","text":"reading\nanimals"}`},
+		{id: "y", name: "practice", args: `{"operation":"generate_practice","text":"invalid\nanimals"}`},
 	} {
 		if _, err := parseTutorCalls([]tutorCall{calls[0], other}, "", ""); err == nil {
 			t.Fatal("unsafe batch")
@@ -140,8 +140,8 @@ func TestIELTSStudyEditBatch(t *testing.T) {
 		edit("d", "save_note", "Daily plan"),
 		edit("d", "save_note", "get_at_balance"),
 		edit("d", "create_study_plan", plan+"\nextra|meaning"),
-		{id: "d", name: "study_read", args: `{"operation":"get_todos"}`},
-		{id: "d", name: "practice", args: `{"operation":"assess_writing","text":"prompt\nessay"}`},
+		{id: "d", name: "study_read", args: `{"operation":"get_todos","owner":1}`},
+		{id: "d", name: "practice", args: `{"operation":"assess_writing","text":"missing"}`},
 	} {
 		if _, err := parseTutorCalls(append(calls, bad), "", ""); err == nil {
 			t.Fatal("unsafe batch accepted")

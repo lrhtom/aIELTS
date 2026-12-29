@@ -1,12 +1,28 @@
 import { derived } from '../react/store';
 import { localeStore } from './index';
 
+export const taskBudgetText = {
+  'zh-CN': {
+    quota: '上次启动时，小 A 近 24 小时的可用 token 不够预留本步用量。额度恢复后可从断点继续。',
+    requests: '小 A 近 24 小时的请求次数已达上限，请稍后从断点继续。',
+    credit: '模型服务商提示余额不足，请检查所选模型的账户余额。',
+    budget: '暂时无法核对小 A 的用量，请稍后从断点继续。',
+  },
+  en: {
+    quota: 'The last attempt exceeded the available 24-hour tutor token budget. Resume when more tokens become available.',
+    requests: 'The 24-hour tutor request limit was reached. Resume later.',
+    credit: 'The model provider reported insufficient credit. Check the selected account balance.',
+    budget: 'Tutor usage could not be checked. Resume later.',
+  },
+};
+
 const zh = {
   rename:'重命名对话', exportChat:'导出对话 JSON', snapshotTitle:'本地学习快照',
   openPage:'打开页面',permissions:'学习助手权限',confirmAdds:'每次确认',autoAdd:'自动新增',autoAddDetail:'自动新增笔记、待办和生词',allowAdds:'此账号在本机自动允许新增笔记、待办和生词',changeSaved:'已添加到当前学习工作区。',changeFailed:'未保存。请检查名称、数量上限或重复记录，确认后再试。',
   batchSaved: '已将全部修改应用到当前学习区。',
   batchFailed: '这批修改均未保存。请检查计划名称、重复词条或每日目标后重试。',
-  draftTitles:{'study.batch':'确认以下全部修改？','study.update_todo':'修改待办？','study.schedule_review':'安排复习？','study.generate_mock_sets':'生成并保存完整模考？失败步骤最多重试 10 次，重试可能另计费用。','study.create_mock_exam':'创建模考？','study.update_study_plan':'修改学习计划每日数量？','study.add_vocabulary':'添加生词？','study.create_flashcards':'创建复习闪卡？','study.add_to_mistakes':'加入私人错题本？','study.save_memory':'保存为账号长期记忆？','study.generate_practice':'生成练习？将额外调用一次模型，可能收费。','study.assess_writing':'批改作文？将额外调用一次模型，可能收费。','study.assess_speaking':'评估口语转写？将额外调用一次模型，可能收费。','study.web_search':'将以下关键词发送到外部搜索服务？','study.save_note':'保存到笔记？','study.save_word':'添加到生词本？','study.draft_card':'创建记忆卡？','study.draft_plan':'创建学习计划？','study.create_todo':'添加到待办？'},
+  paperCalls:'预计生成请求 {n} 次，另计重试', compacted:'已摘要 {n} 轮', readingPaper:'开始阅读', listeningPaper:'开始听力',
+  draftTitles:{'study.generate_paper':'生成试卷？按篇或 Part 请求，失败重试可能另计费用。','study.batch':'确认以下全部修改？','study.update_todo':'修改待办？','study.schedule_review':'安排复习？','study.generate_mock_sets':'生成并保存完整模考？失败步骤最多重试 10 次，重试可能另计费用。','study.create_mock_exam':'创建模考？','study.update_study_plan':'修改学习计划每日数量？','study.add_vocabulary':'添加生词？','study.create_flashcards':'创建复习闪卡？','study.add_to_mistakes':'加入私人错题本？','study.save_memory':'保存为账号长期记忆？','study.generate_practice':'生成练习？将额外调用一次模型，可能收费。','study.assess_writing':'批改作文？将额外调用一次模型，可能收费。','study.assess_speaking':'评估口语转写？将额外调用一次模型，可能收费。','study.web_search':'将以下关键词发送到外部搜索服务？','study.save_note':'保存到笔记？','study.save_word':'添加到生词本？','study.draft_card':'创建记忆卡？','study.draft_plan':'创建学习计划？','study.create_todo':'添加到待办？'},
   approvedLabel:'允许', privateStudy:'已单独展示学习记录。', dueReview:'到期复习', dueWords:'词汇',dueCards:'记忆卡',recentAttempt:'最近提交的听读练习',noAttempt:'暂时没有已提交的听读练习。',answeredCount:'已作答',firstAnswer:'第一条作答',visual:'学习图示',
   website: '网站主页', switchView: '切换页面', cards: '记忆卡片',
   hub: '练习大厅', collection: '我的题库', mock: '四科模考', insights: '学习统计',
@@ -75,7 +91,8 @@ const en: typeof zh = {
   openPage:'Open page',permissions:'Study permissions',confirmAdds:'Always ask',autoAdd:'Auto-add',autoAddDetail:'Auto-add notes, tasks and vocabulary',allowAdds:'Allow new notes, tasks and vocabulary for this account on this device',changeSaved:'Updated this study workspace.',changeFailed:'Not saved. Check the name, count and possible duplicates.',
   batchSaved: 'All changes were applied to your study workspace.',
   batchFailed: 'No changes were saved. Check the plan name, duplicate words and daily target.',
-  draftTitles:{'study.batch':'Apply all these changes?', 'study.update_todo':'Update task?','study.schedule_review':'Schedule review?','study.generate_mock_sets':'Generate and save full mock exams? Up to 10 retries per failed step may cost extra.','study.create_mock_exam':'Create mock exam?','study.update_study_plan':'Change daily study target?','study.add_vocabulary':'Add vocabulary?','study.create_flashcards':'Create flashcards?','study.add_to_mistakes':'Save mistakes privately?','study.save_memory':'Save to account memory?','study.generate_practice':'Generate practice? One additional model call may incur charges.','study.assess_writing':'Assess writing? One additional model call may incur charges.','study.assess_speaking':'Assess transcript? One additional model call may incur charges.','study.web_search':'Send the following terms to an external search service?','study.save_note':'Save note?','study.save_word':'Add vocabulary?','study.draft_card':'Create flashcard?','study.draft_plan':'Create study plan?','study.create_todo':'Add task?'},
+  paperCalls:'{n} generation requests before retries', compacted:'{n} exchanges summarized', readingPaper:'Start reading', listeningPaper:'Start listening',
+  draftTitles:{'study.generate_paper':'Generate a paper? Each part and any retries may incur charges.','study.batch':'Apply all these changes?', 'study.update_todo':'Update task?','study.schedule_review':'Schedule review?','study.generate_mock_sets':'Generate and save full mock exams? Up to 10 retries per failed step may cost extra.','study.create_mock_exam':'Create mock exam?','study.update_study_plan':'Change daily study target?','study.add_vocabulary':'Add vocabulary?','study.create_flashcards':'Create flashcards?','study.add_to_mistakes':'Save mistakes privately?','study.save_memory':'Save to account memory?','study.generate_practice':'Generate practice? One additional model call may incur charges.','study.assess_writing':'Assess writing? One additional model call may incur charges.','study.assess_speaking':'Assess transcript? One additional model call may incur charges.','study.web_search':'Send the following terms to an external search service?','study.save_note':'Save note?','study.save_word':'Add vocabulary?','study.draft_card':'Create flashcard?','study.draft_plan':'Create study plan?','study.create_todo':'Add task?'},
   approvedLabel:'Approve',privateStudy:'Your private study record was shown separately.',dueReview:'Due for review',dueWords:'Words',dueCards:'Flashcards',recentAttempt:'Latest submitted reading or listening exercise',noAttempt:'No submitted reading or listening exercises yet.',answeredCount:'Answered',firstAnswer:'First response',visual:'Visual',
   website: 'Home', switchView: 'Switch views', cards: 'Flashcards',
   hub: 'Practice hub', collection: 'Question bank', mock: 'Mock exam', insights: 'Study statistics',

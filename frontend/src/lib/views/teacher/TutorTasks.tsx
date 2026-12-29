@@ -4,6 +4,7 @@ import { useSignals } from '@preact/signals-react/runtime';
 import { Check, Pause, Play, Square } from 'lucide-react';
 import { authStore } from '../../auth';
 import { localeStore } from '../../i18n';
+import { taskBudgetText } from '../../i18n/teacher';
 import type { TutorSession } from './tutorSession';
 import { useTutorTasks, type TutorTask } from './useTutorTasks';
 import TutorMarkdown from './TutorMarkdown';
@@ -25,7 +26,7 @@ function labels(zh: boolean) {
         model: '模型配置已变化，请确认当前模型后继续。',
         interrupted: '上次请求已中断，继续时将重新执行未完成的步骤。',
         provider: '模型暂时不可用，请检查配置后重试。',
-        quota: '当前额度不足，请稍后重试。',
+        ...taskBudgetText['zh-CN'],
         format: '本步结果格式异常或过长，可从这里重试。',
         plan: '拆解目标',
         summary: '整理最终成果',
@@ -44,7 +45,7 @@ function labels(zh: boolean) {
         model: 'Check the selected model before resuming.',
         interrupted: 'The unfinished step will be repeated.',
         provider: 'Check the provider and retry.',
-        quota: 'Insufficient quota. Retry later.',
+        ...taskBudgetText.en,
         format: 'Unexpected or excessive output. Retry this step.',
         plan: 'Plan the work',
         summary: 'Assemble the final answer',

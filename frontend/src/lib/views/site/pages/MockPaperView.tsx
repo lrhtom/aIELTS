@@ -1,21 +1,21 @@
 import * as View from '../../../react/view';
 import './MockPaperView.css';
+import { ExamDivider } from '../../../components/site/ExamTools';
+import { examText } from '../../../i18n/exam';
 import { Check, Flag } from 'lucide-react';
-import { tick } from '../../../react/view';
 import { examText as m } from '../../../i18n/SpeakingMock';
 import { siteText as s } from '../../../i18n/site';
 import { teacherText as t } from '../../../i18n/teacher';
-import { matchesAnswer } from '../../../site/examReview';
+import { instructionText, matchesAnswer } from '../../../site/examReview';
 import ListeningMaterial from '../../../components/site/ListeningMaterial';
 import ListeningPlayer from '../../../components/site/ListeningPlayer';
 import type { ExamPart } from '../../teacher/exams';
-type ViewProps = { part: ExamPart; analysis?: boolean };
+type ViewProps = { part: ExamPart };
 const MockPaperView = View.component<ViewProps>(function MockPaperView(__input) {
   const part = View.prop(__input, 'part');
-  const analysis = View.prop(__input, 'analysis', () => false);
-  const reviewTab = View.state(0);
+  const tab = View.state(0);
+  const width = View.state(52);
   const errorsOnly = View.state(false);
-  const tab = View.computed(() => (analysis.value ? reviewTab.value : (part.value.selected ?? 0)));
   const page = View.computed(() => part.value.paper?.[tab.value]);
   const answers = View.computed(() => new Map(part.value.tasks.map((task) => [task.id, task])));
   const visible = View.computed(
@@ -24,251 +24,82 @@ const MockPaperView = View.component<ViewProps>(function MockPaperView(__input) 
       [],
   );
 
-  function mark(id: string) {
-    const current = part.value.marked ?? [];
-    part.value.marked = current.includes(id) ? current.filter((item) => item !== id) : [...current, id];
-  }
-
-  async function select(index: number, id?: string) {
-    if (analysis.value) reviewTab.value = index;
-    else part.value.selected = index;
-    if (id) {
-      await tick();
-      document.getElementById('mock-question-' + id)?.scrollIntoView({ block: 'center' });
-    }
-  }
   return () => {
-    const visiblePage = page.value;
+    const material = page.value;
+    if (!material) return null;
     return (
       <>
-        <div className={View.classes('site-row tabs', 'view-mockpaperview')}>
-          {View.items(part.value.paper ?? []).map((material, i) => (
-            <View.Fragment key={View.keyFor(i)}>
-              {
-                <button
-                  aria-pressed={tab.value === i}
-                  onClick={() => select(i)}
-                  className={View.classes('site-btn sm', tab.value === i && 'primary', 'view-mockpaperview')}
-                >
-                  {'paragraphs' in material ? m.value.passage : m.value.part} {i + 1}{' '}
-                  {material.questions.filter((q) => answers.value.get(q.id)?.response.trim()).length}
-                  {'/'}
-                  {material.questions.length}
-                </button>
-              }
-            </View.Fragment>
+        <div className="site-row tabs view-mockpaperview">
+          {part.value.paper?.map((item, i) => (
+            <button key={item.id} aria-pressed={tab.value === i} onClick={() => { tab.value = i; }}
+              className={View.classes('site-btn sm', tab.value === i && 'primary', 'view-mockpaperview')}>
+              {'paragraphs' in item ? m.value.passage : m.value.part} {i + 1}{' '}
+              {item.questions.filter((q) => answers.value.get(q.id)?.response.trim()).length}/{item.questions.length}
+            </button>
           ))}
-          {analysis.value ? (
-            <label className="view-mockpaperview">
-              <input
-                type="checkbox"
-                className="view-mockpaperview"
-                checked={errorsOnly.value}
-                onChange={(__event) => {
-                  errorsOnly.value = __event.currentTarget.checked;
-                }}
-              />{' '}
-              {m.value.mistakes}
-            </label>
-          ) : null}
+          <label className="view-mockpaperview">
+            <input type="checkbox" checked={errorsOnly.value}
+              onChange={(event) => { errorsOnly.value = event.currentTarget.checked; }} />
+            {' '}{m.value.mistakes}
+          </label>
         </div>
-        {visiblePage ? (
-          <View.Fragment key={View.keyFor(visiblePage)}>
-            {
-              <div className={View.classes('split-view', 'view-mockpaperview')}>
-                <article className={View.classes('reading', 'view-mockpaperview')}>
-                  <h2 className="view-mockpaperview">{visiblePage.title}</h2>
-                  {'paragraphs' in visiblePage ? (
-                    <>
-                      {View.items(visiblePage.paragraphs).map((paragraph, __index) => (
-                        <View.Fragment key={View.keyFor(__index)}>
-                          {
-                            <p className="view-mockpaperview">
-                              <strong className="view-mockpaperview">{paragraph.key}</strong> {paragraph.text}
-                            </p>
-                          }
-                        </View.Fragment>
-                      ))}
-                    </>
-                  ) : (
-                    <>
-                      <ListeningPlayer key={View.keyFor(visiblePage)} transcript={visiblePage.transcript} />
-                      {analysis.value ? (
-                        <details className="view-mockpaperview">
-                          <summary className="view-mockpaperview">{s.value.showTranscript}</summary>
-                          <p className="view-mockpaperview">{visiblePage.transcript}</p>
-                        </details>
-                      ) : null}
-                      <ListeningMaterial
-                        section={visiblePage}
-                        review={analysis.value}
-                        answer={(id) => answers.value.get(id)?.response ?? ''}
-                        onAnswer={(id, value) => {
-                          const task = answers.value.get(id);
-                          if (task && !analysis.value) task.response = value;
-                        }}
-                      />
-                      {View.items(visiblePage.questions).map((q, i) => (
-                        <View.Fragment key={View.keyFor(i)}>
-                          {
-                            <>
-                              {q.instructions && q.instructions !== visiblePage.questions[i - 1]?.instructions ? (
-                                <p className="view-mockpaperview">{q.instructions}</p>
-                              ) : null}
-                            </>
-                          }
-                        </View.Fragment>
-                      ))}
-                    </>
+        <div key={material.id} className="split-view view-mockpaperview"
+          style={{ '--text-width': width.value + 'fr', '--question-width': 100 - width.value + 'fr' }}>
+          <ExamDivider label={examText.value.materialWidth} column={1} value={width.value}
+            min={35} max={68} onChange={(next) => { width.value = next; }} />
+          <article className="reading view-mockpaperview">
+            <h2 className="view-mockpaperview">{material.title}</h2>
+            {'paragraphs' in material ? material.paragraphs.map((paragraph, index) => (
+              <p key={index} className="view-mockpaperview">
+                <strong>{paragraph.key}</strong> {paragraph.text}
+              </p>
+            )) : (
+              <>
+                <ListeningPlayer transcript={material.transcript} />
+                <details className="view-mockpaperview">
+                  <summary>{s.value.showTranscript}</summary>
+                  <p className="view-mockpaperview">{material.transcript}</p>
+                </details>
+                <ListeningMaterial section={material} review answer={(id) => answers.value.get(id)?.response ?? ''} />
+                {material.questions.map((q, i) =>
+                  q.instructions && q.instructions !== material.questions[i - 1]?.instructions
+                    ? <p key={q.id} className="view-mockpaperview">{instructionText(q.instructions)}</p>
+                    : null,
+                )}
+              </>
+            )}
+          </article>
+          <div className="questions-pane view-mockpaperview">
+            <div className="site-row jump view-mockpaperview">
+              {visible.value.map((q) => (
+                <button key={q.id}
+                  onClick={() => document.getElementById('mock-question-' + q.id)?.scrollIntoView({ block: 'center' })}
+                  className={View.classes('site-btn sm', answers.value.get(q.id)?.response.trim() && 'done', 'view-mockpaperview')}>
+                  {q.number}{part.value.marked?.includes(q.id) && <Flag size={12} />}
+                </button>
+              ))}
+            </div>
+            {visible.value.map((q, i) => {
+              const response = answers.value.get(q.id)?.response;
+              const correct = matchesAnswer(q, response, part.value.skill);
+              return (
+                <article key={q.id} id={'mock-question-' + q.id} className="question view-mockpaperview">
+                  {'paragraphs' in material && q.instructions && q.instructions !== visible.value[i - 1]?.instructions && (
+                    <p className="site-note view-mockpaperview">{instructionText(q.instructions)}</p>
                   )}
+                  <strong>{q.number}. {q.prompt}</strong>
+                  <p className={View.classes('site-pill', correct ? 'green' : 'red', 'view-mockpaperview')}>
+                    {t.value.yourAnswer} · {response || t.value.unanswered}
+                  </p>
+                  <p><strong>{t.value.reference}</strong> · {q.answer}</p>
+                  {q.explanation && <p>{q.explanation}</p>}
+                  {'evidence' in q && q.evidence && <blockquote className="view-mockpaperview">{q.evidence}</blockquote>}
                 </article>
-                <div className={View.classes('questions-pane', 'view-mockpaperview')}>
-                  <div className={View.classes('site-row jump', 'view-mockpaperview')}>
-                    {View.items(visible.value).map((q, __index) => (
-                      <View.Fragment key={View.keyFor(__index)}>
-                        {
-                          <button
-                            onClick={() => select(tab.value, q.id)}
-                            className={View.classes(
-                              'site-btn sm',
-                              answers.value.get(q.id)?.response.trim() && 'done',
-                              'view-mockpaperview',
-                            )}
-                          >
-                            {q.number}
-                            {part.value.marked?.includes(q.id) ? <Flag size={12} /> : null}
-                          </button>
-                        }
-                      </View.Fragment>
-                    ))}
-                  </div>
-                  {View.items(visible.value).length ? (
-                    View.items(visible.value).map((q, i) => (
-                      <View.Fragment key={View.keyFor(q.id)}>
-                        {(() => {
-                          const task = answers.value.get(q.id);
-                          const flagged = part.value.marked?.includes(q.id);
-                          return (
-                            <>
-                              {task ? (
-                                <article
-                                  id={'mock-question-' + q.id}
-                                  className={View.classes('question', 'view-mockpaperview')}
-                                >
-                                  {'paragraphs' in visiblePage &&
-                                  q.instructions &&
-                                  q.instructions !== visible.value[i - 1]?.instructions ? (
-                                    <p className={View.classes('site-note', 'view-mockpaperview')}>{q.instructions}</p>
-                                  ) : null}
-                                  <div className={View.classes('site-row', 'view-mockpaperview')}>
-                                    <strong className="view-mockpaperview">
-                                      {q.number}
-                                      {'. '}
-                                      {q.prompt}
-                                    </strong>
-                                    {!analysis.value ? (
-                                      <button
-                                        aria-pressed={Boolean(flagged)}
-                                        onClick={() => mark(q.id)}
-                                        className={View.classes('site-btn sm', 'view-mockpaperview')}
-                                      >
-                                        <Flag size={13} />
-                                        {flagged ? m.value.marked : m.value.mark}
-                                      </button>
-                                    ) : null}
-                                  </div>
-                                  {analysis.value ? (
-                                    (() => {
-                                      const correct = matchesAnswer(q, task.response, part.value.skill);
-                                      return (
-                                        <>
-                                          <p
-                                            className={View.classes(
-                                              'site-pill',
-                                              correct && 'green',
-                                              !correct && 'red',
-                                              'view-mockpaperview',
-                                            )}
-                                          >
-                                            {t.value.yourAnswer}
-                                            {' · '}
-                                            {task.response || t.value.unanswered}
-                                          </p>
-                                          <p className="view-mockpaperview">
-                                            <strong className="view-mockpaperview">{t.value.reference}</strong>
-                                            {' · '}
-                                            {q.answer}
-                                          </p>
-                                          {q.explanation ? <p className="view-mockpaperview">{q.explanation}</p> : null}
-                                          {'evidence' in q && q.evidence ? (
-                                            <blockquote className="view-mockpaperview">{q.evidence}</blockquote>
-                                          ) : null}
-                                        </>
-                                      );
-                                    })()
-                                  ) : (
-                                    <>
-                                      {q.options?.length ? (
-                                        <>
-                                          {View.items(q.options).map((option, __index) => (
-                                            <View.Fragment key={View.keyFor(__index)}>
-                                              {
-                                                <label className={View.classes('option', 'view-mockpaperview')}>
-                                                  <input
-                                                    type="radio"
-                                                    name={q.id}
-                                                    checked={task.response === option}
-                                                    onChange={() => (task.response = option)}
-                                                    className="view-mockpaperview"
-                                                  />
-                                                  <span className="view-mockpaperview">{option}</span>
-                                                </label>
-                                              }
-                                            </View.Fragment>
-                                          ))}
-                                          {task.response ? (
-                                            <button
-                                              onClick={() => (task.response = '')}
-                                              className={View.classes('site-btn sm', 'view-mockpaperview')}
-                                            >
-                                              {m.value.clear}
-                                            </button>
-                                          ) : null}
-                                        </>
-                                      ) : (
-                                        <label className={View.classes('site-field', 'view-mockpaperview')}>
-                                          <input
-                                            aria-label={q.prompt}
-                                            maxLength={200}
-                                            placeholder={m.value.input}
-                                            className="view-mockpaperview"
-                                            value={task.response ?? ''}
-                                            onInput={(__event) => {
-                                              task.response = View.inputValue(__event.currentTarget, task.response);
-                                            }}
-                                          />
-                                        </label>
-                                      )}
-                                    </>
-                                  )}
-                                </article>
-                              ) : null}
-                            </>
-                          );
-                        })()}
-                      </View.Fragment>
-                    ))
-                  ) : (
-                    <p className={View.classes('site-row', 'view-mockpaperview')}>
-                      <Check size={16} />
-                      {m.value.allCorrect}
-                    </p>
-                  )}
-                </div>
-              </div>
-            }
-          </View.Fragment>
-        ) : null}
+              );
+            })}
+            {!visible.value.length && <p className="site-row"><Check size={16} />{m.value.allCorrect}</p>}
+          </div>
+        </div>
       </>
     );
   };

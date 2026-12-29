@@ -2,7 +2,7 @@ import { loadTopics, selectPrompts } from '../../../site/catalog';
 import { estimatedBand, matchesAnswer } from '../../../site/examReview';
 import { readReport } from '../../../site/writingReport';
 import { oralReport } from './SpeakingSession';
-import { generatePaper } from '../../../site/paperWorkflow';
+import { generatePaper, generatePaperPair } from '../../../site/paperWorkflow';
 import { papers } from '../../../site/papers';
 import type { DifficultyBand, ExtendedSiteState, WritingTask1Type, WritingTask2Type } from '../../../site/types';
 import {createWritingDraft,essays,visuals,topics as writingTopics} from '../../../site/writingWorkflow';
@@ -133,24 +133,65 @@ function prepareSlot(exam: PreparedExam, ext: ExtendedSiteState, slot: MockSlot)
   };
 }
 
+// Pair listening and reading in one workflow. The server launches all seven
+// units together, then returns one validated sequence in paper order.
+function mockSteps(exam: PreparedExam, ext: ExtendedSiteState, retry?: MockSlot) {
+  const { config, tasks, workflow } = exam.generation!;
+  const slots = retry ? [retry] : mockSlots;
+  const paired = workflow && tasks.listening.status !== 'ready' && tasks.reading.status !== 'ready' &&
+    (!retry || retry === 'listening' || retry === 'reading');
+  const steps = slots.filter((slot) => tasks[slot].status !== 'ready' &&
+    !(paired && (slot === 'listening' || slot === 'reading'))).map((slot) => prepareSlot(exam, ext, slot));
+  if (paired) {
+    steps.unshift({
+      remote: true, task: tasks.listening, companion: tasks.reading,
+      async prepare(settings) {
+        if (!settings) throw Error('Missing workflow settings');
+        const shared = {
+          mode: 'full' as const, fullScope: 'all' as const,
+          difficulty: config.difficulty, absurdMode: config.absurdMode, customName: '',
+          customPrompt: '', customVocab: '', customDescription: '', useCustomVocab: false, wordCountMin: 1, wordCountMax: 3,
+        };
+        const result = await generatePaperPair({
+          ...(config.listeningOptions ?? ext.listeningConfig), ...shared, scenario: 'random', sectionNum: undefined,
+          scenarioS1: config.scenarios[1], scenarioS2: config.scenarios[2],
+          scenarioS3: config.scenarios[3], scenarioS4: config.scenarios[4],
+        }, {
+          ...(config.readingOptions ?? ext.readingConfig), ...shared, topic: config.readingTopic, questionTypes: undefined,
+        }, settings, exam.id + '-papers');
+        const pair = result.data;
+        if (!result.ok || !pair) throw Error('Incomplete mock papers');
+        return () => {
+          for (const skill of ['listening', 'reading'] as const) {
+            const part = exam.parts.find((item) => item.skill === skill)!;
+            part.paper = pair[skill];
+            part.tasks = part.paper.flatMap((page) => page.questions.map((q) => ({
+              ...attempt({ prompt: q.prompt }), id: q.id, generated: true,
+            })));
+          }
+        };
+      },
+    });
+  }
+  return steps;
+}
+
 export async function prepareMock(exam: PreparedExam, ext: ExtendedSiteState, retry?: MockSlot) {
   if (!exam.generation || exam.parts.some((part) => part.state !== 'ready')) return;
-  const slots = retry ? [retry] : mockSlots;
-  const steps = slots.filter((slot) => exam.generation!.tasks[slot].status !== 'ready')
-    .map((slot) => prepareSlot(exam, ext, slot));
+  const steps = mockSteps(exam, ext, retry);
   await runSteps(exam.id, steps, ext.aiRetryLimit);
 }
 
 // Standalone callers can also request a complete exam without attaching it to a workspace.
 export async function makeExam(name: string, ext: ExtendedSiteState, config: Config, settings: Settings) {
   const exam = createMockRecord(name, config, Boolean(settings));
-  for (const slot of mockSlots) {
-    const step = prepareSlot(exam, ext, slot);
+  for (const step of mockSteps(exam, ext)) {
     settings?.signal.throwIfAborted();
     const commit = await step.prepare(step.remote ? settings : null);
     settings?.signal.throwIfAborted();
     commit();
     step.task.status = 'ready';
+    if (step.companion) step.companion.status = 'ready';
   }
   return exam;
 }

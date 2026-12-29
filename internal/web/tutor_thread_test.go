@@ -72,7 +72,7 @@ func TestTutorMockPlan(t *testing.T) {
 	}
 	box := store.TutorMailbox{Current: &store.TutorTask{}}
 	setupMockSets(&box, 5)
-	if len(box.Current.Steps) != 40 || !strings.Contains(mockProposal(5).Text, "35 次生成") {
+	if len(box.Current.Steps) != 40 || !strings.Contains(mockProposal(5).Text, "60 次生成") {
 		t.Fatal("incorrect batch")
 	}
 	if _, err := assembleTutorMock(nil, 0, 0); err == nil {

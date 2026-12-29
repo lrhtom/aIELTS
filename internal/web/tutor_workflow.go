@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -90,6 +91,30 @@ func tutorWebSearch(ctx context.Context, query string) ([]tutorReference, error)
 // workflow, model, owner or teacher-only mode is accepted from a tool call.
 func tutorWorkflowInput(proposal ielts.TutorReply) (string, ielts.WorkflowInput, error) {
 	var in ielts.WorkflowInput
+	if proposal.Action == ielts.TutorWorkflow && proposal.Operation == "generate_paper" {
+		scope, topic, _ := strings.Cut(proposal.Text, "\n")
+		skill, part, one := strings.Cut(scope, ":")
+		makeInput := func(skill string) ielts.WorkflowInput {
+			cfg := map[string]any{"mode": "full", "fullScope": "all", "topic": topic, "wordCountMin": 1, "wordCountMax": 3}
+			if one {
+				position, _ := strconv.Atoi(part)
+				cfg["fullScope"] = "single"
+				if skill == "reading" {
+					cfg["passageNum"] = position
+				} else {
+					cfg["sectionNum"] = position
+				}
+			}
+			return ielts.WorkflowInput{Skill: skill, Mode: "paper", Config: cfg, Topic: topic}
+		}
+		switch scope {
+		case "both":
+			return "generate", pairedPapers(makeInput("listening"), makeInput("reading")), nil
+		case "reading", "reading:1", "reading:2", "reading:3", "listening", "listening:1", "listening:2", "listening:3", "listening:4":
+			return "generate", makeInput(skill), nil
+		}
+		return "", in, ielts.ErrInput
+	}
 	first, body, ok := strings.Cut(proposal.Text, "\n")
 	first, body = strings.TrimSpace(first), strings.TrimSpace(body)
 	if proposal.Action != ielts.TutorWorkflow || !ok || first == "" || body == "" {
@@ -122,7 +147,12 @@ func (s *Server) tutorWorkflow(ctx context.Context, c *gin.Context, model ielts.
 		return nil, err
 	}
 	var out ielts.Output
-	err = attempts.run(ctx, func() error {
+	paper := ielts.IsPaper(operation, in)
+	slot := ""
+	if paper {
+		slot = "paper-" + uuid.NewString()
+	}
+	err = attempts.retry(ctx, func() error {
 		settings, _, e := s.readModels(ctx, user.ID)
 		if e != nil {
 			return errTutorDenied
@@ -137,7 +167,10 @@ func (s *Server) tutorWorkflow(ctx context.Context, c *gin.Context, model ielts.
 		requestID := uuid.NewString()
 		var settle func(int64)
 		var reserveErr error
-		job, e := s.claimWorkflow(ctx, user.ID, operation, live, in, "", func() bool {
+		job, e := s.claimWorkflow(ctx, user.ID, operation, live, in, slot, func([]ielts.PaperPart) bool {
+			if paper {
+				return attempts.active()
+			}
 			settle, reserveErr = s.reserveTutor(ctx, c, requestID, len(proposal.Text)+2048)
 			return reserveErr == nil
 		})
@@ -152,6 +185,10 @@ func (s *Server) tutorWorkflow(ctx context.Context, c *gin.Context, model ielts.
 		}
 		if !job.claimed {
 			out, e = s.awaitWorkflow(ctx, user.ID, job)
+			return e
+		}
+		if paper {
+			out, e = s.executeClaim(ctx, job, operation, live, in, nil, attempts.active)
 			return e
 		}
 		track := s.measureRequest(c, requestID, user.ID, operation, &live)
@@ -180,6 +217,9 @@ func (s *Server) tutorWorkflow(ctx context.Context, c *gin.Context, model ielts.
 	}
 	if !report("organizing") {
 		return nil, context.Canceled
+	}
+	if paper {
+		return gin.H{"skill": in.Skill, "parts": out.Parts}, nil
 	}
 	if operation == "assess" {
 		return gin.H{"feedback": out.Feedback, "skill": in.Skill}, nil

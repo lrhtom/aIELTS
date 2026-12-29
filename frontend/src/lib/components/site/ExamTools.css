@@ -1,4 +1,4 @@
-.practice-screen :is(.split-view.view-readingmodule, .analysis-layout.view-resultreviewpage) {
+.practice-screen :is(.split-view.view-readingmodule, .split-view.view-listeningmodule, .split-view.view-mockpaperview, .analysis-layout.view-resultreviewpage) {
   position: relative;
 }
 .practice-screen .site-page :is(.split-view, .analysis-layout) > .exam-divider {

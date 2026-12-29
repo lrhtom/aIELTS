@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { siteRequest, SiteError } from '../../site/backend';
 
-type Problem = 'storage' | 'unknown' | 'context' | 'access' | 'model' | 'interrupted' | 'quota' | 'provider' | 'format';
+type Problem =
+  | 'storage' | 'unknown' | 'context' | 'access' | 'model' | 'interrupted'
+  | 'quota' | 'requests' | 'credit' | 'budget' | 'provider' | 'format';
 export type TutorTask = {
   thread: string;
   id: string;

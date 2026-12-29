@@ -5,7 +5,7 @@ See answer and history.
 Analyze their strengths, weaknesses, and provide a constructive summary.
 Return a JSON object containing:
 {
-  "overall_band_estimate": 6.5,
+  "grammar":6.5,"vocab":6.5,"relevance":6.5,"coherence":6.5,"depth":6.5,"overall_band_estimate": 6.5,
   "strengths": "(string)",
   "weaknesses": "(string)",
   "are_analysis": "(string) General comment on their use of Answer, Reason, and Extension",

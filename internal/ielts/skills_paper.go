@@ -69,6 +69,12 @@ func paperSkill(in WorkflowInput) string {
 		// now consume the same typed part, option, landmark and evidence arrays.
 		text, _, _ = strings.Cut(text, "\nOutput ")
 		text, _, _ = strings.Cut(text, "\nYou MUST output your response")
+		if full && !quick {
+			// The legacy bank and map descriptions use incompatible nested
+			// keys. Preserve the pedagogical constraints and use one wire shape.
+			text, _, _ = strings.Cut(text, "\nFor each sub-section in the mix")
+			text, _, _ = strings.Cut(text, "\nMAP SUB-SECTION FORMAT")
+		}
 		if quick {
 			text = strings.ReplaceAll(text, "EXACTLY 5 questions", "EXACTLY 1 question")
 			text = strings.ReplaceAll(text, "exactly 5 multiple-choice questions", "exactly 1 multiple-choice question")

@@ -184,14 +184,16 @@ export function Conversation({ session }: { session: TutorSession }) {
                 ) : (
                   <>
                     <TutorMarkdown zh={localeStore.value.startsWith('zh')} content={message.content} />
-                    {message.studyResult && resultPath(message.studyResult) && (
-                      <div className="next-actions">
-                        <a className="stroke" href={resultPath(message.studyResult)}>
-                          {message.studyResult.kind === 'mock' ? (localeStore.value.startsWith('zh') ? '进入模拟考试' : 'Open mock exams') : message.studyResult.kind === 'exercise' ? t.value.launch : t.value.view}
+                    {[...(message.studyResults ?? []), ...(message.studyResult ? [message.studyResult] : [])].map((result) => resultPath(result) && (
+                      <div className="next-actions" key={result.id}>
+                        <a className="stroke" href={resultPath(result)}>
+                          {result.kind === 'mock' ? (localeStore.value.startsWith('zh') ? '进入模拟考试' : 'Open mock exams') :
+                            result.kind === 'paper' ? (result.skill === 'reading' ? t.value.readingPaper : t.value.listeningPaper) :
+                            result.kind === 'exercise' ? t.value.launch : t.value.view}
                           <ArrowUpRight />
                         </a>
                       </div>
-                    )}
+                    ))}
                     {actions(
                       message.content.replace(
                         /^(?:~{3,}|\x60{3,})(?:mermaid|html)\b[\s\S]*?^(?:~{3,}|\x60{3,})\s*$/gim,

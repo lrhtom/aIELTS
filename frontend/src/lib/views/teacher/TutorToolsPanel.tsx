@@ -85,6 +85,9 @@ export function TutorToolsPanel({ session }: { session: TutorSession }) {
             <ShieldCheck size={16} />
             {t.value.draftTitles[pendingApproval.value.req.action as keyof typeof t.value.draftTitles]}
           </div>
+          {pendingApproval.value.req.calls && (
+            <p>{t.value.paperCalls.replace('{n}', String(pendingApproval.value.req.calls))}</p>
+          )}
           {pendingApproval.value.req.edits ? (
             <ol className="edit-preview">
               {pendingApproval.value.req.edits.map((edit, index) => (

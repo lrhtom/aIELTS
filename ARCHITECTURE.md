@@ -82,11 +82,46 @@ views. Student navigation and practice state live in [site](frontend/src/lib/sit
 The [examiner](frontend/src/lib/examiner) loads the speaking avatars. The speaking UI uses
 browser speech recognition and can use the optional pronunciation assets.
 
+[Four-skill mocks](frontend/src/lib/views/site/pages/MockDoingPage.tsx) render the same
+listening, reading, writing and speaking controls as individual practice. The
+[exam binding](frontend/src/lib/views/site/pages/mockPractice.ts) maps question IDs to
+the current attempt. Mock deadlines, progress, submission and review stay with that
+attempt, separate from practice answers and elapsed time.
+
 The [IELTS package](internal/ielts) owns model adapters, question generation, assessment and
 embedded [workflow prompts](internal/ielts/skills). Model keys stay server-side.
 [The tutor loop](internal/web/tutor_react.go) returns authorized query results to the selected
 model. The browser receives progress and answer events. See the
 [context and retry policy](docs/aielts-tutor-context.md).
+
+The [study tool registry](internal/web/tutor_database.go) scopes reads and
+[changes](internal/web/tutor_mutations.go) to the authenticated account. Each action
+in a mixed turn keeps its own permissions. A confirmed change uses a document
+revision check and a receipt to prevent reapplying the same edit. The
+[conversation summary](internal/ielts/tutor_summary.go) uses excerpts of completed
+turns and cannot authorize new actions.
+
+The tutor's `practice.generate_paper` operation and the mock exam page share
+[paper generation](internal/ielts/paper_batch.go). One listening section or reading
+passage is one model request. The server reserves the budget for missing units,
+fetches them concurrently, waits for all responses, then validates and assembles
+them in exam order. A paired batch contains four listening sections and three
+reading passages. [Workflow receipts](internal/web/workflow_papers.go) retain
+validated units for safe retries. The [browser](frontend/src/lib/site/workflowTransport.ts)
+recovers an interrupted submission by looking up the existing job for the account
+and request slot. Polling resumes by job ID.
+
+[Tutor reservations](internal/web/tutor_budget.go) use the account's rolling
+24-hour token and request counters. All missing parts of a batch enter the same
+revision-checked write. After reserving input space, the server divides the
+remaining output budget equally and caps each request at 100,000 tokens. A
+rejected batch writes no reservations. A single settlement replaces estimates
+with reported usage and retains reservations for unknown outcomes.
+
+The [listening player](frontend/src/lib/components/site/ListeningPlayer.tsx)
+uses recording metadata for cloud audio. Its [browser timeline](frontend/src/lib/site/listeningTime.ts)
+estimates the duration before playback and measures complete sentences at
+normal speed, excluding pauses. The answer timer runs independently.
 
 ## 5. Data compatibility and testing
 

@@ -1,3 +1,5 @@
+import QuestionActions from '../../components/site/QuestionActions';
+import type { MockPractice } from './pages/mockPractice';
 import { intersectsMark, selectionRanges, toggleRanges, type ReadingMark } from '../../site/readingMarks';
 import {localeStore as language} from '../../i18n'
 import * as View from '../../react/view';
@@ -12,7 +14,7 @@ import { navigate, routeStore } from '../../router';
 import { paperLabel, questionHint } from '../../i18n/paperLabels';
 import { examText as e } from '../../i18n/exam';
 import { validWordRange } from '../../site/paperWorkflow';
-import { confirmSubmission, matchesAnswer, samplePractice } from '../../site/examReview';
+import { confirmSubmission, instructionText, matchesAnswer, samplePractice } from '../../site/examReview';
 import PaperOptions from '../../components/site/PaperOptions';
 import { missingVocabulary, preparePaperConfig } from '../../site/paperOptions';
 import WorkflowPipelineBar from '../../components/site/WorkflowPipelineBar';
@@ -21,9 +23,10 @@ import PracticeBottomBar from '../../components/site/PracticeBottomBar';
 import ExamMarkedText, { targetWords } from '../../components/site/ExamMarkedText';
 import MatchingLetterGrid from '../../components/site/MatchingLetterGrid';
 import type { ExtendedSiteState, ReadingQuestionType } from '../../site/types';
-type ViewProps = { paperJobs?: PaperJob[]; ext: ExtendedSiteState; initialTab?: 'practice' | 'config' };
+type ViewProps = { mock?: MockPractice; paperJobs?: PaperJob[]; ext: ExtendedSiteState; initialTab?: 'practice' | 'config' };
 const ReadingModule = View.component<ViewProps>(function ReadingModule(__input) {
   const ext = View.prop(__input, 'ext');
+  const mock = View.prop(__input, 'mock');
   const paperJobs = View.prop(__input, 'paperJobs', () => []);
   const pending = View.computed(() => paperJobs.value.find((job) =>
     'questionType' in job.config && activeRun(job.id),
@@ -34,10 +37,11 @@ const ReadingModule = View.component<ViewProps>(function ReadingModule(__input) 
 
   const isPractice = View.computed(() => initialTab.value === 'practice');
   const query = View.computed(() => routeStore.value.query);
-  const parts = View.computed(() => practiceParts(ext.value.readingPassages, query.value));
+  const parts = View.computed(() => mock.value?.reading ?? practiceParts(ext.value.readingPassages, query.value));
+  const answers = View.computed(() => mock.value?.answers ?? ext.value.readingAnswers);
   const report = View.computed(() => practicePath('/reading/result', query.value));
 
-  const activePassageIdx = View.state(0);
+  const activePassageIdx = View.state(mock.value?.part.selected ?? 0);
   const passage = View.computed(() => parts.value[activePassageIdx.value] ?? parts.value[0]);
   const clockTarget = View.state<HTMLSpanElement>();
   const timer = View.state<{ flushTimer(): void }>();
@@ -76,6 +80,7 @@ const ReadingModule = View.component<ViewProps>(function ReadingModule(__input) 
   function switchPassage(index: number) {
     timer.value?.flushTimer();
     activePassageIdx.value = index;
+    if (mock.value) mock.value.part.selected = index;
     selection.value = '';
     void tick().then(() => {
       article.value?.scrollTo(0, 0);
@@ -89,7 +94,8 @@ const ReadingModule = View.component<ViewProps>(function ReadingModule(__input) 
   });
 
   async function submitPaper() {
-    if (!confirmSubmission(parts.value, ext.value.readingAnswers, e.value.confirm)) return;
+    if (mock.value) return mock.value.end('submit');
+    if (!confirmSubmission(parts.value, answers.value, e.value.confirm)) return;
     for (const part of parts.value) part.submitted = true;
     await tick();
     navigate(report.value);
@@ -101,13 +107,17 @@ const ReadingModule = View.component<ViewProps>(function ReadingModule(__input) 
   // Auto-locate the passage containing the requested questionType when arriving from config
   View.watch(() => {
     const reqType = query.value.type ?? '';
-    if (!isPractice.value || !reqType || reqType === lastAutoType.value) return;
+    if (mock.value || !isPractice.value || !reqType || reqType === lastAutoType.value) return;
     const hitIdx = parts.value.findIndex((p) => p.questions.some((q) => q.type === reqType));
     if (hitIdx >= 0) activePassageIdx.value = hitIdx;
     lastAutoType.value = reqType;
   });
 
-  const highlights = View.computed(() => (passage.value ? (ext.value.readingHighlights[passage.value.id] ?? []) : []));
+  // Built-in papers may reuse passage IDs in separate exam attempts.
+  const markKey = View.computed(() => mock.value
+    ? 'mock:' + mock.value.examId + ':' + activePassageIdx.value
+    : passage.value?.id ?? '');
+  const highlights = View.computed(() => (passage.value ? (ext.value.readingHighlights[markKey.value] ?? []) : []));
 
   const backTarget = View.computed(() => {
     if (query.value.mockId)
@@ -166,7 +176,7 @@ const ReadingModule = View.component<ViewProps>(function ReadingModule(__input) 
     return idx >= 0 ? String.fromCharCode(65 + idx) : '';
   }
 
-  const underlines = View.computed(() => ext.value.readingUnderlines?.[passage.value?.id ?? ''] ?? []);
+  const underlines = View.computed(() => ext.value.readingUnderlines?.[markKey.value] ?? []);
   const zhReading = View.computed(() => language.value.startsWith('zh'));
   function hasMark(range: Range) {
     if (!article.value) return false;
@@ -179,7 +189,7 @@ const ReadingModule = View.component<ViewProps>(function ReadingModule(__input) 
     if (!passage.value || !article.value || !selected) return false;
     const ranges = selectionRanges(article.value, selected);
     if (!ranges.length) return false;
-    const key = passage.value.id;
+    const key = markKey.value;
     if (kind === 'line') {
       ext.value.readingUnderlines = {
         ...ext.value.readingUnderlines,
@@ -195,13 +205,13 @@ const ReadingModule = View.component<ViewProps>(function ReadingModule(__input) 
 
   function clearHighlights() {
     if (!passage.value) return;
-    ext.value.readingHighlights[passage.value.id] = [];
-    if (ext.value.readingUnderlines) delete ext.value.readingUnderlines[passage.value.id];
+    ext.value.readingHighlights[markKey.value] = [];
+    if (ext.value.readingUnderlines) delete ext.value.readingUnderlines[markKey.value];
   }
 
   function removeHighlight(snippet: ReadingMark) {
     if (!passage.value) return;
-    ext.value.readingHighlights[passage.value.id] = highlights.value.filter((mark) => mark !== snippet);
+    ext.value.readingHighlights[markKey.value] = highlights.value.filter((mark) => mark !== snippet);
   }
 
   async function startSample() {
@@ -450,7 +460,7 @@ const ReadingModule = View.component<ViewProps>(function ReadingModule(__input) 
                         {View.items(visiblePassage.questions).map((q, idx) => (
                           <View.Fragment key={View.keyFor(q.id)}>
                             {(() => {
-                              const isCorrect = matchesAnswer(q, ext.value.readingAnswers[q.id]);
+                              const isCorrect = matchesAnswer(q, answers.value[q.id]);
                               return (
                                 <div
                                   id={`rd-card-${q.id}`}
@@ -467,7 +477,11 @@ const ReadingModule = View.component<ViewProps>(function ReadingModule(__input) 
                                       {' · '}
                                       {paperLabel(q.type)}
  </span>
- <details><summary>{zhReading.value?'题型讲解':'How to answer'}</summary><p className="site-note">{questionHint(q.type)}</p></details>
+                                    <details>
+                                      <summary>{e.value.howToAnswer}</summary>
+                                      <p className="site-note">{questionHint(q.type)}</p>
+                                    </details>
+                                    {!visiblePassage.submitted && <QuestionActions mock={mock.value} id={q.id} answers={answers.value} />}
                                     {visiblePassage.submitted && q.answer ? (
                                       <span
                                         className={View.classes(
@@ -486,10 +500,10 @@ const ReadingModule = View.component<ViewProps>(function ReadingModule(__input) 
                                       className={View.classes('site-note', 'view-readingmodule')}
                                       style={View.style('white-space:pre-line')}
                                     >
-                                      {q.instructions}
+                                      {instructionText(q.instructions)}
                                     </p>
                                   ) : null}
-                                  {!q.options && hasInlineBlank(q.prompt) ? (
+                                  {!q.options?.length && hasInlineBlank(q.prompt) ? (
                                     (() => {
                                       const [before, after] = splitBlank(q.prompt);
                                       return (
@@ -500,11 +514,11 @@ const ReadingModule = View.component<ViewProps>(function ReadingModule(__input) 
                                             aria-label={s.value.inlineBlankAria.replace('{n}', String(idx + 1))}
                                             placeholder={s.value.answerPlaceholder}
                                             className={View.classes('blank-inp', 'view-readingmodule')}
-                                            value={ext.value.readingAnswers[q.id] ?? ''}
+                                            value={answers.value[q.id] ?? ''}
                                             onInput={(__event) => {
-                                              ext.value.readingAnswers[q.id] = View.inputValue(
+                                              answers.value[q.id] = View.inputValue(
                                                 __event.currentTarget,
-                                                ext.value.readingAnswers[q.id],
+                                                answers.value[q.id],
                                               );
                                             }}
                                           />{' '}
@@ -546,10 +560,10 @@ const ReadingModule = View.component<ViewProps>(function ReadingModule(__input) 
                                             rows={[{ id: q.id, label: `Q${q.number ?? idx + 1}` }]}
                                             letters={letters}
                                             getAnswer={() =>
-                                              currentMatrixLetter(q.options!, ext.value.readingAnswers[q.id] ?? '')
+                                              currentMatrixLetter(q.options!, answers.value[q.id] ?? '')
                                             }
                                             onAnswer={(id, letter) => {
-                                              ext.value.readingAnswers[id] = resolveMatrixChoice(q.options!, letter);
+                                              answers.value[id] = resolveMatrixChoice(q.options!, letter);
                                             }}
                                             reviewMode={visiblePassage.submitted}
                                             correctById={
@@ -568,11 +582,11 @@ const ReadingModule = View.component<ViewProps>(function ReadingModule(__input) 
                                           disabled={visiblePassage.submitted}
                                           aria-label={q.prompt}
                                           className={View.classes('inline-inp', 'view-readingmodule')}
-                                          value={ext.value.readingAnswers[q.id] ?? ''}
+                                          value={answers.value[q.id] ?? ''}
                                           onChange={(__event) => {
-                                            ext.value.readingAnswers[q.id] = View.inputValue(
+                                            answers.value[q.id] = View.inputValue(
                                               __event.currentTarget,
-                                              ext.value.readingAnswers[q.id],
+                                              answers.value[q.id],
                                             );
                                           }}
                                         >
@@ -606,9 +620,9 @@ const ReadingModule = View.component<ViewProps>(function ReadingModule(__input) 
                                                         value={opt}
                                                         disabled={visiblePassage.submitted}
                                                         className="view-readingmodule"
-                                                        checked={ext.value.readingAnswers[q.id] === opt}
+                                                        checked={answers.value[q.id] === opt}
                                                         onChange={(__event) => {
-                                                          ext.value.readingAnswers[q.id] = opt;
+                                                          answers.value[q.id] = opt;
                                                         }}
                                                       />
                                                       <span className="view-readingmodule">{opt}</span>
@@ -624,11 +638,11 @@ const ReadingModule = View.component<ViewProps>(function ReadingModule(__input) 
                                                   disabled={visiblePassage.submitted}
                                                   placeholder={s.value.answerPlaceholder}
                                                   className={View.classes('inline-inp', 'view-readingmodule')}
-                                                  value={ext.value.readingAnswers[q.id] ?? ''}
+                                                  value={answers.value[q.id] ?? ''}
                                                   onInput={(__event) => {
-                                                    ext.value.readingAnswers[q.id] = View.inputValue(
+                                                    answers.value[q.id] = View.inputValue(
                                                       __event.currentTarget,
-                                                      ext.value.readingAnswers[q.id],
+                                                      answers.value[q.id],
                                                     );
                                                   }}
                                                 />
@@ -649,13 +663,14 @@ const ReadingModule = View.component<ViewProps>(function ReadingModule(__input) 
                   </div>
                   <PracticeBottomBar
                     parts={bottomParts.value}
-                    answeredMap={ext.value.readingAnswers}
+                    answeredMap={answers.value}
                     onSelectPart={switchPassage}
                     onJump={jumpToQuestion}
-                    onExit={() => navigate(backTarget.value.href)}
+                    onExit={() => mock.value ? mock.value.end('forfeit') : navigate(backTarget.value.href)}
+                    mock={mock.value}
                     clockTarget={clockTarget.value}
-                    onSubmit={parts.value.every((part) => part.submitted) ? () => navigate(report.value) : submitPaper}
-                    submitLabel={parts.value.every((part) => part.submitted) ? s.value.viewAttempt : s.value.submitAndReport}
+                    onSubmit={!mock.value && parts.value.every((part) => part.submitted) ? () => navigate(report.value) : submitPaper}
+                    submitLabel={!mock.value && parts.value.every((part) => part.submitted) ? s.value.viewAttempt : s.value.submitAndReport}
                     exitLabel={backTarget.value.label}
                     ref={View.refFor(__input, 'timer', (__node) => {
                       timer.value = __node;

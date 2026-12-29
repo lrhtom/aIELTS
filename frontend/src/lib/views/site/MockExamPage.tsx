@@ -679,7 +679,7 @@ const MockExamPage = View.component<ViewProps>(function MockExamPage(__input) {
                 <p role="status" className="site-panel">{m.value.confirmStart}</p>
               ) : route.value === destination.value && running.value && part.value ? (
                 <View.Fragment key={View.keyFor(part.value)}>
-                  {<MockDoingPage part={part.value} now={now.value} end={end} />}
+                  {<MockDoingPage ext={ext.value} examId={exam.value.id} part={part.value} now={now.value} end={end} />}
                 </View.Fragment>
               ) : (
                 <>

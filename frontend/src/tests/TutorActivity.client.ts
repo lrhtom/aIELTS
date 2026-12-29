@@ -13,10 +13,11 @@ afterEach(() => {
 });
 
 function start() {
-  const socket = { send: vi.fn(), close: vi.fn(), onopen: vi.fn(), onmessage: vi.fn() };
+  const socket = { readyState: 1, send: vi.fn(), close: vi.fn(), onopen: vi.fn(), onmessage: vi.fn() };
   vi.stubGlobal(
     'WebSocket',
     class {
+      static OPEN = 1;
       constructor() {
         return socket;
       }
@@ -26,7 +27,13 @@ function start() {
   const progress = vi.fn();
   const send = (frame: object) => socket.onmessage({ data: JSON.stringify(frame) });
   const controller = new AbortController();
+  const approval = vi.fn(async (_req: import('../lib/views/teacher/harness').TutorApprovalRequest) => true);
+  const sync = vi.fn(async (_database: boolean) => true);
+  const panel = vi.fn();
   const turn = runTutorTurn({
+    onSync: sync,
+    onApproval: approval,
+    onPanel: panel,
     modelId: 'test',
     text: 'Study',
     signal: controller.signal,
@@ -44,7 +51,7 @@ function start() {
   send({ id: 3, result: { turn: { id: 'turn' } } });
   const event = (method: string, fields: object) =>
     send({ method, params: { threadId: 'thread', turnId: 'turn', ...fields } });
-  return { event, activity, turn, controller, progress };
+  return { event, activity, turn, controller, progress, approval, sync, panel, send, socket };
 }
 
 it('ignores private labels and other turns, then clears activity on reply', async () => {
@@ -115,4 +122,40 @@ it('keeps retry numbers on the current turn without accepting provider detail', 
   event('turn/completed', { turn: { id: 'turn', status: 'completed' } });
   await turn;
   expect(progress.mock.lastCall![0][2].status).toBe('retried');
+});
+
+it('binds sequential effects to their exact approval and acknowledges only after syncing', async () => {
+  const { send, event, turn, approval, sync, panel, socket } = start();
+  const identity = { threadId: 'thread', turnId: 'turn' };
+  for (const [key, operation, text] of [['a', 'create_todo', 'Study'], ['b', 'generate_paper', 'both']] as const) {
+    const proof = { ...identity, approvalId: key };
+    send({ id: 10, method: 'item/approval/request', params: { ...proof, action: 'study.' + operation, summary: text, params: { text } } });
+    await vi.waitFor(() => expect(JSON.parse(socket.send.mock.lastCall![0]).result).toEqual({ ...proof, approved: true }));
+    const effect = { ...proof, effectId: key + '-result' };
+    send({ id: 12, method: 'item/effect/request', params: {
+      ...effect, operation, text, database: key === 'a', result: key === 'a' ? null : { parts: [] },
+    } });
+    await vi.waitFor(() => expect(JSON.parse(socket.send.mock.lastCall![0]).result).toEqual({ ...effect, applied: true }));
+  }
+  expect(approval).toHaveBeenCalledTimes(2);
+  expect(approval.mock.lastCall![0].calls).toBe(7);
+  expect(sync.mock.calls).toEqual([[true], [false]]);
+  expect(panel).toHaveBeenCalledTimes(1);
+  event('item/agentMessage/delta', { itemId: 'answer', delta: 'Done' });
+  event('turn/completed', { turn: { id: 'turn', status: 'completed' } });
+  await expect(turn).resolves.toBe('Done');
+});
+
+it('rejects substituted content following a valid approval', async () => {
+  const { send, turn, sync, socket } = start();
+  const proof = { threadId: 'thread', turnId: 'turn', approvalId: 'one' };
+  send({ id: 10, method: 'item/approval/request', params: {
+    ...proof, action: 'study.create_todo', summary: 'A', params: { text: 'A' },
+  } });
+  await vi.waitFor(() => expect(JSON.parse(socket.send.mock.lastCall![0]).result?.approved).toBe(true));
+  send({ id: 12, method: 'item/effect/request', params: {
+    ...proof, operation: 'create_todo', text: 'B', effectId: 'two', database: true,
+  } });
+  await expect(turn).rejects.toThrow();
+  expect(sync).not.toHaveBeenCalled();
 });

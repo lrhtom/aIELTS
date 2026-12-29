@@ -40,3 +40,19 @@
   align-content: start;
   gap: 14px;
 }
+
+.view-writingportalflow .essay-question { font-size: 15px; line-height: 1.75; }
+.view-writingportalflow .word-progress { gap: 12px; }
+.view-writingportalflow .word-progress progress {
+  flex: 1;
+  min-width: 0;
+  height: 7px;
+  background: #edf2fa;
+  border: 0;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.view-writingportalflow .word-progress progress::-webkit-progress-bar { background: #edf2fa; }
+.view-writingportalflow .word-progress progress::-webkit-progress-value { background: #2563d9; }
+.view-writingportalflow .word-progress progress::-moz-progress-bar { background: #2563d9; }
+.view-writingportalflow .essay-actions { justify-content: space-between; }

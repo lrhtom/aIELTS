@@ -24,6 +24,8 @@ import (
 
 type tutorFrame struct {
 	Result struct {
+		EffectID   string     `json:"effectId"`
+		Applied    bool       `json:"applied"`
 		ReadID     string     `json:"readId"`
 		Data       *tutorRows `json:"data"`
 		Approved   bool       `json:"approved"`
@@ -153,8 +155,8 @@ func (s *Server) agentSocket(c *gin.Context) {
 				return
 			}
 		}
-		if init.Params.ClientInfo.Name == "aielts" && init.Params.ClientInfo.Version == "1.0.0" {
-			// Old tabs cannot answer a read challenge. Show a refresh notice before
+		if init.Params.ClientInfo.Name == "aielts" && init.Params.ClientInfo.Version != "3.1.0" {
+			// Old tabs cannot acknowledge individual operations. Show a refresh notice before
 			// sending anything to a provider, even if the old tab cannot parse new errors.
 			if rev == 0 {
 				// Keep the thread resumable after an old client stores its new remote ID.
@@ -178,6 +180,7 @@ func (s *Server) agentSocket(c *gin.Context) {
 			send(gin.H{"id": 3, "error": gin.H{"code": -32001, "message": "Model selection unavailable"}})
 			return
 		}
+		previousCompacted := window.Compacted
 		promptTokens, err := window.Prepare(model.Name, input.Text)
 		if err != nil {
 			send(gin.H{"id": 3, "error": gin.H{"code": -32002, "message": "Tutor input too long"}})
@@ -200,7 +203,7 @@ func (s *Server) agentSocket(c *gin.Context) {
 			defer cancel()
 			for {
 				response, e := read()
-				if e != nil || response.Method != "" || (response.ID != 10 && response.ID != 11) || response.Result.ThreadID != id || response.Result.TurnID != turn {
+				if e != nil || response.Method != "" || (response.ID != 10 && response.ID != 11 && response.ID != 12) || response.Result.ThreadID != id || response.Result.TurnID != turn {
 					return
 				}
 				select {
@@ -220,6 +223,9 @@ func (s *Server) agentSocket(c *gin.Context) {
 				"threadId": id, "turnId": turn, "phase": phase, "subject": subject,
 			}})
 		}
+		if window.Compacted > previousCompacted {
+			activity("organizing", "chats")
+		}
 		var operation ielts.TutorReply
 		report := func(proposal ielts.TutorReply) bool {
 			operation = proposal
@@ -230,24 +236,30 @@ func (s *Server) agentSocket(c *gin.Context) {
 				"threadId": id, "turnId": turn, "phase": "retrying", "subject": tutorSubject(operation), "retry": n,
 			}})
 		}}
+		mockSets := requestedMockSets(input.Text)
+		var approvedID string
 		approve := func(proposal ielts.TutorReply) (bool, error) {
 			if !stillActive() {
 				return false, context.Canceled
 			}
-			action := proposal.Action
-			if proposal.Operation != "" {
-				action = "study." + proposal.Operation
+			approvedID = ""
+			if proposal.Operation == "generate_paper" && proposal.Text == "mock" {
+				proposal = mockProposal(max(1, mockSets))
 			}
+			action := proposal.ApprovalAction()
 			challenge := uuid.NewString()
 			if !send(gin.H{"id": 10, "method": "item/approval/request", "params": gin.H{"threadId": id, "turnId": turn, "approvalId": challenge, "action": action, "afterRead": attempts.count > 0, "summary": proposal.Text, "params": gin.H{"text": proposal.Text}}}) {
 				return false, context.Canceled
 			}
 			select {
 			case reply := <-responses:
-				if reply.ID != 10 || reply.Result.ApprovalID != challenge || reply.Result.Data != nil || reply.Result.ReadID != "" || !stillActive() {
+				if reply.ID != 10 || reply.Result.ApprovalID != challenge || reply.Result.Data != nil || reply.Result.ReadID != "" || reply.Result.EffectID != "" || reply.Result.Applied || !stillActive() {
 					return false, errTutorDenied
 				}
 				s.logger.Info("tutor proposal decision", "user_id", user.ID, "turn", turn, "tool", proposal.Action, "approved", reply.Result.Approved)
+				if reply.Result.Approved {
+					approvedID = challenge
+				}
 				return reply.Result.Approved, nil
 			case <-ctx.Done():
 				return false, ctx.Err()
@@ -276,7 +288,8 @@ func (s *Server) agentSocket(c *gin.Context) {
 				return nil
 			}
 		}
-		agent := tutorAgent{attempts: &attempts, approve: approve}
+		dbTools := tutorDatabase{server: s, owner: user.ID, thread: id, request: f.Params.RequestID, active: stillActive}
+		agent := tutorAgent{attempts: &attempts, approve: approve, fit: window.FitTrace}
 		agent.lookup = func(proposal ielts.TutorReply) (result any, failure error) {
 			defer func() {
 				if failure != nil && ctx.Err() == nil {
@@ -297,6 +310,9 @@ func (s *Server) agentSocket(c *gin.Context) {
 			case ielts.TutorSearch:
 				return tutorWebSearch(ctx, proposal.Text)
 			}
+			if learningQueries[proposal.Operation] != nil {
+				return dbTools.query(ctx, proposal, fullPlanRequest.MatchString(input.Text))
+			}
 			if !proposal.LocalRead() {
 				return nil, errTutorDenied
 			}
@@ -307,7 +323,7 @@ func (s *Server) agentSocket(c *gin.Context) {
 			select {
 			case response := <-responses:
 				result := response.Result
-				if response.ID != 11 || result.ReadID != challenge || result.ApprovalID != "" || result.Approved || result.Data == nil || !result.Data.validFor(proposal.Operation) || !stillActive() {
+				if response.ID != 11 || result.ReadID != challenge || result.Applied || result.EffectID != "" || result.ApprovalID != "" || result.Approved || result.Data == nil || !result.Data.validFor(proposal.Operation) || !stillActive() {
 					return nil, errTutorDenied
 				}
 				return *result.Data, nil
@@ -315,10 +331,89 @@ func (s *Server) agentSocket(c *gin.Context) {
 				return nil, ctx.Err()
 			}
 		}
-		mockSets := requestedMockSets(input.Text)
+		// Persist learning changes before reporting success. Workflow results
+		// use the site's normal validated material parser and sync acknowledgement.
+		var background *store.TutorMailbox
+		agent.apply = func(step ielts.TutorReply) (status string, failure error) {
+			defer func() {
+				if failure != nil && ctx.Err() == nil {
+					activity("failed", tutorSubject(step))
+				}
+			}()
+			if !stillActive() || approvedID == "" {
+				return "", errTutorDenied
+			}
+			proof := approvedID
+			approvedID = ""
+			op := strings.TrimPrefix(step.ApprovalAction(), "study.")
+			operation = step
+			if op == "generate_paper" && step.Text == "mock" {
+				if background != nil || !activity("planning", "mock") {
+					return "", errTutorDenied
+				}
+				var answer string
+				background, answer = s.planBackground(ctx, user.ID, session.ID, id, turn, input.Text, settings.Selected, model)
+				if background == nil {
+					return "", errTutorBusy
+				}
+				setupMockSets(background, max(1, mockSets))
+				return answer, nil
+			}
+			var result gin.H
+			database := false
+			switch {
+			case step.Action == ielts.TutorWorkflow:
+				progress := func(phase string) bool { return activity(phase, tutorSubject(step)) }
+				if !progress("checking") {
+					return "", context.Canceled
+				}
+				result, failure = s.tutorWorkflow(ctx, c, model, step, &attempts, progress)
+				if failure != nil {
+					return "", failure
+				}
+			case op == "create_mock_exam":
+				if !report(step) {
+					return "", context.Canceled
+				}
+			default:
+				if !report(step) {
+					return "", context.Canceled
+				}
+				if e := attempts.retry(ctx, func() error { return dbTools.apply(ctx, step) }); e != nil {
+					return "", e
+				}
+				database = true
+			}
+			challenge := uuid.NewString()
+			if !stillActive() || !send(gin.H{"id": 12, "method": "item/effect/request", "params": gin.H{
+				"threadId": id, "turnId": turn, "approvalId": proof, "effectId": challenge,
+				"operation": op, "text": step.Text, "database": database, "result": result,
+			}}) {
+				return "", context.Canceled
+			}
+			select {
+			case response := <-responses:
+				r := response.Result
+				if response.ID != 12 || r.ApprovalID != proof || r.EffectID != challenge || r.ReadID != "" || r.Data != nil || r.Approved || !stillActive() {
+					return "", errTutorDenied
+				}
+				if !r.Applied {
+					if database {
+						return "已写入，等待页面同步。 / Saved, refresh pending.", nil
+					}
+					return "", errTutorSync
+				}
+				if result != nil {
+					return "已生成并保存。 / Result saved.", nil
+				}
+				return "已保存。 / Saved.", nil
+			case <-ctx.Done():
+				return "", ctx.Err()
+			}
+		}
 		first := true
 		agent.decide = func(trace ielts.TutorTrace, prompt int) (ielts.TutorReply, error) {
-			if first && mockSets > 0 {
+			if first && mockSets > 0 && simpleExamOrder.MatchString(strings.TrimSpace(input.Text)) {
 				// A bounded batch needs a single learner approval, not competing
 				// paid tool proposals. No provider call is needed to build the preview.
 				first = false
@@ -348,7 +443,7 @@ func (s *Server) agentSocket(c *gin.Context) {
 			}
 			first = false
 			track := s.measureRequest(c, requestID, user.ID, "tutor", &model)
-			step, e := model.TutorStep(ctx, window.Messages, trace, delta)
+			step, e := model.TutorStep(ctx, window.PromptMessages(), trace, delta)
 			settleTutorUsage(settle, *model.Tokens, e)
 			if e != ielts.ErrUnavailable {
 				track(e)
@@ -366,7 +461,14 @@ func (s *Server) agentSocket(c *gin.Context) {
 		}
 		answer := proposal.Answer
 		var panel gin.H
-		var background *store.TutorMailbox
+		if background != nil {
+			panel = gin.H{"operation": "long_task", "text": turn}
+			if attempts.count > 1 && strings.TrimSpace(answer) != "" && answer != queuedReply {
+				panel["preface"] = answer
+			}
+			answer = queuedReply
+			proposal.Action = ""
+		}
 		switch proposal.Action {
 		case "", ielts.TutorPanel:
 			if !report(proposal) {
@@ -390,7 +492,10 @@ func (s *Server) agentSocket(c *gin.Context) {
 				break
 			}
 			panel = gin.H{"operation": proposal.Operation, "text": proposal.Text}
-		case ielts.TutorSaveNote, ielts.TutorCreateTodo, ielts.TutorSaveWord, ielts.TutorCard, ielts.TutorPlan, ielts.TutorWorkflow, ielts.TutorApproval:
+		case ielts.TutorApproval:
+			if proposal.Operation != mockOperation || mockSets == 0 {
+				return
+			}
 			approved, e := approve(proposal)
 			if e != nil {
 				return
@@ -409,30 +514,6 @@ func (s *Server) agentSocket(c *gin.Context) {
 				} else if !activity("failed", "mock") {
 					return
 				}
-			} else if proposal.Action == ielts.TutorWorkflow {
-				operation = proposal
-				status := func(phase string) bool { return activity(phase, tutorSubject(proposal)) }
-				if !status("checking") {
-					return
-				}
-				result, e := s.tutorWorkflow(ctx, c, model, proposal, &attempts, status)
-				if e != nil {
-					if !activity("failed", tutorSubject(proposal)) {
-						return
-					}
-					answer = attempts.message(e)
-				} else {
-					panel = gin.H{"operation": proposal.Operation, "approved": true, "result": result}
-				}
-			} else {
-				if !report(proposal) {
-					return
-				}
-				op := proposal.Operation
-				if op == "" {
-					op = strings.TrimPrefix(proposal.Action, "study.")
-				}
-				panel = gin.H{"operation": op, "approved": true, "text": proposal.Text}
 			}
 		default:
 			return
@@ -440,7 +521,11 @@ func (s *Server) agentSocket(c *gin.Context) {
 		if !stillActive() || ctx.Err() != nil {
 			return
 		}
-		usedTokens := window.Finish(answer, promptTokens, *model.Tokens)
+		storedAnswer := answer
+		if preface, ok := panel["preface"].(string); ok {
+			storedAnswer = preface + "\n\n" + queuedReply
+		}
+		usedTokens := window.Finish(storedAnswer, promptTokens, *model.Tokens)
 		data, err := json.Marshal(window)
 		if err != nil {
 			return
@@ -470,7 +555,7 @@ func (s *Server) agentSocket(c *gin.Context) {
 			"threadId": id, "turn": gin.H{"id": turn, "status": "completed"},
 			"panel": panel,
 			"context": gin.H{
-				"messages": len(window.Messages), "limit": ielts.TutorContextLimit,
+				"messages": len(window.Messages), "compacted": window.Compacted, "limit": ielts.TutorContextLimit,
 				"totalTokens": usedTokens, "estimated": window.Reported == 0, "truncated": proposal.Truncated,
 			},
 		}})

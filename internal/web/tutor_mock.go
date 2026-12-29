@@ -22,6 +22,10 @@ var mockQuantity = regexp.MustCompile(`(?i)([0-9]+|[一二两三四五六七八�
 var mockIntent = regexp.MustCompile(`(?i)创建|生成|出题|出[一二两三四五六七八九十0-9]|做[一二两三四五六七八九十0-9]|帮我出|给我|准备|安排|\b(?:create|make|generate|prepare)\b`)
 var mockScope = regexp.MustCompile(`(?i)模考|模拟考|模拟卷|模拟试|听说读写|听读写说|四科|全科|mock\s+(?:exams?|tests?)|full\s+(?:ielts|tests?)`)
 
+// Only bypass the model for a plain exam order. A composite sentence
+// must reach the agent even if it contains an explicit exam quantity.
+var simpleExamOrder = regexp.MustCompile(`(?i)^(?:(?:请|帮我|给我|你|一下|创建|生成|出|做|准备|安排|雅思|完整|全套|模拟考试|模拟卷|模拟试题|模考|听说读写|听读写说|四科|全科|套|份|题|试卷|[0-9一二两三四五六七八九十]|[ +，,。！!])|(?:please|create|make|generate|prepare|ielts|sets?|full|complete|mock|tests?|exams?))+$`)
+
 // Only an explicit, bounded learner request may propose this fixed sequence.
 // This does not authorize any provider work. A separate approval is mandatory.
 func requestedMockSets(question string) int {
@@ -60,8 +64,8 @@ func requestedMockSets(question string) int {
 var mockStages = []string{"听力 · 40 题", "阅读 · 40 题", "写作 · Task 1", "写作 · Task 2", "口语 · Part 1", "口语 · Part 2", "口语 · Part 3", "组卷并保存"}
 
 func mockProposal(n int) ielts.TutorReply {
-	calls := n * (len(mockStages) - 1)
-	preview := fmt.Sprintf("%d 套完整雅思模考 · 共 %d 次生成，可能产生费用。\n每套包含听力 40 题、阅读 40 题、写作 Task 1 和 Task 2、口语 10 + 1 + 6 题。每套完成后自动存入模拟考试。\n%d complete IELTS mock exams · %d generation requests. Charges may apply.", n, calls, n, calls)
+	calls := n * 12
+	preview := fmt.Sprintf("%d 套完整雅思模考 · 共 %d 次生成，可能产生费用。\n每套包含听力 4 部分 40 题、阅读 3 篇 40 题、写作 Task 1 和 Task 2、口语 10 + 1 + 6 题。每套完成后自动存入模拟考试。\n%d complete IELTS mock exams · %d generation requests. Charges may apply.", n, calls, n, calls)
 	return ielts.TutorReply{Action: ielts.TutorApproval, Operation: mockOperation, Text: preview}
 }
 
@@ -117,30 +121,44 @@ func (s *Server) generateMockPart(ctx context.Context, box *store.TutorMailbox, 
 	task := box.Current
 	index, stage := task.SavedSets, len(box.MockParts)
 	in := mockInput(index, stage)
+	// A legacy checkpoint can already have the listening paper.
+	paired := stage == 0
+	if paired {
+		in = pairedPapers(in, mockInput(index, 1))
+	}
 	slot := fmt.Sprintf("tutor-%s-%d-%d", task.ID, index, stage)
-	job, err := s.claimWorkflow(ctx, box.UserID, "generate", model, in, slot, func() bool { return s.taskLeaseValid(ctx, box) })
+	job, err := s.claimWorkflow(ctx, box.UserID, "generate", model, in, slot, func([]ielts.PaperPart) bool { return s.taskLeaseValid(ctx, box) })
 	if err != nil {
 		settle(1)
+		if errors.Is(err, ielts.ErrUnknownDelivery) {
+			return "unknown"
+		}
 		if errors.Is(err, errTutorDenied) {
 			return "access"
 		}
 		return "temporary"
 	}
 	var result ielts.Output
-	if job.claimed {
+	if job.claimed && ielts.IsPaper("generate", in) {
+		authorize := func() bool { return s.taskLeaseValid(ctx, box) }
+		result, err = s.executeClaim(ctx, job, "generate", model, in, nil, authorize)
+	} else if job.claimed {
 		track := s.recordModelRequest(ctx, callID, box.UserID, "generate", &model)
 		result, err = s.executeWorkflow(ctx, job, "generate", model, in, track)
 		if errors.Is(err, ielts.ErrNotSent) || errors.Is(err, ielts.ProviderStatus(429)) {
 			settle(1)
 			return "temporary"
 		}
-		settle(*model.Tokens)
+		settleTutorUsage(settle, *model.Tokens, err)
 	} else {
 		settle(1)
 		result, err = s.awaitWorkflow(ctx, box.UserID, job)
 	}
 	if ctx.Err() != nil {
 		return "interrupted"
+	}
+	if problem := tutorBudgetProblem(err); problem != "" {
+		return problem
 	}
 	if err != nil {
 		var status ielts.ProviderStatus
@@ -157,6 +175,18 @@ func (s *Server) generateMockPart(ctx context.Context, box *store.TutorMailbox, 
 	}
 	if !s.taskLeaseValid(ctx, box) {
 		return "access"
+	}
+	if paired {
+		if len(result.Parts) != 7 {
+			return "format"
+		}
+		listening, err := json.Marshal(ielts.Output{Parts: result.Parts[:4]})
+		if err != nil {
+			return "format"
+		}
+		box.MockParts = append(box.MockParts, listening)
+		task.Outputs = append(task.Outputs, task.Steps[len(task.Outputs)]+" ✓")
+		result.Parts = result.Parts[4:]
 	}
 	raw, err := json.Marshal(result)
 	if err != nil {

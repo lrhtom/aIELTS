@@ -20,6 +20,7 @@ export const destinations = new Map([
   ['study.create_flashcards', '/vocabulary/custom-cards'],
   ['study.add_to_mistakes', '/vocabulary'],
   ['study.save_memory', '/teacher'],
+  ['study.generate_paper', '/practice/ai/bank'],
   ['study.generate_practice', '/practice/ai/bank'],
   ['study.assess_writing', '/practice/ai/writing'],
   ['study.assess_speaking', '/practice/ai/speaking'],

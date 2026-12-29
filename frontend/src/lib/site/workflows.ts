@@ -1,4 +1,4 @@
-import { sessionFetch } from '../api/session-fetch';
+import { submitWorkflow } from './workflowTransport';
 import type { Exercise, Skill } from '../views/teacher/study';
 import { allowModelRequest } from './consent';
 import { get } from '../react/store';
@@ -58,7 +58,7 @@ function setStage(meta: WorkflowRunMeta, id: WorkflowStageId, status: WorkflowSt
 export async function runDeterministicWorkflow<TInput, TOutput>(
   options: WorkflowOptions<TInput, TOutput>,
 ): Promise<WorkflowResult<TOutput>> {
-  const maxRetries = Math.min(Math.max(options.maxRetries ?? 1, 0), 2);
+  const maxRetries = Math.min(Math.max(options.maxRetries ?? 1, 0), 10);
   let meta: WorkflowRunMeta = {
     workflowId: options.workflowId,
     endpoint: options.endpoint,
@@ -112,31 +112,9 @@ export async function runDeterministicWorkflow<TInput, TOutput>(
 
     let response: Response;
     try {
-      const headers = new Headers({ 'Content-Type': 'application/json' });
-      if (options.csrfToken) headers.set('X-CSRF-Token', options.csrfToken);
-      if(owner)headers.set('X-Workflow-Owner',owner)
- headers.set('Prefer','respond-async')
- if(options.jobId)headers.set('X-Workflow-Slot',options.jobId)
- response = await sessionFetch(options.endpoint, {
-        method: 'POST',
-        headers,
-        signal: options.signal,
-        credentials: 'same-origin',
-        mode: 'same-origin',
-        redirect: 'error',
-        body: JSON.stringify(payload),
-      });
- // An interrupted tab can rejoin the same request by submitting its saved slot.
- while(response.status===202){
- const {job}=await response.json()
- if(typeof job!=='string'|| !/^[a-f0-9]{64}$/.test(job))throw Error('Invalid job')
- await new Promise<void>(resolve=>setTimeout(resolve,1500))
- options.signal.throwIfAborted()
- if(owner!==get(authStore).user?.id)throw Error('Account changed')
- response=await sessionFetch('/api/v1/workflows/jobs/'+job,{credentials:'same-origin',mode:'same-origin',cache:'no-store',redirect:'error',signal:options.signal})
- }
- if(owner!==get(authStore).user?.id)throw Error('Account changed')
- 
+      response = await submitWorkflow(
+        options.endpoint, payload, owner, options.csrfToken, options.signal, options.jobId,
+      );
     } catch {
       lastError = options.signal.aborted ? 'Cancelled' : 'Network unavailable';
       meta = setStage(meta, 'invoke', 'error', lastError);
@@ -146,7 +124,10 @@ export async function runDeterministicWorkflow<TInput, TOutput>(
     }
 
     if (!response.ok) {
-      lastError = `HTTP ${response.status}`;
+      const state = response.headers.get('X-Workflow-State');
+      lastError = state === 'expired' || state === 'uncertain' ? 'Delivery uncertain'
+        : response.headers.get('X-Retry-Safe') === 'true' && payload.mode === 'paper' ? 'Invalid paper'
+        : `HTTP ${response.status}`;
       meta = setStage(meta, 'invoke', 'error', lastError);
       emit();
       if (response.headers.get('X-Retry-Safe') !== 'true') break;

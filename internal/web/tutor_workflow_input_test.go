@@ -31,7 +31,7 @@ func TestIELTSTutorJoinsWorkflow(t *testing.T) {
 	ctx := t.Context()
 	in := ielts.WorkflowInput{Skill: "reading", Topic: "Forests"}
 	model := ielts.Model{Name: "fixture"}
-	first, err := s.claimWorkflow(ctx, uid, "generate", model, in, "", func() bool { return true })
+	first, err := s.claimWorkflow(ctx, uid, "generate", model, in, "", func([]ielts.PaperPart) bool { return true })
 	if err != nil || !first.claimed {
 		t.Fatal("first claim", err)
 	}
@@ -39,7 +39,7 @@ func TestIELTSTutorJoinsWorkflow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := s.claimWorkflow(ctx, uid, op, model, request, "", func() bool { t.Fatal("duplicate authorization"); return false })
+	second, err := s.claimWorkflow(ctx, uid, op, model, request, "", func([]ielts.PaperPart) bool { t.Fatal("duplicate authorization"); return false })
 	if err != nil || second.claimed || second.key != first.key || second.ticket.State != 202 {
 		t.Fatal("did not join current workflow", err)
 	}

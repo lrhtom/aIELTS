@@ -22,15 +22,15 @@ type tutorCall struct {
 	id, name, args, reasoning string
 }
 
-// Validate all calls before dispatch. A batch is either read-only or a set
-// of local study edits subject to a single explicit approval.
+// Validate the complete list before dispatch. Preserve order and provider IDs.
+// Only homogeneous study edits share an atomic preview and approval.
 func parseTutorCalls(calls []tutorCall, answer, reasoning string) (TutorReply, error) {
 	if len(calls) == 0 || len(calls) > MaxTutorCalls {
 		return TutorReply{}, ErrTutorBatch
 	}
 	var first TutorReply
 	var edits []tutorEdit
-	editing := len(calls) > 1 && calls[0].name == "study_edit"
+	editing := len(calls) > 1
 	seen := map[tutorEdit]bool{}
 	ids := map[string]bool{}
 	for index, call := range calls {
@@ -38,22 +38,18 @@ func parseTutorCalls(calls []tutorCall, answer, reasoning string) (TutorReply, e
 		if err != nil || ids[reply.call.id] {
 			return TutorReply{}, ErrTutorBatch
 		}
-		if editing {
-			if call.name != "study_edit" {
-				return TutorReply{}, ErrTutorBatch
-			}
-			action := reply.Action
-			if action == TutorApproval {
-				action = "study." + reply.Operation
-			}
-			edit := tutorEdit{Action: action, Text: reply.Text}
+		editing = editing && call.name == "study_edit"
+		if len(calls) > 1 && !reply.ReadOnly() && !reply.NeedsApproval() {
+			// UI-only responses and background planning must be terminal.
+			return TutorReply{}, ErrTutorBatch
+		}
+		if !reply.ReadOnly() {
+			edit := tutorEdit{Action: reply.ApprovalAction(), Text: reply.Text}
 			if seen[edit] {
 				return TutorReply{}, ErrTutorBatch
 			}
 			seen[edit] = true
 			edits = append(edits, edit)
-		} else if len(calls) > 1 && !reply.ReadOnly() {
-			return TutorReply{}, ErrTutorBatch
 		}
 		if len(calls) > 1 {
 			safe, e := publicReply(reply, nil)
@@ -75,11 +71,24 @@ func parseTutorCalls(calls []tutorCall, answer, reasoning string) (TutorReply, e
 		if err != nil || len(data) > 32768 {
 			return TutorReply{}, ErrTutorBatch
 		}
-		return TutorReply{Action: TutorApproval, Operation: "batch", Text: string(data), Answer: "✓", Related: first.Related}, nil
+		return TutorReply{call: first.call, Action: TutorApproval, Operation: "batch", Text: string(data), Answer: "✓", Related: first.Related}, nil
 	}
 	return first, nil
 }
 
+func (r TutorReply) ApprovalAction() string {
+	if r.Operation != "" {
+		return "study." + r.Operation
+	}
+	return r.Action
+}
+func (r TutorReply) NeedsApproval() bool {
+	switch r.Action {
+	case TutorApproval, TutorWorkflow, TutorSearch, TutorSaveNote, TutorCreateTodo, TutorSaveWord, TutorCard, TutorPlan:
+		return true
+	}
+	return false
+}
 func (r TutorReply) ReadOnly() bool {
 	switch r.Action {
 	case TutorBalance, TutorTransactions, TutorDue, TutorEvidence:
@@ -148,7 +157,10 @@ func (t *TutorTrace) ObserveBatch(r TutorReply, values []any) (int, error) {
 		// Compatibility with older JSON-only endpoints.
 		name := r.Operation
 		if name == "" {
-			name = r.Action
+			name = strings.TrimPrefix(r.Action, "study.")
+			if name == "draft_plan" {
+				name = "create_study_plan"
+			}
 		}
 		fields := map[string]string{"operation": name}
 		if r.Text != "" {

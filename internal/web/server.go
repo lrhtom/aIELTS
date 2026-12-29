@@ -355,6 +355,7 @@ func New(addr string, deps Deps) (*Server, error) {
 		profile.POST("/wallet", deps.Sessions.CSRFMiddleware(), s.changeWallet)
 		profile.PUT("/study", deps.Sessions.CSRFMiddleware(), s.studyPut)
 		profile.GET("/workflows/jobs/:key", s.workflowPoll)
+		profile.POST("/workflows/generate/lookup", deps.Sessions.CSRFMiddleware(), s.lookupPaperJob)
 		profile.POST("/workflows/:operation", deps.Sessions.CSRFMiddleware(), s.runWorkflow)
 		profile.GET("/agent/ws", s.agentSocket)
 		profile.GET("/agent/tasks", s.tutorTasks)

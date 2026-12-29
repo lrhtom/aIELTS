@@ -118,7 +118,7 @@ const MockAnalysisPage = View.component<ViewProps>(function MockAnalysisPage(__i
                 ) : (
                   <>
                     {visibleSection.paper ? (
-                      <MockPaperView part={visibleSection} analysis={true} />
+                      <MockPaperView part={visibleSection} />
                     ) : (
                       <>
                         <WorkflowPipelineBar meta={wfMeta.value} />

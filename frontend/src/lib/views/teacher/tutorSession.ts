@@ -130,7 +130,8 @@ export function createTutorSession() {
   );
   const contextLabel = View.computed(
     () =>
-      `${t.value.context} ${usageText.value} (${usedTokens.value.toLocaleString()} tokens) · ${generationLimit.value ? t.value.contextHint.replace('{limit}', formatTokens(generationLimit.value)) : ''}`,
+      `${t.value.context} ${usageText.value} (${usedTokens.value.toLocaleString()} tokens) · ${generationLimit.value ? t.value.contextHint.replace('{limit}', formatTokens(generationLimit.value)) : ''}` +
+      (thread.value?.context?.compacted ? ' · ' + t.value.compacted.replace('{n}', String(thread.value.context.compacted)) : ''),
   );
 
   function formatTokens(tokens: number) {
@@ -323,11 +324,19 @@ export function createTutorSession() {
       !active.signal.aborted && turns.get(id) === turn && study.threads.some((chat) => chat.id === id);
     let remoteId = current.remoteId;
     let taskId: string | undefined;
-    let outcome: { ref: StudyResult; summary: string } | undefined;
+    let preface: string | undefined;
+    const results: StudyResult[] = [];
     picker.value = mode.value = false;
     void scrollDown();
     try {
+      data.save();
+      if (!(await data.flush()) || !valid()) throw new Error('Study read');
       const reply = await runTutorTurn({
+        onSync: async (database) => {
+          if (!valid()) return false;
+          const synced = database ? await data.load() : await data.flush();
+          return synced && valid();
+        },
         threadId: current.remoteId,
         modelId: selectedModel.value.id,
         modelRevision: selection.value?.modelRevision,
@@ -355,9 +364,14 @@ export function createTutorSession() {
           if (!valid()) return;
           if (request.operation === 'long_task') {
             taskId = request.text;
+            if (typeof request.preface === 'string') preface = request.preface;
             return;
           }
-          outcome = handlers.showPanel(request);
+          const outcome = handlers.showPanel(request);
+          if (outcome) {
+            results.push(outcome.ref);
+            if ('extra' in outcome && outcome.extra) results.push(...outcome.extra);
+          }
         },
         onPromptTokens: (tokens) => {
           if (valid()) turn.promptTokens.value = tokens;
@@ -381,10 +395,13 @@ export function createTutorSession() {
       });
       if (valid()) {
         current.remoteId = remoteId;
+        if (preface) {
+          current.messages.push({ role: 'assistant', content: preface, studyResults: results.splice(0) });
+        }
         current.messages.push({
           role: 'assistant',
-          content: outcome?.summary ?? reply,
-          studyResult: outcome?.ref,
+          content: reply,
+          studyResults: results.length ? results : undefined,
           taskId,
           steps: turn.steps.value,
         });

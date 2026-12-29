@@ -1,4 +1,5 @@
 import { onDestroy, onMount, component, prop, state, computed } from '../../react/view';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import { apiClient } from '../../api';
 import { authStore } from '../../auth';
 import { siteText as s } from '../../i18n/site';
@@ -6,6 +7,7 @@ import { examText as e } from '../../i18n/exam';
 import { speechText as speech } from '../../i18n/speechAudio';
 import { requestSpeech, validLength, voices, type SpeechVoice } from '../../site/speechAudio';
 import { elapsedTime } from '../../site/examReview';
+import { speechAt, speechTimeline } from '../../site/listeningTime';
 import './ListeningPlayer.css';
 
 const speeds = [0.75, 1, 1.25, 1.5, 2];
@@ -35,15 +37,53 @@ const ListeningPlayer = component<{ transcript: string }>(function ListeningPlay
   const warning = state('');
   const position = state(0);
   const duration = state(0);
-  const last = computed(() => local.value ? Math.max(0, sentences.value.length - 1) : duration.value);
+  const measured = state<number[]>([]);
+  const timeline = computed(() => speechTimeline(sentences.value, measured.value));
+  const last = computed(() => duration.value || timeline.value.duration);
+  const estimated = computed(() => local.value
+    ? sentences.value.some((_, i) => !measured.value[i])
+    : !duration.value);
+  const timeLabel = computed(() => {
+    const current = elapsedTime(Math.floor(position.value));
+    const total = elapsedTime(Math.max(last.value > 0 ? 1 : 0, Math.floor(last.value)));
+    return current + ' / ' + total;
+  });
+  let pulse: ReturnType<typeof setInterval> | undefined;
+  let beganAt = 0;
+  let startedAt = 0;
+  let sentenceEnd = 0;
+  let voiceReady = false;
+
+  function stopClock() {
+    if (pulse !== undefined) clearInterval(pulse);
+    pulse = undefined;
+  }
+
+  function elapsedPosition() {
+    if (pulse === undefined) return position.value;
+    return startedAt + (performance.now() - beganAt) * rate.value / 1000;
+  }
+
+  function startClock() {
+    if (!playing.value || !voiceReady || pulse !== undefined) return;
+    beganAt = performance.now();
+    startedAt = position.value;
+    pulse = setInterval(() => {
+      // Leave the transition to the next sentence to the voice's end event.
+      position.value = Math.min(sentenceEnd - 0.001, elapsedPosition());
+    }, 200);
+  }
+
   let utterance: SpeechSynthesisUtterance | undefined;
   let audio: HTMLAudioElement | undefined;
   let request: AbortController | undefined;
   let objectUrl = '';
 
   function stopVoice() {
+    stopClock();
+    voiceReady = false;
     if (!utterance) return;
-    utterance.onend = utterance.onerror = null;
+    utterance.onstart = utterance.onend = utterance.onerror = null;
     utterance = undefined;
     window.speechSynthesis.cancel();
   }
@@ -53,7 +93,7 @@ const ListeningPlayer = component<{ transcript: string }>(function ListeningPlay
     request = undefined;
     stopVoice();
     if (audio) {
-      audio.onended = audio.ontimeupdate = audio.onerror = audio.onloadedmetadata = null;
+      audio.onended = audio.ontimeupdate = audio.onerror = audio.onloadedmetadata = audio.ondurationchange = null;
       audio.onplay = audio.onpause = null;
       audio.pause();
       audio.removeAttribute('src');
@@ -62,33 +102,47 @@ const ListeningPlayer = component<{ transcript: string }>(function ListeningPlay
     if (objectUrl) URL.revokeObjectURL(objectUrl);
     objectUrl = '';
     position.value = duration.value = 0;
+    measured.value = [];
     playing.value = started.value = busy.value = false;
     warning.value = '';
   }
 
   function speak() {
     stopVoice();
-    const sentence = sentences.value[position.value];
-    if (!sentence || !window.speechSynthesis || !window.SpeechSynthesisUtterance) {
+    if (position.value >= last.value) position.value = 0;
+    const cursor = speechAt(timeline.value, position.value);
+    if (!cursor || !window.speechSynthesis || !window.SpeechSynthesisUtterance) {
+      playing.value = false;
       warning.value = s.value.ttsUnavailable;
       return;
     }
-    const next = new SpeechSynthesisUtterance(sentence);
+    const { index, segment } = cursor;
+    const fullSentence = position.value === segment.start;
+    sentenceEnd = segment.end;
+    const next = new SpeechSynthesisUtterance(cursor.text);
     next.lang = 'en-GB';
     next.rate = rate.value;
+    next.onstart = () => {
+      if (utterance !== next) return;
+      voiceReady = true;
+      startClock();
+    };
     next.onend = () => {
       if (utterance !== next) return;
+      const seconds = elapsedPosition() - segment.start;
+      stopClock();
       utterance = undefined;
-      if (position.value < last.value) {
-        position.value++;
-        speak();
-      } else {
-        position.value = 0;
-        playing.value = false;
-      }
+      voiceReady = false;
+      if (fullSentence && seconds > 0.1) measured.value[index] = seconds;
+      const following = timeline.value.segments[index + 1];
+      position.value = following?.start ?? last.value;
+      if (following && playing.value) speak();
+      else playing.value = false;
     };
     next.onerror = () => {
       if (utterance !== next) return;
+      stopClock();
+      voiceReady = false;
       utterance = undefined;
       playing.value = false;
       warning.value = s.value.ttsUnavailable;
@@ -133,11 +187,13 @@ const ListeningPlayer = component<{ transcript: string }>(function ListeningPlay
       objectUrl = URL.createObjectURL(blob);
       const player = new Audio(objectUrl);
       audio = player;
-      player.onloadedmetadata = () => { duration.value = Number.isFinite(player.duration) ? player.duration : 0; };
+      player.onloadedmetadata = player.ondurationchange = () => {
+        if (Number.isFinite(player.duration) && player.duration > 0) duration.value = player.duration;
+      };
       player.ontimeupdate = () => { position.value = player.currentTime; };
       player.onplay = () => { playing.value = true; };
       player.onpause = () => { playing.value = false; };
-      player.onended = () => { playing.value = false; position.value = 0; };
+      player.onended = () => { playing.value = false; position.value = duration.value; };
       player.onerror = () => { release(); warning.value = speech.value.failure; };
       started.value = true;
       await playAudio(player);
@@ -163,10 +219,15 @@ const ListeningPlayer = component<{ transcript: string }>(function ListeningPlay
       else audio.pause();
     } else if (!utterance) {
       speak();
+    } else if (playing.value) {
+      position.value = Math.min(sentenceEnd - 0.001, elapsedPosition());
+      stopClock();
+      playing.value = false;
+      window.speechSynthesis.pause();
     } else {
-      if (playing.value) window.speechSynthesis.pause();
-      else window.speechSynthesis.resume();
-      playing.value = !playing.value;
+      playing.value = true;
+      window.speechSynthesis.resume();
+      startClock();
     }
   }
 
@@ -176,8 +237,19 @@ const ListeningPlayer = component<{ transcript: string }>(function ListeningPlay
     position.value = next;
     if (local.value) {
       stopVoice();
-      if (playing.value) speak();
+      if (next >= last.value) playing.value = false;
+      else if (playing.value) speak();
     }
+  }
+
+  function skip(direction: -1 | 1) {
+    if (!local.value) {
+      seek(position.value + direction * 5);
+      return;
+    }
+    const segments = timeline.value.segments;
+    const index = speechAt(timeline.value, position.value)?.index ?? segments.length;
+    seek(segments[Math.max(0, index + direction)]?.start ?? last.value);
   }
 
   function stopPlayback() {
@@ -225,21 +297,24 @@ const ListeningPlayer = component<{ transcript: string }>(function ListeningPlay
           {playing.value ? s.value.pauseAudio : s.value.playAudio}
         </button>
       )}
+      <span className="playback-time" title={estimated.value ? speech.value.estimateHint : undefined}>
+        <span>{timeLabel.value}</span>
+        {estimated.value && <small>{speech.value.estimated}</small>}
+      </span>
       {!hidden.value && (
         <div className="playback-track">
-          <button className="site-btn sm" disabled={position.value <= 0}
-            onClick={() => seek(position.value - (local.value ? 1 : 5))}>
+          <button className="site-btn sm" disabled={position.value <= 0 || (!local.value && !duration.value)}
+            onClick={() => skip(-1)}>
             {local.value ? e.value.previous : e.value.backFive}
           </button>
-          <input type="range" min={0} max={last.value} step={local.value ? 1 : 0.1}
-            aria-label={e.value.progress} disabled={!last.value} value={position.value}
+          <input type="range" min={0} max={last.value} step={0.1}
+            aria-label={e.value.progress} aria-valuetext={timeLabel.value}
+            disabled={!last.value || (!local.value && !duration.value)} value={position.value}
             onChange={(event) => seek(event.currentTarget.valueAsNumber)} />
-          <button className="site-btn sm" disabled={position.value >= last.value}
-            onClick={() => seek(position.value + (local.value ? 1 : 5))}>
+          <button className="site-btn sm" disabled={position.value >= last.value || (!local.value && !duration.value)}
+            onClick={() => skip(1)}>
             {local.value ? e.value.next : e.value.forwardFive}
           </button>
-          <span>{local.value ? (position.value + 1) + ' / ' + sentences.value.length
-            : elapsedTime(Math.floor(position.value)) + ' / ' + elapsedTime(Math.floor(duration.value))}</span>
           <select aria-label={s.value.audioSpeed} value={rate.value} onChange={(event) => setRate(Number(event.currentTarget.value))}>
             {speeds.map((item) => <option key={item} value={item}>{item}×</option>)}
           </select>
@@ -253,11 +328,13 @@ const ListeningPlayer = component<{ transcript: string }>(function ListeningPlay
           <button className="site-btn sm" onClick={stopPlayback}>{s.value.stopAudio}</button>
         </>
       )}
-      <button className="site-btn sm" aria-expanded={!hidden.value} onClick={() => {
+      <button className="site-btn sm playback-collapse" aria-expanded={!hidden.value}
+        aria-label={hidden.value ? e.value.showControls : e.value.hideControls} onClick={() => {
         hidden.value = !hidden.value;
         remember(hiddenKey, String(hidden.value));
       }}>
-        {hidden.value ? e.value.showControls : e.value.hideControls}
+        {hidden.value ? <ChevronDown size={15} /> : <ChevronUp size={15} />}
+        <span>{hidden.value ? e.value.showControls : e.value.hideControls}</span>
       </button>
       {warning.value && <span role="status" className="site-note">{warning.value}</span>}
     </div>

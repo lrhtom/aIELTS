@@ -2,14 +2,12 @@ package web
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"os"
 	"strconv"
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/google/uuid"
 
 	"github.com/lrhtom/aIELTS_backend/internal/auth"
 	"github.com/lrhtom/aIELTS_backend/internal/ielts"
@@ -148,77 +146,11 @@ func (s *Server) reserveTutor(ctx context.Context, c *gin.Context, requestID str
 	}
 	return s.reserveTutorFor(ctx, user.ID, requestID, prompt)
 }
+
 func (s *Server) reserveTutorFor(ctx context.Context, owner uint64, requestID string, prompt int) (func(int64), error) {
-	id, err := uuid.Parse(requestID)
-	if owner == 0 || err != nil || id == uuid.Nil || id.String() != requestID || prompt <= 0 || prompt > ielts.TutorContextLimit-ielts.MaxGenerationTokens {
-		return nil, errTutorDenied
-	}
-	reserve := int64(prompt + ielts.MaxGenerationTokens)
-	now := time.Now().Unix()
-	update := func(ctx context.Context, actual int64) error {
-		for range 4 {
-			doc, err := store.LoadStudy(ctx, s.db, s.secrets, owner, "tutor-budget")
-			if err != nil {
-				return err
-			}
-			var entries []tutorReservation
-			if doc.Revision > 0 && json.Unmarshal(doc.Data, &entries) != nil {
-				return errTutorDenied
-			}
-			retained := entries[:0]
-			var total int64
-			recent := 0
-			found := false
-			for _, r := range entries {
-				if r.At <= now-86400 {
-					continue
-				}
-				if r.ID == requestID {
-					if actual == 0 {
-						return errTutorDenied
-					}
-					found = true
-					r.Tokens = actual
-				}
-				if r.At > now-60 {
-					recent++
-				}
-				total += r.Tokens
-				retained = append(retained, r)
-			}
-			if actual == 0 {
-				if recent >= 30 {
-					return errTutorRate
-				}
-				if len(retained) >= 500 || total+reserve > tutorTokenLimit() {
-					return errTutorDenied
-				}
-				retained = append(retained, tutorReservation{requestID, now, reserve})
-			} else if !found {
-				return errTutorDenied
-			}
-			doc.Data, err = json.Marshal(retained)
-			if err != nil {
-				return err
-			}
-			err = store.SaveStudy(ctx, s.db, s.secrets, doc)
-			if !errors.Is(err, store.ErrVersionConflict) {
-				return err
-			}
-		}
-		return store.ErrVersionConflict
-	}
-	if err := update(ctx, 0); err != nil {
+	grant, err := s.reserveTutorBatch(ctx, owner, []tutorCall{{requestID, prompt}}, ielts.MaxGenerationTokens)
+	if err != nil {
 		return nil, err
 	}
-	return func(actual int64) {
-		if actual <= 0 || actual == reserve {
-			return
-		}
-		settle, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
-		defer cancel()
-		if err := update(settle, actual); err != nil {
-			s.logger.Warn("tutor usage settlement unavailable")
-		}
-	}, nil
+	return grant.single, nil
 }

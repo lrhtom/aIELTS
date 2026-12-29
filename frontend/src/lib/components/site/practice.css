@@ -87,6 +87,18 @@ html:has(.practice-screen) {
   box-shadow: 0 -4px 12px rgb(15 23 42 / 3%);
   background: white;
 }
+/* Reserve the launcher's footprint beside the controls at every width. */
+.practice-screen:is([data-page='listening'], [data-page='reading'], [data-page='mock']) .exam-bottom-bar {
+  padding-inline-end: max(var(--edge), 68px);
+}
+@media (max-width: 720px) {
+  .practice-screen:is([data-page='listening'], [data-page='reading'], [data-page='mock']) .exam-bottom-bar {
+    padding-inline-end: 12px;
+  }
+  .practice-screen:is([data-page='listening'], [data-page='reading'], [data-page='mock']) .parts-row {
+    padding-inline-end: 48px;
+  }
+}
 .practice-screen .site-panel {
   box-shadow: none;
 }
@@ -169,17 +181,6 @@ html:has(.practice-screen) {
 .practice-screen .oral-main footer .site-row {
   justify-content: center;
 }
-.practice-screen .audio-tools {
-  position: sticky;
-  top: 0;
-  z-index: 3;
-  background: white;
-  padding: 12px 0;
-  border-bottom: 1px solid var(--line);
-}
-.practice-screen .site-page:has(.audio-tools) {
-  max-width: 1220px;
-}
 @media (min-width: 901px) {
   .practice-screen .site-page:has(.split-view, .analysis-layout, .essay-split, .oral-workspace, .correction-layout) {
     height: 100%;
@@ -202,17 +203,6 @@ html:has(.practice-screen) {
   }
   .practice-screen .questions-pane {
     padding-right: 6px;
-  }
-  .practice-screen .site-page:has(.audio-tools) {
-    height: 100%;
-    display: flex;
-    flex-direction: column;
-  }
-  .practice-screen .listening-paper {
-    flex: 1;
-    overflow-y: auto;
-    align-content: start;
-    padding-top: 0;
   }
 }
 @media (max-width: 900px) {
@@ -247,9 +237,6 @@ html:has(.practice-screen) {
   .practice-screen .parts-row .part-col.active {
     flex-basis: 100%;
     order: -1;
-  }
-  .practice-screen .audio-tools {
-    position: static;
   }
   .practice-screen .oral-main .turns {
     max-height: 45dvh;

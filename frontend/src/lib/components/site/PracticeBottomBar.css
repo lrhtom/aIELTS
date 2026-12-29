@@ -144,3 +144,6 @@
   .part-col.active.view-practicebottombar { flex: 4 1 400px; }
   .part-col.view-practicebottombar:not(.active) { flex-basis: 110px; }
 }
+
+.q-pill.view-practicebottombar:has(svg) { display: inline-flex; align-items: center; gap: 2px; padding-inline: 5px; }
+.question-actions .site-btn[aria-pressed='true'] { background: #edf4ff; color: #19479e; }

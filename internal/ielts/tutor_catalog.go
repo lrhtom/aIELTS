@@ -16,13 +16,13 @@ type toolGroup struct {
 }
 
 var catalog = []toolGroup{
-	{"study_read", "Read only the current learner’s records. Use get_study_plan for the current study plan (学习计划). Omit text unless the learner explicitly asks for a specific title or keyword. No account identifiers.", []string{
+	{"study_read", "Read only the current learner’s records. get_user_profile contains exam targets and date only. For saved preferences use coach search_memory. Use get_study_plan for the current study plan (学习计划). Omit text unless the learner explicitly asks for a specific title or keyword. No account identifiers.", []string{
 		"get_user_profile", "get_study_overview", "get_score_history", "get_practice_history", "get_practice_detail", "get_mistakes", "get_study_plan", "get_todos", "get_vocabulary", "get_notes", TutorDue, TutorEvidence}},
 	{"study_edit", "Request a confirmed edit. text: exact note or task; update_todo: original | replacement (or done); create_study_plan: title on its own line then 1-20 unique word | meaning lines, no numbering; update_study_plan: exact title | daily count; add_vocabulary, create_flashcards, add_to_mistakes: one term | meaning per line. schedule_review: date YYYY-MM-DD | task.", []string{
 		"save_note", "create_todo", "update_todo", "create_study_plan", "update_study_plan", "add_vocabulary", "create_flashcards", "add_to_mistakes", "schedule_review"}},
-	{"practice", "Search/detail: optional keyword. open_practice: skill in English. create_mock_exam: title. generate_practice: skill then topic on next line. Assess only user-provided work: first line original question, remaining lines the essay or spoken transcript. Paid requests require approval.", []string{
-		"search_questions", "generate_practice", "assess_writing", "assess_speaking", "get_writing_detail", "get_speaking_detail", "create_mock_exam", "open_practice"}},
-	{"coach", "Choose long_task without text to work on a substantial multi-step IELTS deliverable in the background. For other operations text: lookup keyword, explicit preference to save, public web search (no private content), question then one choice per line, one progress step per line, or navigation destination (home, practice, bank, mock, vocabulary, plans, tasks, notes, profile, speaking, listening, writing, reading).", []string{
+	{"practice", "Search/detail: optional keyword. open_practice: skill in English. create_mock_exam: title. generate_practice: one short standalone exercise, skill then topic on next line. generate_paper: ONE call for an entire requested scope. First line listening:1 through listening:4 or reading:1 through reading:3 for one part, listening or reading for a whole paper, both for listening and reading in parallel, mock for one four-skill exam. Optional second line topic except for mock. Assess only user-provided work: first line original question, remaining lines the essay or spoken transcript. Paid requests require approval.", []string{
+		"search_questions", "generate_paper", "generate_practice", "assess_writing", "assess_speaking", "get_writing_detail", "get_speaking_detail", "create_mock_exam", "open_practice"}},
+	{"coach", "For long-term study preferences (学习偏好、长期记忆) use search_memory without text, or save_memory with the explicit preference. Choose long_task without text to work on a substantial multi-step IELTS deliverable in the background. For other operations text: lookup keyword, explicit preference to save, public web search (no private content), question then one choice per line, one progress step per line, or navigation destination (home, practice, bank, mock, vocabulary, plans, tasks, notes, profile, speaking, listening, writing, reading).", []string{
 		"search_memory", "save_memory", "search_conversations", "read_attachment", "web_search", "ask_user", "update_plan", "long_task", "navigate"}},
 	{"account_read", "Read only the authenticated learner's AT balance or recent transactions privately. No arguments beyond operation.", []string{TutorBalance, TutorTransactions}},
 	{"visual", "text contains only Mermaid source or a standalone HTML fragment with CSS and details/summary. No scripts, resources, directives or URLs.", []string{TutorDiagram, TutorDemo}},
@@ -84,6 +84,13 @@ func groupedTool(group toolGroup, fields map[string]string, answer string) (Tuto
 	}
 	kind := TutorPanel
 	switch op {
+	case "generate_paper":
+		scope, topic, _ := strings.Cut(text, "\n")
+		if !slices.Contains([]string{"reading", "listening", "both", "mock", "reading:1", "reading:2", "reading:3", "listening:1", "listening:2", "listening:3", "listening:4"}, scope) ||
+			len(topic) > 512 || strings.ContainsAny(topic, "\r\n") || scope == "mock" && topic != "" {
+			return TutorReply{}, ErrTutorResponse
+		}
+		kind = TutorWorkflow
 	case "generate_practice", "assess_writing", "assess_speaking":
 		kind = TutorWorkflow
 		first, body, _ := strings.Cut(text, "\n")

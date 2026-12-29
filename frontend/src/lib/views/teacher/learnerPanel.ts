@@ -18,6 +18,7 @@ export type LearnerPanel = {
   progress?: boolean;
 };
 export type PanelRequest = {
+  preface?: string;
   operation: string;
   text?: string;
   approved?: boolean;

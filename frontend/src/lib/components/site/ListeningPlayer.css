@@ -11,7 +11,26 @@
 }
 .listening-player input[type="range"] { min-width: 78px; width: 110px; flex: 1; accent-color: #2563d9; }
 .listening-player select { border: 1px solid #d9dce2; padding: 6px; border-radius: 8px; background: #fff; }
-.listening-player .playback-track span { white-space: nowrap; }
-@media (max-width: 740px) {
-  .listening-player .playback-track { flex-basis: 100%; order: 2; }
+.listening-player .playback-time {
+  display: inline-flex;
+  align-items: baseline;
+  white-space: nowrap;
+  gap: 6px;
+  color: #202b40;
+  font-weight: 600;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.playback-time small { font-size: 12px; color: #59677e; font-weight: 400; }
+.listening-player { container-type: inline-size; }
+.listening-player .playback-track { flex-basis: 100%; order: 2; }
+.listening-player .playback-track input { flex: 1 1 72px; min-width: 48px; }
+.listening-player select { max-width: 100%; color: #344054; }
+.listening-player .playback-collapse { margin-left: auto; }
+.listening-player .playback-track button { white-space: nowrap; }
+@container (max-width: 520px) {
+  .listening-player .playback-collapse span { display: none; }
+  .listening-player button.site-btn.sm { padding-inline: 6px; }
+  .listening-player .playback-time { font-size: 13px; gap: 4px; }
+  .listening-player select { padding-inline: 3px; }
 }

@@ -177,3 +177,29 @@ export function generatePaper<C extends Config>(
     validateSchema: (raw) => parsePaper(raw, config),
   });
 }
+
+// Both subjects arrive in one fixed-order result. Validate both before the
+// caller can assign either subject to an exam or a question bank.
+export function parsePaperPair(raw: unknown, listening: ListeningConfig, reading: ReadingConfig) {
+  if (!object(raw) || !Array.isArray(raw.parts) || raw.parts.length !== 7) return null;
+  const audio = parsePaper({ parts: raw.parts.slice(0, 4) }, listening);
+  const passages = parsePaper({ parts: raw.parts.slice(4) }, reading);
+  if (!audio || !passages) return null;
+  return { listening: audio, reading: passages };
+}
+
+export function generatePaperPair(
+  listening: ListeningConfig, reading: ReadingConfig,
+  settings: { csrfToken: string | null; signal: AbortSignal; onUpdate: WorkflowCallback; maxRetries: number },
+  jobId: string,
+) {
+  return runDeterministicWorkflow({
+    workflowId: 'generate:papers',
+    endpoint: '/api/v1/workflows/generate',
+    input: { skill: 'papers', mode: 'paper', config: { listening, reading } },
+    ...settings, jobId,
+    validateInput: () => validWordRange(listening) && validWordRange(reading) ? null : 'Invalid word limits',
+    preparePayload: (input) => input,
+    validateSchema: (raw) => parsePaperPair(raw, listening, reading),
+  });
+}

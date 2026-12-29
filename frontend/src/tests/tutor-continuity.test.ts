@@ -1,4 +1,6 @@
-import { cancelledSummary } from '../lib/views/teacher/TutorTasks';
+import { createElement, type ComponentProps } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { cancelledSummary, InlineTask } from '../lib/views/teacher/TutorTasks';
 import { it, expect } from 'vitest';
 import { mergeStudy, patchInPlace } from '../lib/site/mergeStudy';
 import { claimPublication } from '../lib/site/published';
@@ -64,4 +66,26 @@ it('keeps completed steps when a cancelled job moves out of the active slot', ()
   });
   expect(summary).toContain('saved answer');
   expect(summary).not.toContain('later');
+});
+
+it('distinguishes tutor token limits, request limits, provider credit and unavailable accounting', () => {
+  const render = (problem: string) =>
+    renderToStaticMarkup(
+      createElement(InlineTask, {
+        id: 'sample',
+        state: {
+          box: {
+            task: {
+              id: 'sample', status: 'failed', steps: ['Listening'], outputs: [], problem,
+              mockSets: 1, model: 'sample', updated: 0,
+            },
+          },
+        },
+        session: { selectedModel: { value: { enabled: true } } },
+      } as unknown as ComponentProps<typeof InlineTask>),
+    );
+  expect(render('quota')).toMatch(/24 小时的可用 token|24-hour tutor token/);
+  expect(render('requests')).toMatch(/请求次数|request limit/);
+  expect(render('credit')).toMatch(/服务商提示余额不足|provider reported insufficient credit/);
+  expect(render('budget')).toMatch(/无法核对|could not be checked/);
 });
