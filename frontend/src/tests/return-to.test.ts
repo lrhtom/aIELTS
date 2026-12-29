@@ -8,9 +8,9 @@ import { safeReturnPath, withParam, withoutParam, withReturn } from '../lib/retu
  */
 describe('safeReturnPath', () => {
   it.each([
-    ['/review', '/review'],
-    ['/review?deck=5&tag=verbs', '/review?deck=5&tag=verbs'],
-    ['/decks/5', '/decks/5'],
+    ['/teacher', '/teacher'],
+    ['/practice/ai/bank?skill=reading', '/practice/ai/bank?skill=reading'],
+    ['/profile', '/profile'],
   ])('accepts the in-app path %s', (raw, expected) => {
     expect(safeReturnPath(raw)).toBe(expected);
   });

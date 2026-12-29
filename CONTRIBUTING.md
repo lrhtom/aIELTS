@@ -49,7 +49,7 @@ subagents as much as to external contributors.
 - **Node.js 22 or newer** builds the frontend. Its output (`frontend/dist`) is embedded with
   `go:embed`, so the frontend build has to run before the Go build; `go build ./...` fails
   while that directory is missing.
-- No template engine and no standalone CSS toolchain are involved: Svelte 5 compiles the
+- No template engine and no standalone CSS toolchain are involved: React 19 compiles the
   interface and Tailwind runs as a Vite plugin inside `npm run build`.
 - PostgreSQL is the default deployment database; SQLite is fine for local development.
   Both must keep working (see [Both databases must work](#both-databases-must-work)).
@@ -135,7 +135,7 @@ repository check scripts were removed on 2026-10-06):
   stays out: no internal host name, personal credential, private IP address or other private
   value is exempt.
 - **No hardcoded user-facing text.** Every visible string must come from a translation
-  catalogue: the Svelte components use `frontend/src/lib/i18n/locales/*.ts`, server-side
+  catalogue: the React components use `frontend/src/lib/i18n/locales/*.ts`, server-side
   messages use `internal/i18n/locales/*.yaml`. The server-side pair is kept identical by
   `go test ./internal/i18n/...`; the frontend pair has per-view coverage tests under
   `frontend/src/tests/`.

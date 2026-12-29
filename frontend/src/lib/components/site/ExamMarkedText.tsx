@@ -1,40 +1,58 @@
 import * as View from '../../react/view';
 import './ExamMarkedText.css';
-type ViewProps = { text: string; highlights: string[] };
-const ExamMarkedText = View.component<ViewProps>(function ExamMarkedText(__input) {
-  const text = View.prop(__input, 'text');
-  const highlights = View.prop(__input, 'highlights');
 
-  // Match literal spans only. Both the source and the selected text can come from a Workflow.
-  const spans = View.computed(() => {
-    const needles = highlights.value.map((item) => item.trim().toLowerCase()).filter(Boolean);
-    if (!needles.length) return [{ text: text.value, marked: false }];
-    const source = text.value.toLowerCase();
-    let start = 0;
-    const pieces = [];
-    while (start < text.value.length) {
-      const next = needles
-        .map((needle) => ({ index: source.indexOf(needle, start), length: needle.length }))
-        .filter(({ index }) => index >= 0)
-        .sort((a, b) => a.index - b.index || b.length - a.length)[0];
-      if (!next) {
-        pieces.push({ text: text.value.slice(start), marked: false });
-        break;
-      }
-      if (next.index > start) pieces.push({ text: text.value.slice(start, next.index), marked: false });
-      start = next.index + next.length;
-      pieces.push({ text: text.value.slice(next.index, start), marked: true });
+export function targetWords(vocabulary: string | undefined, paragraphs: { text: string }[]) {
+  const words = new Set<string>();
+  for (const line of (vocabulary ?? '').split(/\r?\n/)) {
+    const [term = ''] = line.split(/\s+-\s+/);
+    for (const word of term.split(/[,，;；]/)) if (word.trim()) words.add(word.trim());
+  }
+  for (const paragraph of paragraphs) {
+    for (const match of paragraph.text.matchAll(/\*\*(.+?)\*\*/g)) words.add(match[1]!.trim());
+  }
+  return [...words].filter(Boolean);
+}
+
+export function plainPassage(text: string) {
+  return text.replace(/\*\*(.+?)\*\*/g, '$1');
+}
+
+// Match literal text from the Workflow and user selections without interpreting HTML or regular expressions.
+function highlightRanges(text: string, values: string[], wholeWords: boolean) {
+  const source = text.toLowerCase();
+  const ranges: { start: number; end: number }[] = [];
+  for (const value of values) {
+    const term = value.trim().toLowerCase();
+    if (!term) continue;
+    for (let start = source.indexOf(term); start >= 0; start = source.indexOf(term, start + term.length)) {
+      const end = start + term.length;
+      if (wholeWords && (/[a-z0-9]/.test(source[start - 1] ?? '') || /[a-z0-9]/.test(source[end] ?? ''))) continue;
+      ranges.push({ start, end });
     }
-    return pieces;
-  });
-  return () => (
-    <>
-      {View.items(spans.value).map((span, __index) => (
-        <View.Fragment key={View.keyFor(__index)}>
-          {<>{span.marked ? <mark className="view-exammarkedtext">{span.text}</mark> : <>{span.text}</>}</>}
-        </View.Fragment>
-      ))}
-    </>
-  );
+  }
+  return ranges.sort((a, b) => a.start - b.start || b.end - a.end);
+}
+
+type ViewProps = { text: string; highlights: string[]; underlines?:string[];targets?: string[] };
+const ExamMarkedText = View.component<ViewProps>(function ExamMarkedText(input) {
+  const text = View.prop(input, 'text');
+  const highlights = View.prop(input, 'highlights');
+  const underlines=View.prop(input,'underlines');
+ const targets = View.prop(input, 'targets');
+  const spans = View.computed(() => {
+    const source = plainPassage(text.value);
+    const lines=highlightRanges(source,underlines.value??[],false)
+ const manual = highlightRanges(source, highlights.value, false);
+    const auto = highlightRanges(source, targets.value ?? [], true);
+const cuts=[...new Set([0,source.length,...[...lines,...manual,...auto].flatMap(range=>[range.start,range.end])])].sort((a,b)=>a-b)
+ return cuts.slice(1).map((end,i)=>{
+ const start=cuts[i]!
+ const covers=(span:{start:number;end:number})=>span.start<=start&&span.end>=end
+ const text=source.slice(start,end)
+ const segment=manual.some(covers)?<mark className="view-exammarkedtext">{text}</mark>:auto.some(covers)?<strong className="exam-target-word">{text}</strong>:text
+ return lines.some(covers)?<u key={start}>{segment}</u>:<View.Fragment key={start}>{segment}</View.Fragment>
+ })
+   });
+  return () => <>{spans.value}</>;
 });
 export default ExamMarkedText;

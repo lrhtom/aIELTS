@@ -1,7 +1,9 @@
 package web
 
 import (
+	"git.nite07.com/nite/engram/internal/media"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"git.nite07.com/nite/engram/internal/auth"
@@ -16,10 +18,6 @@ const (
 
 // Public forms still enforce their own CSRF, one-time token or bootstrap checks.
 func publicBrowserPath(c *gin.Context) bool {
-	switch c.FullPath() {
-	case cardFramePath, editFramePath, frameMediaPath:
-		return true
-	}
 	path := c.Request.URL.Path
 	switch path {
 	case "/healthz", manifestPath, serviceWorkerPath, pwaScriptPath, "/favicon.ico",
@@ -96,4 +94,25 @@ func (s *Server) browserAccess(c *gin.Context) {
 			c.Abort()
 		}
 	}
+}
+
+const (
+	settingKeyMediaUserQuotaBytes = media.SettingKeyMediaUserQuotaBytes
+	envMediaUserQuotaBytes        = media.EnvMediaUserQuotaBytes
+)
+
+func (s *Server) requireUser(c *gin.Context) (*store.User, bool) {
+	u, ok := auth.CurrentUser(c)
+	if !ok {
+		c.Redirect(http.StatusSeeOther, "/login")
+	}
+	return u, ok
+}
+
+func parsePage(raw string) int {
+	n, err := strconv.Atoi(strings.TrimSpace(raw))
+	if err != nil || n < 1 {
+		return 1
+	}
+	return n
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/google/uuid"
@@ -11,6 +12,7 @@ import (
 )
 
 type Wallet struct {
+	RegisteredOn string     `json:"registeredOn,omitempty"`
 	Balance      int64      `json:"atBalance"`
 	Transactions []Movement `json:"transactions"`
 	Checkins     []Checkin  `json:"checkins"`
@@ -26,6 +28,7 @@ type Checkin struct {
 	Bonus  int64  `json:"bonus"`
 }
 type Movement struct {
+	Basket    string `json:"basket,omitempty"`
 	ID        string `json:"id"`
 	CreatedAt int64  `json:"createdAt"`
 	Currency  string `json:"currency"`
@@ -71,7 +74,7 @@ func (w *Wallet) apply(cmd WalletCommand, now time.Time) (bool, error) {
 		today := now.Format(time.DateOnly)
 		date, err := time.ParseInLocation(time.DateOnly, cmd.Date, now.Location())
 		makeup := cmd.Action == "makeup"
-		if err != nil || (!makeup && cmd.Date != today) || (makeup && (cmd.Date >= today || cmd.Date < now.AddDate(0, 0, -7).Format(time.DateOnly))) {
+		if err != nil || (!makeup && cmd.Date != today) || (makeup && (cmd.Date < w.RegisteredOn || cmd.Date >= today || cmd.Date < now.AddDate(0, 0, -7).Format(time.DateOnly))) {
 			return false, ErrWalletInput
 		}
 		days := make(map[string]bool, len(w.Checkins))
@@ -103,28 +106,45 @@ func (w *Wallet) apply(cmd WalletCommand, now time.Time) (bool, error) {
 		}
 		w.Checkins = append(w.Checkins, Checkin{cmd.Date, makeup, m.Delta})
 	case "store":
-		if _, err := uuid.Parse(cmd.Key); err != nil || len(cmd.Items) != 1 {
+		if _, err := uuid.Parse(cmd.Key); err != nil || len(cmd.Items) == 0 || len(cmd.Items) > 2 {
 			return false, ErrWalletInput
 		}
-		item := cmd.Items[0]
-		if item.ID != "store-5" || item.Quantity <= 0 || item.Quantity > 100 {
+		// The bundle delivers five cards at the unchanged unit price. Cash items are unavailable.
+		var single, bundle int
+		for _, item := range cmd.Items {
+			if item.Quantity < 1 || item.Quantity > 100 {
+				return false, ErrWalletInput
+			}
+			switch {
+			case item.ID == "store-5" && single == 0:
+				single = item.Quantity
+			case item.ID == "makeup-5" && bundle == 0:
+				bundle = item.Quantity
+			default:
+				return false, ErrWalletInput
+			}
+		}
+		cards := single + 5*bundle
+		if cards > 100 {
 			return false, ErrWalletInput
 		}
-		m.Delta = -10000 * int64(item.Quantity)
+		m.Delta = -10000 * int64(cards)
 		m.Key = "store:" + cmd.Key
+		m.Basket = fmt.Sprintf("%d/%d", single, bundle)
 		for _, entry := range w.Transactions {
 			if entry.Key == m.Key {
-				if entry.Delta != m.Delta {
+				// Old purchases contained singles only.
+				if entry.Delta != m.Delta || (entry.Basket == "" && bundle != 0) || (entry.Basket != "" && entry.Basket != m.Basket) {
 					return false, ErrWalletInput
 				}
 				return false, nil
 			}
 		}
-		if w.Balance+m.Delta < 0 {
+		if w.Balance < -m.Delta {
 			return false, ErrWalletInput
 		}
-		w.makeupCards().Count += item.Quantity
-		m.Reason = "Makeup Card"
+		w.makeupCards().Count += cards
+		m.Reason = fmt.Sprintf("Makeup Card × %d", cards)
 	default:
 		return false, ErrWalletInput
 	}
@@ -136,6 +156,9 @@ func (w *Wallet) apply(cmd WalletCommand, now time.Time) (bool, error) {
 // ReadWallet never initializes or modifies a document, even on first access.
 func ReadWallet(ctx context.Context, db *gorm.DB, codec *SecretCodec, uid uint64) (Wallet, error) {
 	w, _, err := loadWallet(ctx, db, codec, uid)
+	if err == nil {
+		_, err = w.calendar(ctx, db, uid)
+	}
 	return w, err
 }
 
@@ -153,6 +176,20 @@ func loadWallet(ctx context.Context, db *gorm.DB, codec *SecretCodec, uid uint64
 	return w, doc, nil
 }
 
+// Resolve both dates against the same account calendar, even when the server runs in UTC.
+func (w *Wallet) calendar(ctx context.Context, db *gorm.DB, uid uint64) (*time.Location, error) {
+	var owner User
+	if err := db.WithContext(ctx).Select("created_at", "timezone").Where("id = ?", uid).Take(&owner).Error; err != nil {
+		return nil, err
+	}
+	loc, err := time.LoadLocation(owner.Timezone)
+	if err != nil || owner.Timezone == "Local" {
+		loc = time.UTC
+	}
+	w.RegisteredOn = owner.CreatedAt.In(loc).Format(time.DateOnly)
+	return loc, nil
+}
+
 // The encrypted balance, inventory and ledger share one conditional write.
 // Replaying the same operation never repeats a debit or reward.
 func AccountWallet(ctx context.Context, db *gorm.DB, codec *SecretCodec, uid uint64, cmd *WalletCommand) (Wallet, error) {
@@ -164,11 +201,17 @@ func AccountWallet(ctx context.Context, db *gorm.DB, codec *SecretCodec, uid uin
 		if cmd == nil {
 			return w, nil
 		}
-		changed, err := w.apply(*cmd, time.Now())
+		loc, err := w.calendar(ctx, db, uid)
+		if err != nil {
+			return Wallet{}, err
+		}
+		changed, err := w.apply(*cmd, time.Now().In(loc))
 		if err != nil || !changed {
 			return w, err
 		}
-		doc.Data, err = json.Marshal(w)
+		persisted := w
+		persisted.RegisteredOn = ""
+		doc.Data, err = json.Marshal(persisted)
 		if err != nil {
 			return Wallet{}, err
 		}

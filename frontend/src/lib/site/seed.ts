@@ -502,6 +502,7 @@ export function createInitialExtendedState(now = Date.now()): ExtendedSiteState 
     listeningSections: structuredClone(SAMPLE_LISTENING_SECTIONS),
     listeningAnswers: {},
     listeningSubmitted: false,
+    writingSets: [],
     writingDrafts: [
       {
         id: 'wd-t1-sample',

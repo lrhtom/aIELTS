@@ -1,3 +1,8 @@
+import { authStore } from '../../../auth';
+import { apiClient } from '../../../api';
+import { transcribeClip } from './SpeakingAudio';
+import SpeakingEffects from './SpeakingEffects';
+import { SaveRecording } from '../../../examiner/recordings';
 import * as View from '../../../react/view';
 import './SpeakingConversation.css';
 import { onDestroy, tick, type Snippet } from '../../../react/view';
@@ -8,425 +13,362 @@ import { ExaminerMotion } from '../../../examiner/ExaminerMotion';
 import { localeStore } from '../../../i18n';
 import { siteText as s } from '../../../i18n/site';
 import { examText as t } from '../../../i18n/SpeakingMock';
+import { speakingPractice as p } from '../../../i18n/SpeakingPractice';
 import type { SpeakingSessionRecord } from '../../../site/types';
+import { loadTopics } from '../../../site/catalog';
 import { answersFor, appendAnswer, currentPrompt, openPrompt, usedTargets } from './SpeakingSession';
+import { captureAnswer } from './SpeakingCapture';
+import { recognitionConstructor } from './SpeakingRecognition';
+import { scoreRecording, type SpeakingTurn } from './SpeakingScores';
+import { TurnPronunciation } from './SpeakingScoresView';
+import SpeakingFeedback from './SpeakingFeedback';
 import { clockText } from '../../teacher/exams';
+
 type ViewProps = {
   session: SpeakingSessionRecord;
   busy?: boolean;
   onAnswer?: () => void;
   children: Snippet<[boolean]>;
 };
-const SpeakingConversation = View.component<ViewProps>(function SpeakingConversation(__input) {
-  const session = View.prop(__input, 'session');
-  const busy = View.prop(__input, 'busy', () => false);
-  const onAnswer = View.prop(__input, 'onAnswer');
-  const children = View.prop(__input, 'children');
-  const examiner = new ExaminerMotion();
+type Recording = { blob: Blob; url: string; durationMs: number };
 
+const SpeakingConversation = View.component<ViewProps>(function SpeakingConversation(input) {
+  const session = View.prop(input, 'session');
+  const busy = View.prop(input, 'busy', () => false);
+  const onAnswer = View.prop(input, 'onAnswer');
+  const children = View.prop(input, 'children');
+  const examiner = new ExaminerMotion();
+  const canRecognize = Boolean(recognitionConstructor());
   const index = View.computed(() => currentPrompt(session.value));
   const prompt = View.computed(() => session.value.prompts[index.value] ?? '');
-  const longTurn = View.computed(
-    () =>
-      session.value.mode === 'exam' &&
-      (session.value.part === 'part2' || (session.value.part === 'full' && /^Part 2\b/i.test(prompt.value))),
-  );
+  const longTurn = View.computed(() => session.value.mode === 'exam' &&
+    ((session.value.part === 'part2' && index.value === 0) || /^Part 2\b/i.test(prompt.value)));
   const used = View.computed(() => usedTargets(session.value));
   const hasDraft = View.computed(() => Boolean(session.value.transcriptNotes.trim()));
-  const recording = View.state(false);
+  const status = View.state<'idle' | 'loading' | 'listening' | 'processing'>('idle');
+  const active = View.computed(() => status.value !== 'idle');
   const error = View.state('');
-  const audio = View.state('');
+  const warning = View.state('');
+  const live = View.state('');
+  const clip = View.state<Recording>();
+  const clips = new Map<SpeakingTurn, Recording>();
   const phase = View.state<'prep' | 'speak' | 'ready' | ''>('');
   const remaining = View.state(0);
   const elapsed = View.state(0);
-  let messages: HTMLDivElement;
+  const level = View.state(0);
+  const timerVisible = View.state(true);
+  const dictation = View.state(false);
+  const localGrade = View.state(false);
+  const adding = View.state(false);
+  let upload: AbortController | undefined;
+  let startedAt=0;
+  let durationMs=0;
+  const uploading = View.state(false);
+  const locked = View.computed(() => active.value || busy.value || adding.value || uploading.value || hasDraft.value || !!clip.value);
+  let messages: HTMLDivElement | null = null;
   let timer: ReturnType<typeof setInterval> | undefined;
-  let recordTimer: ReturnType<typeof setInterval> | undefined;
-  let recorder: MediaRecorder | undefined;
-  let disposed = false;
-  let captureId = 0;
-  const locked = View.computed(() => recording.value || busy.value || hasDraft.value);
+  let capture: ReturnType<typeof captureAnswer> | undefined;
 
-  function releaseAudio() {
-    if (audio.value) URL.revokeObjectURL(audio.value);
-    audio.value = '';
+  function clearClip() {
+    if (clip.value) URL.revokeObjectURL(clip.value.url);
+    clip.value = undefined;
+    warning.value = '';
+    live.value = '';
   }
 
-  function stopRecording() {
-    clearInterval(recordTimer);
-    if (recorder?.state === 'recording') recorder.stop();
-    recorder?.stream.getTracks().forEach((track) => track.stop());
-    recording.value = false;
+  function scrollToEnd() {
+    void tick().then(() => {
+      if (messages) messages.scrollTop = messages.scrollHeight;
+    });
   }
 
-  async function record() {
-    if (recording.value) {
-      stopRecording();
-      return;
-    }
-    error.value = '';
-    recording.value = true;
-    elapsed.value = 0;
-    const id = ++captureId;
-    let stream: MediaStream | undefined;
+  async function transcribe() {
+    const item=clip.value;
+    const account=authStore.value.user?.id;
+    if(!item || active.value || adding.value || busy.value || uploading.value) return;
+    if(!account){error.value=p.value.uploadError;return}
+    upload=new AbortController();
+    const signal=AbortSignal.any([upload.signal,AbortSignal.timeout(60000)]);
+    uploading.value=true;
+    error.value='';
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      if (disposed || id !== captureId || !recording.value) {
-        stream.getTracks().forEach((track) => track.stop());
-        return;
+      const text=await transcribeClip(item.blob,apiClient.getCsrfToken(),signal,()=>window.confirm(p.value.uploadConsent));
+      signal.throwIfAborted();
+      if(text && item===clip.value && account===authStore.value.user?.id){
+        session.value.transcriptNotes=text;
+        warning.value=p.value.correct;
       }
-      recorder = new MediaRecorder(stream);
-      recorder.ondataavailable = (event) => {
-        if (disposed || id !== captureId || !event.data.size) return;
-        releaseAudio();
-        audio.value = URL.createObjectURL(event.data);
-      };
-      recorder.onerror = () => {
-        if (id !== captureId) return;
-        stopRecording();
-        error.value = s.value.micError;
-      };
-      recorder.start();
-      releaseAudio();
-      const start = Date.now();
-      recordTimer = setInterval(() => {
-        elapsed.value = Date.now() - start;
-        if (elapsed.value >= 120000) stopRecording();
-      }, 250);
     } catch {
-      stream?.getTracks().forEach((track) => track.stop());
-      if (id !== captureId || disposed) return;
-      recording.value = false;
-      error.value = s.value.micError;
-    }
+      if(!upload.signal.aborted) error.value=p.value.uploadError;
+    } finally { uploading.value=false; }
+  }
+
+  function record() {
+    if(uploading.value) return;
+    if (active.value) { capture?.stop(); return; }
+    if (busy.value || adding.value) return;
+    if ((clip.value || hasDraft.value) && !window.confirm(p.value.retryAudio)) return;
+    error.value = '';
+    warning.value = '';
+    status.value = 'loading';
+    elapsed.value = 0;
+    level.value = 0;
+    capture = captureAnswer({
+      language: dictation.value ? session.value.speechLanguage ?? 'en-GB' : undefined,
+      ready() {
+        clearClip();
+        session.value.transcriptNotes = '';
+        startedAt=Date.now();
+        status.value = 'listening';
+        if (longTurn.value && phase.value === 'prep') countdown('speak');
+      },
+      progress(ms, volume) { elapsed.value = ms; level.value = volume; },
+      transcript(text) { live.value = text; scrollToEnd(); },
+      recognitionError() { warning.value = p.value.partial; },
+      processing() { durationMs=Date.now()-startedAt; status.value = 'processing'; },
+      complete(blob, text) {
+        const cancelled = status.value === 'loading';
+        status.value = 'idle';
+        if (cancelled) return;
+        session.value.transcriptNotes = text;
+        live.value = '';
+        if (dictation.value && !text) warning.value = p.value.partial;
+        if (blob) clip.value = { blob, durationMs, url: URL.createObjectURL(blob) };
+        else error.value = s.value.micError;
+        scrollToEnd();
+      },
+      failed() {
+        status.value = 'idle';
+        if (live.value) session.value.transcriptNotes = live.value;
+        live.value = '';
+        error.value = s.value.micError;
+      },
+    });
   }
 
   function countdown(kind: typeof phase.value) {
     clearInterval(timer);
     phase.value = kind;
     if (!kind) return;
-    remaining.value = kind === 'prep' ? 60000 : kind === 'speak' ? 120000 : 5000;
-    const deadline = Date.now() + remaining.value;
+    const duration = kind === 'prep' ? 60000 : kind === 'speak' ? 120000 : 5000;
+    remaining.value = duration;
+    const deadline = Date.now() + duration;
     timer = setInterval(() => {
       remaining.value = Math.max(0, deadline - Date.now());
-      if (remaining.value > 0) return;
+      if (remaining.value) return;
       clearInterval(timer);
-      if (phase.value === 'speak' && recording.value) stopRecording();
+      if (phase.value === 'speak' && active.value) capture?.stop();
+      if (phase.value === 'prep') countdown('speak');
     }, 250);
   }
+
+  // Begin preparation on first arrival at each unanswered long turn. The
+  // recorder itself still requires an explicit user gesture.
+  const prepared = new Set<number>();
+  View.watch(() => {
+    if (longTurn.value && !prepared.has(index.value) && !answersFor(session.value,index.value).length) {
+      prepared.add(index.value);
+      countdown('prep');
+    }
+  });
 
   function changeQuestion(target: number) {
     if (locked.value) return;
     countdown('');
     openPrompt(session.value, target);
+    scrollToEnd();
   }
 
-  async function send() {
-    if (busy.value || recording.value || !hasDraft.value) return;
+  function send() {
+    if (uploading.value || busy.value || active.value || !hasDraft.value || adding.value) return;
     countdown('');
-    appendAnswer(session.value);
+    const turn = appendAnswer(session.value,clip.value?.durationMs);
+    if (!turn) return;
+    const recorded = clip.value;
+    if (recorded) {
+      clips.set(turn, recorded);
+      clip.value = undefined;
+      if (localGrade.value) void scoreRecording(turn, recorded.blob);
+    }
+    warning.value = error.value = '';
     onAnswer.value?.();
-    await tick();
-    if (!disposed) messages.scrollTop = messages.scrollHeight;
+    scrollToEnd();
+  }
+
+  async function continuePart3() {
+    if (locked.value || session.value.continuedPart3) return;
+    const current = session.value;
+    adding.value = true;
+    try {
+      const topics = await loadTopics();
+      const cue = current.prompts[0]?.split('\n')[0]?.trim();
+      const part2 = topics.find((topic) => topic.part === 2 && topic.cue.trim() === cue);
+      const related = topics.find((topic) => topic.part === 3 && topic.title === part2?.title);
+      if (!related?.questions.length) { error.value = p.value.part3Failed; return; }
+      const first = current.prompts.length;
+      current.prompts.push(...related.questions.map((text) => 'Part 3 · ' + text));
+      current.continuedPart3 = true;
+      delete current.submittedAt;
+      current.feedback='';
+      openPrompt(current, first);
+      scrollToEnd();
+    } catch { error.value = p.value.part3Failed; }
+    finally { adding.value = false; }
   }
 
   onDestroy(() => {
-    disposed = true;
     clearInterval(timer);
-    stopRecording();
-    releaseAudio();
+    upload?.abort();
+    capture?.abort();
+    clearClip();
+    for (const item of clips.values()) URL.revokeObjectURL(item.url);
+    clips.clear();
   });
-  return () => (
-    <div className={View.classes('oral-workspace', 'view-speakingconversation')}>
-      <aside className={View.classes('site-panel', 'view-speakingconversation')}>
-        {session.value.mode === 'exam' && <ExaminerStage motion={examiner} locale={localeStore.value} />}
-        <strong className="view-speakingconversation">{t.value.settings}</strong>
-        <div className={View.classes('site-row', 'view-speakingconversation')}>
-          <span className={View.classes('site-pill blue', 'view-speakingconversation')}>
-            {session.value.mode === 'exam'
-              ? session.value.part === 'full'
-                ? t.value.full
-                : session.value.part.toUpperCase()
-              : session.value.mode === 'chat'
-                ? s.value.spChat
-                : s.value.spScenario}
-          </span>
-          {View.items(Object.entries(session.value.modifiers)).map(([key, options], __index) => (
-            <View.Fragment key={View.keyFor(__index)}>
-              {
-                <span className={View.classes('site-pill', 'view-speakingconversation')}>
-                  {key} {options.join(' / ')}
-                </span>
-              }
-            </View.Fragment>
-          ))}
-        </div>
-        <div className={View.classes('site-row', 'view-speakingconversation')}>
-          <label className="view-speakingconversation">
-            <input
-              type="checkbox"
-              className="view-speakingconversation"
-              checked={session.value.showSubtitles}
-              onChange={(__event) => {
-                session.value.showSubtitles = __event.currentTarget.checked;
-              }}
-            />{' '}
-            {s.value.showSubtitles}
-          </label>
-          <label className="view-speakingconversation">
-            <input
-              type="checkbox"
-              className="view-speakingconversation"
-              checked={session.value.voiceOnly}
-              onChange={(__event) => {
-                session.value.voiceOnly = __event.currentTarget.checked;
-              }}
-            />{' '}
-            {s.value.voiceOnly}
-          </label>
-        </div>
-        {session.value.prompts.length > 1 ? (
-          <div className={View.classes('site-row', 'view-speakingconversation')}>
-            {View.items(session.value.prompts).map((_, i) => (
-              <View.Fragment key={View.keyFor(i)}>
-                {
-                  <button
-                    aria-pressed={i === index.value}
-                    disabled={locked.value}
-                    onClick={() => changeQuestion(i)}
-                    className={View.classes('site-btn sm', i === index.value && 'primary', 'view-speakingconversation')}
-                  >
-                    {i + 1}
-                    {answersFor(session.value, i).length ? <Check size={13} /> : null}
-                  </button>
-                }
-              </View.Fragment>
+
+  function playback(item: Recording) {
+    return <div className="site-row speech-playback">
+      <audio controls preload="metadata" src={item.url} />
+      <SaveRecording key={item.url} data={item.blob} session={session.value.id} />
+    </div>;
+  }
+
+  return () => {
+    const current = session.value;
+    const mock = Boolean(onAnswer.value);
+    const transcript = current.transcriptNotes;
+    const words = current.targetWords ?? [];
+    const phaseLabel = phase.value === 'prep' ? s.value.prepTimer : phase.value === 'speak' ? s.value.speakTimer : t.value.ready;
+    const canContinue = !mock && current.mode === 'exam' && current.part === 'part2' && !current.continuedPart3 && answersFor(current, 0).length > 0;
+    return (
+      <div className="oral-workspace speaking-room">
+        <aside className="site-panel">
+          {current.mode === 'exam' && <ExaminerStage motion={examiner} locale={localeStore.value} />}
+          <div className="site-row">
+            <strong>{t.value.settings}</strong>
+            <span className="site-pill blue">{current.mode === 'exam' ? current.part === 'full' ? t.value.full : current.part.toUpperCase() : current.mode === 'chat' ? s.value.spChat : s.value.spScenario}</span>
+            {Object.entries(current.modifiers).map(([key, options]) => <span key={key} className="site-pill">{key} {options.join(' / ')}</span>)}
+          </div>
+          <div className="site-row">
+            <label><input type="checkbox" checked={current.showSubtitles} onChange={(e) => current.showSubtitles = e.currentTarget.checked} /> {s.value.showSubtitles}</label>
+            <label><input type="checkbox" checked={current.voiceOnly} onChange={(e) => current.voiceOnly = e.currentTarget.checked} /> {s.value.voiceOnly}</label>
+            <label><input type="checkbox" checked={timerVisible.value} onChange={(e) => timerVisible.value = e.currentTarget.checked} /> {p.value.showTimer}</label>
+          </div>
+          <div className="speech-options">
+            <label><input type="checkbox" checked={dictation.value} disabled={active.value || !canRecognize}
+              onChange={(event) => dictation.value = event.currentTarget.checked} /> {p.value.speech}</label>
+            <p className="site-note">{canRecognize ? p.value.speechNotice : p.value.unsupported}</p>
+            {dictation.value && <select aria-label={p.value.speech} disabled={active.value} value={current.speechLanguage ?? 'en-GB'}
+              onChange={(event) => current.speechLanguage = event.currentTarget.value === 'en-US' ? 'en-US' : 'en-GB'}>
+              <option value="en-GB">{p.value.british}</option>
+              <option value="en-US">{p.value.american}</option>
+            </select>}
+            <label><input type="checkbox" checked={localGrade.value} onChange={(event) => localGrade.value = event.currentTarget.checked} /> {p.value.grade}</label>
+            <p className="site-note">{p.value.gradeNotice}</p>
+          </div>
+          {current.prompts.length > 1 && <div className="site-row">
+            {current.prompts.map((_, i) => (
+              <button key={i} className={'site-btn sm' + (index.value === i ? ' primary' : '')}
+                aria-pressed={index.value === i} disabled={locked.value} onClick={() => changeQuestion(i)}>
+                {i + 1}{answersFor(current, i).length > 0 && <Check size={13} />}
+              </button>
             ))}
+          </div>}
+          <strong>{p.value.words} · {used.value.length}/{words.length}</strong>
+          <div className="site-row">
+            {words.map((word) => (
+              <button className={'site-pill' + (used.value.includes(word) ? ' blue' : '')}
+                disabled={busy.value || active.value || uploading.value} key={word} title={t.value.insert}
+                onClick={() => current.transcriptNotes += (transcript ? ' ' : '') + word}>
+                {used.value.includes(word) && <Check size={12} />}{word}
+              </button>
+            ))}
+            {!words.length && <span className="site-note">{p.value.none}</span>}
           </div>
-        ) : null}
-        {session.value.targetWords?.length ? (
-          <>
-            <div className={View.classes('site-note', 'view-speakingconversation')}>
-              {t.value.target}
-              {' · '}
-              {t.value.used} {used.value.length}
-              {'/'}
-              {session.value.targetWords.length}
+        </aside>
+        <div className="oral-main">
+          <div className="site-row speech-top">
+            <strong>{t.value.question} {index.value + 1}/{current.prompts.length}</strong>
+            {!active.value && <ExamSpeech key={prompt.value} transcript={prompt.value} compact motion={current.mode === 'exam' ? examiner : undefined} />}
+            {!active.value && current.mode==='scenario' && <SpeakingEffects key={prompt.value} text={prompt.value} modifiers={current.modifiers}/>}
+            {current.prompts.length > 1 && <>
+              <button className="site-btn sm" aria-label={t.value.previous} disabled={locked.value || index.value === 0} onClick={() => changeQuestion(index.value - 1)}><ArrowLeft size={14} /></button>
+              <button className="site-btn sm" aria-label={t.value.next} disabled={locked.value || index.value === current.prompts.length - 1} onClick={() => changeQuestion(index.value + 1)}><ArrowRight size={14} /></button>
+            </>}
+          </div>
+          <div className="turns" ref={(node) => { messages = node; }}>
+            {current.turns.map((turn, i) => {
+              const candidate = turn.role === 'candidate';
+              const saved = clips.get(turn);
+              const show = current.showSubtitles || candidate || (longTurn.value && turn.promptIndex === index.value);
+              return (
+                <div key={i} className={'turn' + (candidate ? ' cand' : '')}>
+                  <small className="site-note">{candidate ? t.value.candidate : t.value.examiner} · {(turn.promptIndex ?? i) + 1}</small>
+                  {show ? <p>{turn.text}</p> : <details><summary>{p.value.expand}</summary><p>{turn.text}</p></details>}
+                  {saved && playback(saved)}
+                  {candidate && !mock && <>
+                    <TurnPronunciation turn={turn} />
+                    {turn.feedback && <details><summary>{p.value.score}</summary><SpeakingFeedback feedback={turn.feedback} /></details>}
+                  </>}
+                </div>
+              );
+            })}
+            {live.value && <div className="turn cand speech-live"><p>{live.value}</p></div>}
+            {(busy.value || adding.value) && <div className="turn" role="status">{s.value.loading}</div>}
+          </div>
+          <footer>
+            {(error.value || warning.value) && <p className="site-alert" role="status">{error.value || warning.value}</p>}
+            <div className="site-row speech-status">
+              <span className="site-pill blue" role="status">{status.value === 'idle' ? p.value.ready : p.value[status.value]}</span>
+              {status.value === 'listening' && <>
+                {timerVisible.value && <strong>{clockText(elapsed.value)}</strong>}
+                <meter min="0" max="1" value={level.value} aria-label={p.value.listening} />
+              </>}
+              {phase.value && <strong>{phaseLabel} · {remaining.value ? clockText(remaining.value) : t.value.timeUp}</strong>}
+              {longTurn.value ? <>
+                <button className="site-btn sm" disabled={active.value} onClick={() => countdown('prep')}>{s.value.prepTimer}</button>
+                <button className="site-btn sm" onClick={() => countdown('speak')}>{phase.value === 'prep' ? p.value.skip : s.value.speakTimer}</button>
+              </> : <button className="site-btn sm" onClick={() => countdown('ready')}>{t.value.ready} · 5s</button>}
+              {phase.value && <button className="site-btn sm" onClick={() => countdown('')}>{s.value.cancel}</button>}
             </div>
-            <div className={View.classes('site-row', 'view-speakingconversation')}>
-              {View.items(session.value.targetWords).map((word, __index) => (
-                <View.Fragment key={View.keyFor(__index)}>
-                  {
-                    <button
-                      disabled={busy.value}
-                      title={t.value.insert}
-                      onClick={() =>
-                        (session.value.transcriptNotes += (session.value.transcriptNotes ? ' ' : '') + word)
-                      }
-                      className={View.classes(
-                        'site-pill',
-                        used.value.includes(word) && 'blue',
-                        'view-speakingconversation',
-                      )}
-                    >
-                      {used.value.includes(word) ? <>{'✓ '}</> : null}
-                      {word}
-                    </button>
-                  }
-                </View.Fragment>
-              ))}
+            <div className="site-row">
+              <button className={'site-btn speech-mic' + (active.value ? ' recording' : '')}
+                disabled={uploading.value || busy.value || adding.value || status.value === 'processing'} onClick={record}>
+                {active.value ? <><Square size={16} />{s.value.stopRecording}</> : <><Mic size={16} />{s.value.startRecording}</>}
+              </button>
+              {clip.value && <>
+                {playback(clip.value)}
+                <button className="site-btn sm" disabled={active.value || busy.value || uploading.value} onClick={transcribe}>{uploading.value?p.value.uploading:p.value.upload}</button>
+                {uploading.value && <button className="site-btn sm" onClick={()=>upload?.abort()}>{s.value.cancel}</button>}
+                <button className="site-btn sm" disabled={active.value || uploading.value} onClick={() => {
+                  if (!window.confirm(p.value.abandon)) return;
+                  clearClip();
+                  current.transcriptNotes = '';
+                }}>{p.value.discard}</button>
+              </>}
             </div>
-          </>
-        ) : null}
-      </aside>
-      <div className={View.classes('oral-main', 'view-speakingconversation')}>
-        <div className={View.classes('prompt', 'view-speakingconversation')}>
-          <div className={View.classes('site-row', 'view-speakingconversation')}>
-            <strong className="view-speakingconversation">
-              {t.value.question} {index.value + 1}
-              {'/'}
-              {session.value.prompts.length}
-            </strong>
-            {!recording.value ? (
-              <View.Fragment key={View.keyFor(prompt.value)}>
-                <ExamSpeech
-                  transcript={prompt.value}
-                  compact
-                  motion={session.value.mode === 'exam' ? examiner : undefined}
-                />
-              </View.Fragment>
-            ) : null}
-            {session.value.prompts.length > 1 ? (
-              <>
-                <button
-                  aria-label={t.value.previous}
-                  disabled={locked.value || index.value === 0}
-                  onClick={() => changeQuestion(index.value - 1)}
-                  className={View.classes('site-btn sm', 'view-speakingconversation')}
-                >
-                  <ArrowLeft size={14} />
-                </button>
-                <button
-                  aria-label={t.value.next}
-                  disabled={locked.value || index.value === session.value.prompts.length - 1}
-                  onClick={() => changeQuestion(index.value + 1)}
-                  className={View.classes('site-btn sm', 'view-speakingconversation')}
-                >
-                  <ArrowRight size={14} />
-                </button>
-              </>
-            ) : null}
-          </div>
-          <p className="view-speakingconversation">
-            {session.value.showSubtitles || longTurn.value ? prompt.value : s.value.subtitlesHidden}
-          </p>
-        </div>
-        <div className={View.classes('site-row', 'view-speakingconversation')}>
-          {longTurn.value ? (
-            <>
-              <button
-                onClick={() => countdown('prep')}
-                className={View.classes(
-                  'site-btn sm',
-                  phase.value === 'prep' && 'primary',
-                  'view-speakingconversation',
-                )}
-              >
-                {s.value.prepTimer}
-              </button>
-              <button
-                onClick={() => countdown('speak')}
-                className={View.classes(
-                  'site-btn sm',
-                  phase.value === 'speak' && 'primary',
-                  'view-speakingconversation',
-                )}
-              >
-                {s.value.speakTimer}
-              </button>
-            </>
-          ) : (
-            <button
-              onClick={() => countdown('ready')}
-              className={View.classes('site-btn sm', 'view-speakingconversation')}
-            >
-              {t.value.ready}
-              {' · 5s'}
-            </button>
-          )}
-          {phase.value ? (
-            <>
-              <strong className={View.classes('clock', 'view-speakingconversation')}>
-                {remaining.value ? clockText(remaining.value) : t.value.timeUp}
-              </strong>
-              <button
-                onClick={() => countdown('')}
-                className={View.classes('site-btn sm', 'view-speakingconversation')}
-              >
-                {s.value.cancel}
-              </button>
-            </>
-          ) : null}
-        </div>
-        <div
-          className={View.classes('turns', 'view-speakingconversation')}
-          ref={View.refFor(__input, 'messages', (__node) => {
-            messages = __node;
-          })}
-        >
-          {View.items(session.value.turns).map((turn, __index) => (
-            <View.Fragment key={View.keyFor(__index)}>
-              {
-                <>
-                  {turn.role === 'candidate' || turn.promptIndex !== undefined ? (
-                    <div
-                      className={View.classes('turn', turn.role === 'candidate' && 'cand', 'view-speakingconversation')}
-                    >
-                      <small className={View.classes('site-note', 'view-speakingconversation')}>
-                        {turn.role === 'candidate' ? t.value.candidate : t.value.examiner}{' '}
-                        {turn.promptIndex !== undefined ? (
-                          <>
-                            {' · '}
-                            {turn.promptIndex + 1}
-                          </>
-                        ) : null}
-                      </small>
-                      <p className="view-speakingconversation">
-                        {session.value.showSubtitles || turn.role === 'candidate' ? turn.text : s.value.subtitlesHidden}
-                      </p>
-                    </div>
-                  ) : null}
-                </>
-              }
-            </View.Fragment>
-          ))}
-        </div>
-        <footer className="view-speakingconversation">
-          {error.value ? (
-            <p role="alert" className={View.classes('site-alert error', 'view-speakingconversation')}>
-              {error.value}
-            </p>
-          ) : null}
-          <div className={View.classes('site-row', 'view-speakingconversation')}>
-            <button
-              disabled={busy.value}
-              onClick={record}
-              className={View.classes('site-btn sm', recording.value && 'primary', 'view-speakingconversation')}
-            >
-              {recording.value ? (
-                <>
-                  <Square size={14} />
-                  {s.value.stopRecording} {clockText(elapsed.value)}
-                </>
-              ) : (
-                <>
-                  <Mic size={14} />
-                  {s.value.startRecording}
-                </>
-              )}
-            </button>
-            {audio.value ? <audio controls={true} src={audio.value} className="view-speakingconversation" /> : null}
-          </div>
-          <p className={View.classes('site-note', 'view-speakingconversation')}>
-            {s.value.recordingHint} {session.value.voiceOnly ? t.value.voiceHint : s.value.draftKeptHint}
-          </p>
-          {!session.value.voiceOnly || audio.value || error.value || hasDraft.value ? (
-            <div className={View.classes('site-row', 'view-speakingconversation')}>
-              <textarea
-                rows={2}
-                maxLength={4000}
-                disabled={busy.value || recording.value}
-                placeholder={session.value.voiceOnly ? t.value.note : s.value.speakingPlaceholder}
-                aria-label={t.value.answer}
+            {clip.value && <p className="site-note">{dictation.value ? p.value.correct : p.value.draft}</p>}
+            {(!current.voiceOnly || clip.value || error.value || hasDraft.value) && <div className="site-row">
+              <textarea rows={2} maxLength={4000} disabled={uploading.value || active.value || busy.value || adding.value}
+                placeholder={current.voiceOnly ? t.value.note : s.value.speakingPlaceholder} aria-label={t.value.answer}
+                value={transcript} onChange={(event) => current.transcriptNotes = event.currentTarget.value}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' && !event.nativeEvent.isComposing && !event.shiftKey) {
                     event.preventDefault();
-                    void send();
+                    send();
                   }
-                }}
-                className="view-speakingconversation"
-                value={session.value.transcriptNotes ?? ''}
-                onInput={(__event) => {
-                  session.value.transcriptNotes = View.inputValue(__event.currentTarget, session.value.transcriptNotes);
-                }}
-              />
-              <button
-                disabled={busy.value || recording.value || !hasDraft.value}
-                onClick={send}
-                className={View.classes('site-btn sm primary', 'view-speakingconversation')}
-              >
-                <Send size={14} />
-                {s.value.appendTurn}
+                }} />
+              <button className="site-btn primary sm" disabled={uploading.value || active.value || busy.value || adding.value || !hasDraft.value} onClick={send}>
+                <Send size={14} />{s.value.appendTurn}
               </button>
+            </div>}
+            <div className="site-row">
+              {canContinue && <button className="site-btn primary sm" disabled={locked.value} onClick={continuePart3}>{p.value.part3}</button>}
+              {children.value(locked.value)}
             </div>
-          ) : null}
-          {hasDraft.value ? (
-            <p className={View.classes('site-note', 'view-speakingconversation')}>{t.value.pending}</p>
-          ) : null}
-          <div className={View.classes('site-row', 'view-speakingconversation')}>{children.value(locked.value)}</div>
-        </footer>
+          </footer>
+        </div>
       </div>
-    </div>
-  );
+    );
+  };
 });
 export default SpeakingConversation;

@@ -249,6 +249,9 @@ func (s *Server) models(c *gin.Context) {
 			value.Data, err = json.Marshal(set)
 			if err == nil {
 				err = store.SaveStudy(ctx, s.db, s.secrets, value)
+				if err == nil {
+					value.Revision++
+				}
 			}
 			if errors.Is(err, store.ErrVersionConflict) {
 				studyError(c, 409, api.CodeConflict)
@@ -260,5 +263,5 @@ func (s *Server) models(c *gin.Context) {
 			}
 		}
 	}
-	c.JSON(200, gin.H{"models": set.Routes, "selectedModelId": set.Selected, "aiRetryLimit": set.Retries, "allowedEndpoints": allowedEndpoints(), "testStatus": testStatus, "tutorContextLimit": ielts.TutorContextLimit})
+	c.JSON(200, gin.H{"modelRevision": value.Revision, "models": set.Routes, "selectedModelId": set.Selected, "aiRetryLimit": set.Retries, "allowedEndpoints": allowedEndpoints(), "testStatus": testStatus, "tutorContextLimit": ielts.TutorContextLimit})
 }

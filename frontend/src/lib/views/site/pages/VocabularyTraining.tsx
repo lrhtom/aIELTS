@@ -33,7 +33,14 @@ export const TrainingSetup = View.component<{ ext: ExtendedSiteState; pool: Entr
       error.value = raw.value.trim() && id === 'manual' ? t.value.invalidInput : t.value.first;
       return;
     }
-    const session = trainingSession(mode.value, entries, shuffle.value);
+    if (mode.value === 'complete' && entries.some((entry) => !/[a-z]/i.test(entry.word))) {
+      error.value = t.value.noLetters;
+      return;
+    }
+    const choices = mode.value === 'mcq' && new Set(entries.map((entry) => entry.meaning)).size < 4
+      ? [...entries, ...pool.value.slice(0, 40)]
+      : entries;
+    const session = trainingSession(mode.value, entries, shuffle.value, choices);
     if (!session) {
       error.value = t.value.choiceHint;
       return;
@@ -202,4 +209,13 @@ export const TrainingDoing = View.component<{ mode: string }>(function TrainingD
                   {result.ok ? s.value.correctLabel : t.value.wrong} · {question.word} · {question.meaning}
                 </p>
                 <button className="site-btn primary" onClick={() => update({ ...session, index: index + 1, draft: '' })}>
-       
+                  {index + 1 === questions.length ? t.value.finished : t.value.next}
+                </button>
+              </>
+            )}
+          </section>
+        )}
+      </section>
+    );
+  };
+});

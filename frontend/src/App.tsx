@@ -68,7 +68,7 @@ const App = View.component<ViewProps>(function App(__input) {
   );
 
   // Keep persistent portal/workspace shells mounted across intra-portal navigation so sidebar scroll position,
-  // collapsed state, and in-memory drafts do not reset on every click; keep per-route rebuilds for Engram views.
+  // collapsed state, and in-memory drafts do not reset on every click; keep per-route rebuilds for account and administration views.
   const activeKey = View.computed(() => {
     const name = routeStore.value.route?.name ?? '';
     if (standalone.value) return viewKey(routeStore.value);

@@ -1,6 +1,8 @@
 import * as View from '../../react/view';
 import { authStore } from '../../auth';
-import { updateWallet } from '../../site/backend';
+import { platformText as t } from '../../i18n/platform';
+import { accountDate, ledger } from '../../site/platformStats';
+import { SiteError, updateWallet } from '../../site/backend';
 import { Backpack, CalendarCheck2, Coins, ShoppingCart, Trash2 } from 'lucide-react';
 import { localeStore } from '../../i18n';
 import { siteText as s } from '../../i18n/site';
@@ -24,7 +26,15 @@ const AssetsStorePage = View.component<ViewProps>(function AssetsStorePage(__inp
   const statusMsg = View.state('');
   const errorMsg = View.state('');
   const isZh = View.computed(() => localeStore.value.startsWith('zh'));
-  const today = todayIsoDate();
+  const timezone = authStore.value.user?.timezone;
+  const today = accountDate(new Date(), timezone);
+  const from = View.state(''),
+    to = View.state('');
+  const invalid = View.computed(() => !!to.value && from.value > to.value);
+  const totals = View.computed(() =>
+    ledger(ext.value.atBalance, ext.value.transactions, from.value, to.value, timezone),
+  );
+  const busy = View.state(false);
   const checkedSet = View.computed(() => new Set(ext.value.checkins.map((c) => c.date)));
   const streak = View.computed(() => computeStreak(checkedSet.value, today));
   const makeupCount = View.computed(() => ext.value.backpack.find((b) => b.itemType === 'MAKEUP_CARD')?.count ?? 0);
@@ -32,9 +42,11 @@ const AssetsStorePage = View.component<ViewProps>(function AssetsStorePage(__inp
   const last7Missed = View.computed(() => {
     const out: string[] = [];
     for (let i = 1; i <= 7; i++) {
-      const d = new Date();
+      const d = new Date(today + 'T12:00:00');
       d.setDate(d.getDate() - i);
       const iso = todayIsoDate(d);
+      const registered = (ext.value as ExtendedSiteState & { registeredOn?: string }).registeredOn;
+      if (authStore.value.user && (!registered || iso < registered)) continue;
       if (!checkedSet.value.has(iso)) out.push(iso);
     }
     return out;
@@ -46,28 +58,70 @@ const AssetsStorePage = View.component<ViewProps>(function AssetsStorePage(__inp
     else ext.value.backpack.push({ itemType: 'MAKEUP_CARD', count: amount });
   }
 
-  let purchaseKey = crypto.randomUUID();
-  let purchaseItems = '';
-
-  async function submit(command: object, clearCart = false) {
+  const pendingKey = 'aielts:purchase:' + authStore.value.user?.id;
+  type Line = ExtendedSiteState['cart'][number] & { orderId?: string };
+  // Retain a checkout identity in the synced cart until the server confirms the debit.
+  // A stale cart on another device can then be reconciled against the authoritative ledger.
+  function confirmed(key?: string) {
+    return !!key && ext.value.transactions.some((row) => row.idempotencyKey === 'store:' + key);
+  }
+  View.onMount(() => {
+    if (!authStore.value.user) return;
+    try {
+      const pending = JSON.parse(localStorage.getItem(pendingKey) || 'null');
+      if (
+        confirmed((ext.value.cart[0] as Line | undefined)?.orderId) ||
+        (pending?.clearCart && confirmed(pending.key) && pending.basket === JSON.stringify(ext.value.cart))
+      )
+        ext.value.cart = [];
+      if (confirmed(pending?.key)) localStorage.removeItem(pendingKey);
+    } catch {
+      errorMsg.value = t.value.storage;
+    }
+  });
+  async function submit(
+    command: {
+      action: string;
+      date?: string;
+      key?: string;
+      items?: ExtendedSiteState['cart'];
+    },
+    clearCart = false,
+  ) {
+    if (busy.value) return;
+    busy.value = true;
     errorMsg.value = statusMsg.value = '';
     try {
       const difference = await updateWallet(ext.value, command);
       if (difference === null) return;
-      if (clearCart) ext.value.cart = [];
-      purchaseKey = crypto.randomUUID();
+      if (clearCart && JSON.stringify(ext.value.cart) === JSON.stringify(command.items)) ext.value.cart = [];
+      if (command.key) localStorage.removeItem(pendingKey);
       statusMsg.value = difference > 0 ? '+' + difference.toLocaleString() + ' AT' : s.value.done;
-    } catch {
-      errorMsg.value = isZh.value
-        ? '交易未确认，请刷新后核对余额。'
-        : 'Transaction unconfirmed. Refresh to check your balance.';
+    } catch (error) {
+      if (command.key && error instanceof SiteError && error.status === 400) localStorage.removeItem(pendingKey);
+      errorMsg.value = t.value.unknown;
+    } finally {
+      busy.value = false;
     }
   }
   function buy(items: ExtendedSiteState['cart'], clearCart = false) {
-    const next = JSON.stringify(items);
-    if (purchaseItems !== next) purchaseKey = crypto.randomUUID();
-    purchaseItems = next;
-    void submit({ action: 'store', key: purchaseKey, items }, clearCart);
+    if (busy.value) return;
+    try {
+      const basket = JSON.stringify(items);
+      const pending = JSON.parse(localStorage.getItem(pendingKey) || 'null');
+      if (pending && pending.basket !== basket && !window.confirm(t.value.pendingPurchase)) {
+        errorMsg.value = t.value.pendingPurchase;
+        return;
+      }
+      const key =
+        (pending?.basket === basket ? pending?.key : undefined) ??
+        (items[0] as Line | undefined)?.orderId ??
+        crypto.randomUUID();
+      localStorage.setItem(pendingKey, JSON.stringify({ key, basket, clearCart }));
+      void submit({ action: 'store', key, items: JSON.parse(basket) }, clearCart);
+    } catch {
+      errorMsg.value = t.value.storage;
+    }
   }
 
   function checkinToday() {
@@ -154,14 +208,19 @@ const AssetsStorePage = View.component<ViewProps>(function AssetsStorePage(__inp
   }
 
   function addToCart(productId: string) {
+    if (busy.value || STORE_PRODUCTS.find((p) => p.id === productId)?.priceCurrency !== 'AT_COIN') return;
     const existing = ext.value.cart.find((c) => c.productId === productId);
     if (existing) existing.quantity += 1;
     else ext.value.cart.push({ productId, quantity: 1 });
+    const orderId = crypto.randomUUID();
+    for (const item of ext.value.cart as Line[]) item.orderId = orderId;
   }
 
   function checkoutCart() {
     errorMsg.value = '';
-    let totalAt = 0;
+    let totalAt = 0,
+      cards = 0;
+    const seen = new Set<string>();
     for (const item of ext.value.cart) {
       const prod = STORE_PRODUCTS.find((p) => p.id === item.productId);
       if (!prod) {
@@ -172,7 +231,13 @@ const AssetsStorePage = View.component<ViewProps>(function AssetsStorePage(__inp
         errorMsg.value = s.value.cnyBlocked;
         return;
       }
-      if (prod.priceCurrency === 'AT_COIN') totalAt += prod.priceAmount * item.quantity;
+      cards += item.quantity * prod.rewardAmount;
+      if (!Number.isInteger(item.quantity) || item.quantity < 1 || cards > 100 || seen.has(item.productId)) {
+        errorMsg.value = t.value.limit;
+        return;
+      }
+      seen.add(item.productId);
+      totalAt += prod.priceAmount * item.quantity;
     }
     if (totalAt > ext.value.atBalance) {
       errorMsg.value = s.value.insufficientAt;
@@ -248,7 +313,11 @@ const AssetsStorePage = View.component<ViewProps>(function AssetsStorePage(__inp
             </div>
           </div>
           <div className="site-row" style={View.style('margin-bottom:16px;')}>
-            <button disabled={checkedSet.value.has(today)} onClick={checkinToday} className="site-btn primary">
+            <button
+              disabled={busy.value || checkedSet.value.has(today)}
+              onClick={checkinToday}
+              className="site-btn primary"
+            >
               <CalendarCheck2 size={15} />
               {checkedSet.value.has(today) ? s.value.checkedIn : s.value.checkinNow}
             </button>
@@ -264,7 +333,7 @@ const AssetsStorePage = View.component<ViewProps>(function AssetsStorePage(__inp
                 {View.items(last7Missed.value).map((d, __index) => (
                   <View.Fragment key={View.keyFor(__index)}>
                     {
-                      <button onClick={() => makeup(d)} className="site-btn sm">
+                      <button disabled={busy.value} onClick={() => makeup(d)} className="site-btn sm">
                         {d}
                         {' · '}
                         {s.value.makeupAction}
@@ -277,6 +346,38 @@ const AssetsStorePage = View.component<ViewProps>(function AssetsStorePage(__inp
           ) : null}
           <div className="site-section">
             <h2>{s.value.txHistory}</h2>
+            <div className="site-row">
+              <label className="site-field">
+                {t.value.currency}
+                <select defaultValue="AT">
+                  <option>AT</option>
+                  <option disabled>CNY</option>
+                </select>
+              </label>
+              <label className="site-field">
+                {t.value.from}
+                <input type="date" value={from.value} onChange={(e) => (from.value = e.currentTarget.value)} />
+              </label>
+              <label className="site-field">
+                {t.value.to}
+                <input type="date" value={to.value} onChange={(e) => (to.value = e.currentTarget.value)} />
+              </label>
+            </div>
+            <p className="site-note">
+              {t.value.ledger} {timezone}
+            </p>
+            {invalid.value ? (
+              <p role="alert">{t.value.invalid}</p>
+            ) : (
+              <div className="site-stat-bar">
+                {(['opening', 'income', 'expense', 'closing'] as const).map((key) => (
+                  <div key={key} className="site-stat">
+                    <span>{t.value[key]}</span>
+                    <strong>{totals.value[key].toLocaleString()}</strong>
+                  </div>
+                ))}
+              </div>
+            )}
             <div className="site-table-wrap">
               <table className="site-table">
                 <thead>
@@ -288,11 +389,15 @@ const AssetsStorePage = View.component<ViewProps>(function AssetsStorePage(__inp
                   </tr>
                 </thead>
                 <tbody>
-                  {View.items(ext.value.transactions).map((tx, __index) => (
+                  {View.items(invalid.value ? [] : totals.value.rows).map((tx, __index) => (
                     <View.Fragment key={View.keyFor(tx.id)}>
                       {
                         <tr>
-                          <td>{new Date(tx.createdAt).toLocaleString(localeStore.value)}</td>
+                          <td>
+                            {new Date(tx.createdAt).toLocaleString(localeStore.value, {
+                              timeZone: timezone === undefined ? undefined : timezone || 'UTC',
+                            })}
+                          </td>
                           <td>{tx.reason}</td>
                           <td>
                             <span className={View.classes('site-pill', tx.delta > 0 && 'green', tx.delta < 0 && 'red')}>
@@ -331,14 +436,22 @@ const AssetsStorePage = View.component<ViewProps>(function AssetsStorePage(__inp
                     </div>
                     <p className="site-note">{isZh.value ? prod.descZh : prod.descEn}</p>
                     <div className="site-row">
-                      <button onClick={() => purchase(prod.id)} className="site-btn primary sm">
+                      <button
+                        disabled={busy.value || prod.priceCurrency === 'CNY'}
+                        onClick={() => purchase(prod.id)}
+                        className="site-btn primary sm"
+                      >
                         {prod.priceCurrency === 'CNY'
                           ? localeStore.value.startsWith('zh')
                             ? '暂未开放'
                             : 'Unavailable'
                           : s.value.buyNow}
                       </button>
-                      <button onClick={() => addToCart(prod.id)} className="site-btn sm">
+                      <button
+                        disabled={busy.value || prod.priceCurrency === 'CNY'}
+                        onClick={() => addToCart(prod.id)}
+                        className="site-btn sm"
+                      >
                         <ShoppingCart size={13} />
                         {s.value.addToCart}
                       </button>
@@ -370,6 +483,7 @@ const AssetsStorePage = View.component<ViewProps>(function AssetsStorePage(__inp
                               {ci.quantity}
                             </span>
                             <button
+                              disabled={busy.value}
                               onClick={() =>
                                 (ext.value.cart = ext.value.cart.filter((x) => x.productId !== ci.productId))
                               }
@@ -383,7 +497,12 @@ const AssetsStorePage = View.component<ViewProps>(function AssetsStorePage(__inp
                     </View.Fragment>
                   ))}
                 </div>
-                <button onClick={checkoutCart} className="site-btn primary" style={View.style('margin-top:12px;')}>
+                <button
+                  disabled={busy.value}
+                  onClick={checkoutCart}
+                  className="site-btn primary"
+                  style={View.style('margin-top:12px;')}
+                >
                   {s.value.checkout}
                 </button>
               </>

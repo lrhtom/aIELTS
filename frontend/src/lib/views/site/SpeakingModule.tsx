@@ -1,3 +1,4 @@
+import { recordAssessment } from '../../site/assessmentHistory';
 import * as View from '../../react/view';
 import './SpeakingModule.css';
 import { onDestroy, onMount, tick } from '../../react/view';
@@ -7,8 +8,9 @@ import { apiClient } from '../../api';
 import { siteText as s } from '../../i18n/site';
 import { navigate, routeStore } from '../../router';
 import { examText as t } from '../../i18n/SpeakingMock';
+import { speakingPractice as p } from '../../i18n/SpeakingPractice';
 import SpeakingConversation from './pages/SpeakingConversation';
-import { assessOral, assessmentInput, openPrompt, targetList } from './pages/SpeakingSession';
+import { assessOral, assessmentInput, openPrompt, targetList, checkScenario, scenarioValid, oralConfig, partAt, currentPrompt, answersFor, type PartSession } from './pages/SpeakingSession';
 import { runGenerateExerciseWorkflow } from '../../site/workflows';
 import WorkflowPipelineBar from '../../components/site/WorkflowPipelineBar';
 import type {
@@ -108,9 +110,29 @@ const SpeakingModule = View.component<ViewProps>(function SpeakingModule(__input
   }
 
   async function createSession() {
+    if (busy.value) return;
+    errorMsg.value = '';
+    let opening = '';
+    if (mode.value === 'scenario') {
+      const description = scenario.value.trim();
+      if (!scenarioValid(description)) { errorMsg.value=p.value.invalid; return; }
+      busy.value = true;
+      request = new AbortController();
+      const signal = AbortSignal.any([request.signal, AbortSignal.timeout(60000)]);
+      try {
+        const result = await checkScenario(description,View.snapshot(modifiers.value),apiClient.getCsrfToken(),signal,meta=>wfMeta.value=meta);
+        signal.throwIfAborted();
+        if (mode.value !== 'scenario' || scenario.value.trim() !== description) return;
+        if (!result.data?.allowed) { errorMsg.value=result.data?.message || p.value.checkFailed; return; }
+        opening=result.data.message;
+      } catch {
+        if (!request.signal.aborted) errorMsg.value=p.value.checkFailed;
+        return;
+      } finally { busy.value=false; }
+    }
     const prompts =
       mode.value === 'scenario'
-        ? [scenario.value.trim() || 'Everyday travel scenario']
+        ? [opening]
         : mode.value === 'exam'
           ? selectPrompts(topics.value, part.value, topicId.value)
           : [...defaultPrompts.part1];
@@ -129,11 +151,19 @@ const SpeakingModule = View.component<ViewProps>(function SpeakingModule(__input
       turns: [{ role: 'examiner', text: prompts[0]!, at: Date.now(), promptIndex: 0 }],
       feedback: '',
       createdAt: Date.now(),
-      source: 'local',
+      source: opening ? 'workflow' : 'local',
     };
     ext.value.speakingSessions.unshift(rec);
     await tick();
     navigate(`/speaking/chat?id=${encodeURIComponent(rec.id)}`);
+  }
+
+  function finish(session: SpeakingSessionRecord) {
+    const missing = session.mode === 'exam' && session.prompts.some((_, index) =>
+      !session.turns.some((turn) => turn.role === 'candidate' && turn.promptIndex === index));
+    if (missing && !window.confirm(p.value.confirm)) return;
+    session.submittedAt = Date.now();
+    navigate('/speaking/summary?' + (query.value.bankId ? 'bankId=' : 'id=') + encodeURIComponent(session.id));
   }
 
   async function run(action: 'scenario' | 'followUp' | 'review') {
@@ -151,22 +181,25 @@ const SpeakingModule = View.component<ViewProps>(function SpeakingModule(__input
     try {
       if (action === 'review' && session) {
         const input = assessmentInput(session);
-        const result = await assessOral(input.prompt, input.answer, token, signal, update, ext.value.aiRetryLimit);
+        const result = await assessOral(input.prompt, input.answer, token, signal, update, ext.value.aiRetryLimit, oralConfig(session));
         signal.throwIfAborted();
         if (!result.data || active.value !== session) {
           errorMsg.value = t.value.failure;
           return;
         }
-        session.feedback = result.data;
+        recordAssessment(session, input.answer, result.data);
         await tick();
         navigate('/speaking/analysis?' + (query.value.bankId ? 'bankId=' : 'id=') + encodeURIComponent(session.id));
       } else {
         const random = action === 'scenario';
-        const topic = random ? 'Everyday English role-play scenario' : (session?.prompts.at(-1) ?? '');
+        const index = session ? currentPrompt(session) : 0;
+        const part = session ? partAt(session,index) : undefined;
+        const topic = random ? 'Everyday English role-play scenario' : (session?.prompts[index] ?? '');
         const config = random
           ? { mode: 'scenario', targetWords: targetList(vocabulary.value) }
           : {
-              mode: 'chat',
+              mode: 'chat', part,
+              answer: session && answersFor(session,index).at(-1)?.text,
               modifiers: session?.modifiers,
               scenario: session?.scenario,
               targetWords: session?.targetWords,
@@ -188,7 +221,11 @@ const SpeakingModule = View.component<ViewProps>(function SpeakingModule(__input
         }
         if (random) scenario.value = result.data.prompt;
         else if (session && session === active.value) {
-          session.prompts.push(result.data.prompt);
+          session.prompts.push(part ? 'Part ' + part.slice(-1) + ' · ' + result.data.prompt : result.data.prompt);
+          const feedback = (session as PartSession).partFeedback;
+          if(part && feedback) delete feedback[part];
+          delete session.submittedAt;
+          session.feedback = '';
           session.source = 'workflow';
           openPrompt(session, session.prompts.length - 1);
         }
@@ -253,19 +290,19 @@ const SpeakingModule = View.component<ViewProps>(function SpeakingModule(__input
             >
               <div className={View.classes('site-row', 'view-speakingmodule')}>
                 <button
-                  onClick={() => (mode.value = 'chat')}
+                  disabled={busy.value} onClick={() => (mode.value = 'chat')}
                   className={View.classes('site-btn sm', mode.value === 'chat' && 'primary', 'view-speakingmodule')}
                 >
                   {s.value.spChat}
                 </button>
                 <button
-                  onClick={() => (mode.value = 'scenario')}
+                  disabled={busy.value} onClick={() => (mode.value = 'scenario')}
                   className={View.classes('site-btn sm', mode.value === 'scenario' && 'primary', 'view-speakingmodule')}
                 >
                   {s.value.spScenario}
                 </button>
                 <button
-                  onClick={() => (mode.value = 'exam')}
+                  disabled={busy.value} onClick={() => (mode.value = 'exam')}
                   className={View.classes('site-btn sm', mode.value === 'exam' && 'primary', 'view-speakingmodule')}
                 >
                   {s.value.spExam}
@@ -384,7 +421,7 @@ const SpeakingModule = View.component<ViewProps>(function SpeakingModule(__input
                           className={View.classes('site-note', 'view-speakingmodule')}
                           style={View.style('margin-bottom:6px;')}
                         >
-                          {s.value.modifiersLabel}
+                          {s.value.modifiersLabel}<p>{p.value.effects}</p>
                         </div>
                         <div
                           className={View.classes('site-row', 'view-speakingmodule')}
@@ -394,7 +431,7 @@ const SpeakingModule = View.component<ViewProps>(function SpeakingModule(__input
                             <View.Fragment key={View.keyFor(__index)}>
                               {
                                 <button
-                                  onClick={() => toggleModifier(mod.key)}
+                                  disabled={busy.value} onClick={() => toggleModifier(mod.key)}
                                   className={View.classes(
                                     'site-btn sm',
                                     mod.key in modifiers.value && 'primary',
@@ -423,7 +460,7 @@ const SpeakingModule = View.component<ViewProps>(function SpeakingModule(__input
                                     <View.Fragment key={View.keyFor(__index)}>
                                       {
                                         <button
-                                          onClick={() => toggleModifierSub(mod.key, sub)}
+                                          disabled={busy.value} onClick={() => toggleModifierSub(mod.key, sub)}
                                           className={View.classes(
                                             'site-pill',
                                             (modifiers.value[mod.key] ?? []).includes(sub) && 'blue',
@@ -481,14 +518,13 @@ const SpeakingModule = View.component<ViewProps>(function SpeakingModule(__input
                 <button
                   disabled={
                     busy.value ||
-                    (mode.value === 'exam' && !available.value.length) ||
-                    (mode.value === 'scenario' && !scenario.value.trim())
+                    (mode.value === 'exam' && !available.value.length)
                   }
                   onClick={createSession}
                   className={View.classes('site-btn primary sm', 'view-speakingmodule')}
                 >
                   <Plus size={14} />
-                  {s.value.startSession}
+                  {mode.value==='scenario'?p.value.check:s.value.startSession}
                 </button>
               </div>
             </div>
@@ -564,7 +600,7 @@ const SpeakingModule = View.component<ViewProps>(function SpeakingModule(__input
                         const answered = visibleActive.turns.some((item) => item.role === 'candidate');
                         return (
                           <>
-                            {visibleActive.mode !== 'exam' ? (
+                            {visibleActive.mode !== 'exam' || (partAt(visibleActive,currentPrompt(visibleActive)) !== 'part2' && answersFor(visibleActive,currentPrompt(visibleActive)).length > 0) ? (
                               <button
                                 disabled={locked || !answered}
                                 onClick={() => run('followUp')}
@@ -581,17 +617,11 @@ const SpeakingModule = View.component<ViewProps>(function SpeakingModule(__input
                               {s.value.requestAssess}
                             </button>
                             <button
-                              disabled={locked}
-                              onClick={() =>
-                                navigate(
-                                  '/speaking/summary?' +
-                                    (query.value.bankId ? 'bankId=' : 'id=') +
-                                    encodeURIComponent(visibleActive.id),
-                                )
-                              }
+                              disabled={locked || !answered}
+                              onClick={() => finish(visibleActive)}
                               className={View.classes('site-btn sm primary', 'view-speakingmodule')}
                             >
-                              {s.value.summaryReport}
+                              {visibleActive.mode === 'exam' ? p.value.submit : p.value.finish}
                             </button>
                           </>
                         );

@@ -1,3 +1,4 @@
+import StudyShortcuts from './StudyShortcuts'
 import * as View from '../../react/view';
 import './StudentWorkspace.css';
 import { onMount, type Snippet } from '../../react/view';
@@ -59,7 +60,7 @@ const StudentWorkspace = View.component<ViewProps>(function StudentWorkspace(__i
   return () => (
     <>
       {data.ready ? (
-        <>{children.value()}</>
+        <>{children.value()}{routeStore.value.path!=='/teacher'&&<StudyShortcuts/>}</>
       ) : (
         <>
           {!data.issue ? (
@@ -76,7 +77,9 @@ const StudentWorkspace = View.component<ViewProps>(function StudentWorkspace(__i
               {zh.value
                 ? '云端已有其他修改，已暂停同步并保留本地版本。'
                 : 'Cloud changes detected. Sync paused. Local edits retained.'}{' '}
-              <button onClick={download} className="view-studentworkspace">
+              {data.conflictPath && <code>{data.conflictPath}</code>}
+ <button onClick={()=>{if(confirm(zh.value?'导出本地副本并恢复云端记录？':'Download a backup and load the cloud version?')){download();void data.recover().catch(()=>alert(zh.value?'未能恢复，本地版本保留。':'Restore failed. Local copy retained.'))}}}>{zh.value?'备份并恢复云端':'Back up and restore'}</button>
+ <button onClick={download} className="view-studentworkspace">
                 {zh.value ? '导出本地记录' : 'Export local copy'}
               </button>
             </>

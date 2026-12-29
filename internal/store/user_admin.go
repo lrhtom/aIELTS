@@ -162,6 +162,9 @@ var userCleanups = []userCleanup{
 // progress, pending invites and media mappings are all cleared with them, rather than deleting only cards and notes and leaving dangling rows.
 func DeleteUserTx(ctx context.Context, tx *gorm.DB, userID uint64) error {
 	tx = tx.WithContext(ctx)
+	if err := removeLearningData(tx, userID); err != nil {
+		return err
+	}
 	var deckIDs []uint64
 	if err := tx.Model(&Deck{}).Where("owner_user_id = ?", userID).Pluck("id", &deckIDs).Error; err != nil {
 		return fmt.Errorf("delete user data: list owned decks: %w", err)

@@ -24,3 +24,27 @@ ol.view-legacywriting {
   padding-left: 22px;
   list-style: decimal;
 }
+.writing-step {
+  margin-top: 12px;
+  border: 1px solid #dbe2ea;
+  border-radius: 10px;
+  padding: 12px 16px;
+  background: #fff;
+}
+.writing-step summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.writing-step [lang="en"] {
+  color: #192c43;
+  font-size: 16px;
+}
+.writing-step [lang="zh"] {
+  color: #48617b;
+}
+@media print {
+  .writing-step::details-content {
+    display: block;
+    content-visibility: visible;
+  }
+}

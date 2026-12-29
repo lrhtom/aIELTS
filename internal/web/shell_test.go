@@ -136,71 +136,12 @@ func TestNewErrorsOnEmptyOrMissingIndex(t *testing.T) {
 	}
 }
 
-// TestIndexInjectsSelfHostedMathJaxURL asserts the SPA entry injects the content-hashed URL of the self-hosted MathJax
-// into <head> as <meta name="engram-mathjax">: the frontend loads MathJax from it with a same-origin external script,
-// needing no inline script and therefore no CSP widening.
-func TestIndexInjectsSelfHostedMathJaxURL(t *testing.T) {
+func TestIndexExcludesRetiredBundles(t *testing.T) {
 	srv := newRenderServer(t, nil)
-	want := srv.assets.URL("js/mathjax/tex-chtml-full.js")
-	if want == "" {
-		t.Fatal("mathjax asset is not embedded")
-	}
-	if !strings.HasPrefix(want, staticPathPrefix) {
-		t.Fatalf("mathjax URL = %q, want content-hashed %q prefix", want, staticPathPrefix)
-	}
-
-	rec := get(t, srv, "/shell/review", nil)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("GET /shell/review status = %d, want 200", rec.Code)
-	}
-	body := rec.Body.String()
-	meta := `<meta name="engram-mathjax" content="` + want + `" />`
-	if !strings.Contains(body, meta) {
-		t.Errorf("SPA index is missing injected MathJax meta %q", meta)
-	}
-	// Self-hosted: no external URL may appear in the entry (no CDN).
-	if strings.Contains(body, "http://") || strings.Contains(body, "https://") {
-		t.Errorf("SPA index references an external URL; MathJax must stay self-hosted")
-	}
-
-	// The entry content has changed, so the ETag must be recomputed from the injected content, otherwise the browser caches a stale reference.
-	etag := rec.Header().Get("ETag")
-	if etag == "" {
-		t.Fatal("SPA index ETag is missing")
-	}
-	cond := get(t, srv, "/shell/review", map[string]string{"If-None-Match": etag})
-	if cond.Code != http.StatusNotModified {
-		t.Errorf("conditional GET /shell/review status = %d, want 304", cond.Code)
-	}
-}
-
-// TestIndexMathJaxMetaFollowsSetURL asserts the injection is driven by SetMathJaxURL: no meta by default,
-// it appears before </head> once a URL is passed, and an empty string removes it again (when the resource is missing, MathJax is not referenced, just like SSR).
-func TestIndexMathJaxMetaFollowsSetURL(t *testing.T) {
-	shell, err := NewShell(fstest.MapFS{
-		"index.html": &fstest.MapFile{Data: []byte("<html><head></head><body><div id=\"app\"></div></body></html>")},
-	})
-	if err != nil {
-		t.Fatalf("NewShell() error = %v", err)
-	}
-	if strings.Contains(string(shell.IndexHTML()), "engram-mathjax") {
-		t.Errorf("fresh SPA index should not carry a MathJax meta")
-	}
-
-	url := "/static/v/abcd1234/js/mathjax/tex-chtml-full.js"
-	shell.SetMathJaxURL(url)
-	got := string(shell.IndexHTML())
-	meta := `<meta name="engram-mathjax" content="` + url + `" />`
-	if !strings.Contains(got, meta) {
-		t.Errorf("SetMathJaxURL did not inject %q into the index", meta)
-	}
-	if strings.Index(got, meta) > strings.Index(got, "</head>") {
-		t.Errorf("MathJax meta must be injected inside <head>, before </head>")
-	}
-
-	shell.SetMathJaxURL("")
-	if strings.Contains(string(shell.IndexHTML()), "engram-mathjax") {
-		t.Errorf("SetMathJaxURL(\"\") should remove the MathJax meta")
+	for _, name := range []string{"card-frame.html", "edit-frame.html", "engram-mathjax"} {
+		if _, ok := srv.shell.assets[name]; ok || strings.Contains(string(srv.shell.IndexHTML()), name) {
+			t.Errorf("unexpected bundle: %s", name)
+		}
 	}
 }
 

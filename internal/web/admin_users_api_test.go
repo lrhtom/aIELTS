@@ -43,7 +43,7 @@ func adminPostJSON(t *testing.T, srv *Server, target string, body any, cookies [
 
 // TestAdminUserPagesCutover covers the cutover of the user management / registration invites / API Key overview pages and the non-admin gate.
 func TestAdminUserPagesCutover(t *testing.T) {
-	for _, path := range []string{"/admin/users", "/admin/registration", "/admin/api-keys"} {
+	for _, path := range []string{"/admin/users", "/admin/registration"} {
 		t.Run(path, func(t *testing.T) {
 			srv, db, _, cookies, _ := newNotesServer(t)
 			srv.invites = store.NewInviteStore(db)
@@ -210,49 +210,6 @@ func TestAdminRegistrationAndInvites(t *testing.T) {
 	}
 	if _, err := srv.invites.ByToken(ctx, created.Invite.Token); err == nil {
 		t.Error("revoked invite still resolves")
-	}
-}
-
-// TestAdminAPIKeysListAndRevoke covers the JSON paths for reading the API Key overview and revoking.
-func TestAdminAPIKeysListAndRevoke(t *testing.T) {
-	srv, db, ownerID, cookies, csrf := newNotesServer(t)
-	ctx := context.Background()
-	created, err := store.NewAPIKeyStore(db).Create(ctx, store.CreateAPIKeyParams{
-		UserID: ownerID, Name: "api key", Scopes: []string{store.ScopeRead, store.ScopeWrite},
-	})
-	if err != nil {
-		t.Fatalf("Create key: %v", err)
-	}
-
-	rec := getJSON(t, srv, "/api/v1/admin/api-keys", cookies, nil)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("GET api-keys = %d, want 200", rec.Code)
-	}
-	var list adminAPIKeysResponse
-	if err := json.Unmarshal(rec.Body.Bytes(), &list); err != nil {
-		t.Fatalf("decode api keys: %v", err)
-	}
-	if len(list.Keys) != 1 {
-		t.Fatalf("api keys = %d rows, want 1", len(list.Keys))
-	}
-	row := list.Keys[0]
-	if row.Prefix != created.Key.Prefix || row.State != store.APIKeyStateActive || row.Owner == "" {
-		t.Errorf("api key row = %+v, want active with prefix and owner", row)
-	}
-	if rec.Body.String() == "" || bytes.Contains(rec.Body.Bytes(), []byte(created.Plaintext)) {
-		t.Fatal("api keys response leaked the plaintext")
-	}
-
-	if rec := adminPostJSON(t, srv, "/api/v1/admin/api-keys/"+created.Key.PublicID+"/revoke", nil, cookies, csrf); rec.Code != http.StatusNoContent {
-		t.Fatalf("revoke key = %d, want 204", rec.Code)
-	}
-	if _, err := store.NewAPIKeyStore(db).Authenticate(ctx, created.Plaintext, created.Key.CreatedAt); err == nil {
-		t.Error("revoked key still authenticates")
-	}
-
-	// A nonexistent key: 404.
-	if rec := adminPostJSON(t, srv, "/api/v1/admin/api-keys/99999/revoke", nil, cookies, csrf); rec.Code != http.StatusNotFound {
-		t.Errorf("revoke unknown key = %d, want 404", rec.Code)
 	}
 }
 

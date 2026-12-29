@@ -1,15 +1,19 @@
+import {authStore} from '../../../auth';
+import {includesWord,wordKey} from '../../../site/vocabulary';
+import {localeStore as reviewLocale} from '../../../i18n';
 import * as View from '../../../react/view';
 import './ResultReviewPage.css';
 import { ArrowLeft, BookMarked, CheckCircle2, RotateCcw, XCircle } from 'lucide-react';
-import { localeStore } from '../../../i18n';
 import { siteText as s } from '../../../i18n/site';
 import { navigate, routeStore } from '../../../router';
 import { tick } from '../../../react/view';
 import { copyPaper, practiceParts, practicePath } from '../../../site/bank';
+import { paperLabel } from '../../../i18n/paperLabels';
 import { examText as e } from '../../../i18n/exam';
 import { matchesAnswer, elapsedTime, estimatedBand, itemPath, locateSource } from '../../../site/examReview';
-import ExamMarkedText from '../../../components/site/ExamMarkedText';
-import ExamSpeech from '../../../components/site/ExamSpeech';
+import ExamMarkedText, { plainPassage, targetWords } from '../../../components/site/ExamMarkedText';
+import ListeningPlayer from '../../../components/site/ListeningPlayer';
+import { ExamDivider } from '../../../components/site/ExamTools';
 import PracticeBottomBar from '../../../components/site/PracticeBottomBar';
 import type { ExtendedSiteState } from '../../../site/types';
 import type { Study } from '../../teacher/study';
@@ -23,7 +27,6 @@ const ResultReviewPage = View.component<ViewProps>(function ResultReviewPage(__i
   const study = View.prop(__input, 'study');
   const ext = View.prop(__input, 'ext');
 
-  const isZh = View.computed(() => localeStore.value.startsWith('zh'));
   const savedMsg = View.state('');
 
   const query = View.computed(() => routeStore.value.query);
@@ -102,12 +105,17 @@ const ResultReviewPage = View.component<ViewProps>(function ResultReviewPage(__i
   const material = View.computed(() => parts.value[activeReviewPart.value]);
   const focused = View.state('');
   const source = View.state<HTMLElement>();
-  const paragraphs = View.computed(() =>
+  const original = View.computed(() =>
     !material.value
       ? []
       : 'paragraphs' in material.value
         ? material.value.paragraphs
         : [{ key: '', text: material.value.transcript }],
+  );
+  const showTargets = View.state(true);
+  const targets = View.computed(() => targetWords(material.value?.targetVocab, original.value));
+  const paragraphs = View.computed(() =>
+    original.value.map((paragraph) => ({ key: paragraph.key, text: plainPassage(paragraph.text) })),
   );
   const match = View.computed(() => {
     const item = items.value.find((value) => value.id === focused.value);
@@ -118,7 +126,9 @@ const ResultReviewPage = View.component<ViewProps>(function ResultReviewPage(__i
     focused.value = id;
     showSource.value = true;
     await tick();
-    source.value?.querySelector('mark')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    requestAnimationFrame(() => {
+      if (focused.value === id) source.value?.querySelector('mark')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
   }
 
   function jumpToItem(id: string) {
@@ -134,20 +144,43 @@ const ResultReviewPage = View.component<ViewProps>(function ResultReviewPage(__i
 
   View.watch(() => {
     const target = query.value.question;
-    if (!analysis.value || !target) return;
+    if (!target) return;
     const index = bottomParts.value.findIndex((part) => part.ids.includes(target));
     if (index < 0) return;
     activeReviewPart.value = index;
-    void tick().then(() => jumpToItem(target));
+    const frame = requestAnimationFrame(() => jumpToItem(target));
+    return () => cancelAnimationFrame(frame);
   });
 
   function saveMistakeToNotebook(prompt: string, expected: string) {
-    const term = expected || prompt.slice(0, 32);
-    if (!study.value.words.some((w) => w.term.toLowerCase() === term.toLowerCase())) {
+    const term = expected.trim() || prompt.slice(0, 32).trim();
+ if(!term)return
+    // Answer explanations are private, even when the first notebook is public.
+    let nb = ext.value.notebooks.find((book) => !book.isPublic);
+    if (!nb) {
+      if (authStore.value.user?.role!=="admin" && ext.value.notebooks.length >= 10) {
+        savedMsg.value = s.value.notebookLimitHit;
+        return;
+      }
+      ext.value.notebooks.unshift({
+        id: crypto.randomUUID(),
+        title: s.value.words,
+        description: '',
+        color: 'blue',
+        isPublic: false,
+        createdAt: Date.now(),
+        entries: [],
+      });
+      nb = ext.value.notebooks[0]!;
+    }
+    if (includesWord(nb.entries,term)){
+ savedMsg.value=(reviewLocale.value.startsWith('zh')?'生词本中已有此词':'Already in notebook')+' · '+term
+ return
+ }
+ if (!study.value.words.some((w) => wordKey(w.term) === wordKey(term))) {
       study.value.words.unshift({ term, meaning: prompt.slice(0, 80) });
     }
-    const nb = ext.value.notebooks[0];
-    if (nb && !nb.entries.some((e) => e.word.toLowerCase() === term.toLowerCase())) {
+    {
       nb.entries.unshift({
         id: crypto.randomUUID(),
         word: term,
@@ -160,7 +193,7 @@ const ResultReviewPage = View.component<ViewProps>(function ResultReviewPage(__i
         lastReviewed: null,
       });
     }
-    savedMsg.value = isZh.value ? `已将「${term}」加入生词本` : `Saved "${term}" to notebook`;
+    savedMsg.value = s.value.addedToNotebook + ' · ' + term;
   }
 
   async function retryPractice() {
@@ -178,391 +211,179 @@ const ResultReviewPage = View.component<ViewProps>(function ResultReviewPage(__i
     await tick();
     navigate('/' + skill.value + '?bankId=' + paperId);
   }
+
+  const activeItems = View.computed(() =>
+    items.value.filter((item) => activeBottomParts.value[activeReviewPart.value]?.ids.includes(item.id)),
+  );
+  const activeQuestion = View.computed(() =>
+    activeItems.value.find((item) => item.id === focused.value)?.id ?? activeItems.value[0]?.id,
+  );
+
+  function switchPart(index: number) {
+    activeReviewPart.value = index;
+    focused.value = '';
+    requestAnimationFrame(() => {
+      const firstId = bottomParts.value[index]?.ids[0];
+      if (firstId) jumpToItem(firstId);
+    });
+  }
+
   return () => (
-    <section className={View.classes('site-page', 'view-resultreviewpage')}>
-      <div className={View.classes('site-head', 'view-resultreviewpage')}>
-        <div className="view-resultreviewpage">
-          <button
-            onClick={() => navigate(back.value)}
-            className={View.classes('site-btn sm', 'view-resultreviewpage')}
-            style={View.style('margin-bottom:8px;')}
-          >
-            <ArrowLeft size={14} />
-            {s.value.back}
+    <section className="site-page view-resultreviewpage">
+      <header className="site-head view-resultreviewpage">
+        <div>
+          <button onClick={() => navigate(back.value)} className="site-btn sm">
+            <ArrowLeft size={14} /> {s.value.back}
           </button>
-          {parts.value[0]?.customName ? (
-            <span className={View.classes('site-note', 'view-resultreviewpage')}>{parts.value[0].customName}</span>
-          ) : null}
-          <h1 className="view-resultreviewpage">
-            {analysis.value
-              ? s.value[skill.value] + ' · ' + s.value.analysis
-              : skill.value === 'reading'
-                ? s.value.readingResult
-                : s.value.listeningResult}
+          <h1>
+            {analysis.value ? s.value[skill.value] + ' · ' + s.value.analysis
+              : skill.value === 'reading' ? s.value.readingResult : s.value.listeningResult}
           </h1>
+          {parts.value[0]?.customName && <p>{parts.value[0].customName}</p>}
         </div>
-        <div className={View.classes('site-row', 'view-resultreviewpage')}>
-          {parts.value.length < paper.value.length ? (
-            <a href={practice.value} className={View.classes('site-btn sm', 'view-resultreviewpage')}>
-              {e.value.returnPractice}
-            </a>
-          ) : null}
-          {analysis.value ? (
-            <>
-              {showSource.value ? (
-                <input
-                  type="range"
-                  min="32"
-                  max="65"
-                  aria-label={e.value.width}
-                  className={View.classes('resize', 'view-resultreviewpage')}
-                  value={width.value ?? ''}
-                  onInput={(__event) => {
-                    width.value = View.inputValue(__event.currentTarget, width.value);
-                  }}
-                />
-              ) : null}
-              <button
-                aria-pressed={showSource.value}
-                onClick={() => (showSource.value = !showSource.value)}
-                className={View.classes('site-btn sm', 'view-resultreviewpage')}
-              >
-                {s.value.referenceText}
+        {items.value.length > 0 && (
+          <div className="site-row">
+            <div className="exam-score">
+              <strong>{rightCount.value} / {graded.value.length}</strong>
+              <span>{e.value.accuracy} {accuracy.value}</span>
+            </div>
+            {band.value !== null && (
+              <div className="exam-score">
+                <strong>{band.value.toFixed(1)} / 9</strong>
+                <span>{e.value.band}</span>
+              </div>
+            )}
+            {showSource.value && (
+              <input type="range" min="32" max="65" aria-label={e.value.width}
+                className="resize view-resultreviewpage" value={width.value}
+                onChange={(event) => { width.value = event.currentTarget.valueAsNumber; }} />
+            )}
+            <button className="site-btn sm" aria-pressed={showSource.value}
+              onClick={() => { showSource.value = !showSource.value; }}>
+              {showSource.value ? e.value.hideSource : e.value.showSource}
+            </button>
+            {parts.value.length < paper.value.length && (
+              <a href={practice.value} className="site-btn sm">{e.value.returnPractice}</a>
+            )}
+            {!query.value.mockId && (
+              <button onClick={retryPractice} className="site-btn sm">
+                <RotateCcw size={14} /> {s.value.resetAttempt}
               </button>
-              <a href={report.value} className={View.classes('site-btn primary sm', 'view-resultreviewpage')}>
-                {s.value.returnResult}
-              </a>
-            </>
-          ) : (
-            <>
-              {items.value.length ? (
-                <>
-                  {!query.value.mockId ? (
-                    <button onClick={retryPractice} className={View.classes('site-btn sm', 'view-resultreviewpage')}>
-                      <RotateCcw size={14} />
-                      {s.value.resetAttempt}
-                    </button>
-                  ) : null}
-                  <a href={review.value} className={View.classes('site-btn primary sm', 'view-resultreviewpage')}>
-                    {s.value.reviewAnswers}
-                  </a>
-                </>
-              ) : null}
-            </>
-          )}
-        </div>
-      </div>
-      {savedMsg.value ? (
-        <div role="status" className={View.classes('site-alert info', 'view-resultreviewpage')}>
-          {savedMsg.value}
-        </div>
-      ) : null}
+            )}
+            {analysis.value
+              ? <a href={itemPath(report.value, activeQuestion.value)} className="site-btn primary sm">{s.value.returnResult}</a>
+              : <a href={itemPath(review.value, activeQuestion.value)} className="site-btn primary sm">{s.value.reviewAnswers}</a>}
+          </div>
+        )}
+        {!items.value.length && parts.value.length < paper.value.length && (
+          <a href={practice.value} className="site-btn sm">{e.value.returnPractice}</a>
+        )}
+      </header>
+      {savedMsg.value && <div role="status" className="site-alert info">{savedMsg.value}</div>}
       {!items.value.length ? (
-        <div className={View.classes('site-empty', 'view-resultreviewpage')}>{s.value.noSubmission}</div>
+        <div className="site-empty">{s.value.noSubmission}</div>
       ) : (
         <>
-          <div className={View.classes('site-stat-bar', 'view-resultreviewpage')}>
-            {band.value !== null ? (
-              <div className={View.classes('site-stat', 'view-resultreviewpage')}>
-                <span className="view-resultreviewpage">{e.value.band}</span>
-                <strong className="view-resultreviewpage">{band.value.toFixed(1)}</strong>
-              </div>
-            ) : null}
-            {items.value.length > graded.value.length ? (
-              <div className={View.classes('site-stat', 'view-resultreviewpage')}>
-                <span className="view-resultreviewpage">{e.value.pending}</span>
-                <strong className="view-resultreviewpage">{items.value.length - graded.value.length}</strong>
-              </div>
-            ) : null}
-            <div className={View.classes('site-stat', 'view-resultreviewpage')}>
-              <span className="view-resultreviewpage">{isZh.value ? '正确率' : 'Accuracy'}</span>
-              <strong className="view-resultreviewpage">{accuracy.value}</strong>
-            </div>
-            <div className={View.classes('site-stat', 'view-resultreviewpage')}>
-              <span className="view-resultreviewpage">{isZh.value ? '答对' : 'Correct'}</span>
-              <strong className="view-resultreviewpage" style={View.style('color:#067647;')}>
-                {rightCount.value}
-                {' / '}
-                {graded.value.length}
-              </strong>
-            </div>
-            <div className={View.classes('site-stat', 'view-resultreviewpage')}>
-              <span className="view-resultreviewpage">{isZh.value ? '答错' : 'Wrong'}</span>
-              <strong className="view-resultreviewpage" style={View.style('color:#b42318;')}>
-                {wrongCount.value}
-              </strong>
-            </div>
-            <div className={View.classes('site-stat', 'view-resultreviewpage')}>
-              <span className="view-resultreviewpage">{isZh.value ? '未作答' : 'Blank'}</span>
-              <strong className="view-resultreviewpage">{blankCount.value}</strong>
-            </div>
-          </div>
-          {!analysis.value ? (
-            <>
-              <div className={View.classes('site-row summary', 'view-resultreviewpage')}>
-                <span className={View.classes('site-pill', 'view-resultreviewpage')}>
-                  {e.value.elapsed}
-                  {' · '}
-                  {elapsedTime(elapsed.value)}
-                </span>
-                <strong className="view-resultreviewpage">{e.value.mixed}</strong>
-                {View.items(typeStats.value).map((stat, __index) => (
-                  <View.Fragment key={View.keyFor(__index)}>
-                    {
-                      <span className={View.classes('site-pill', 'view-resultreviewpage')}>
-                        {stat.type.replaceAll('_', ' ')}
-                        {' · '}
-                        {stat.total ? stat.right + '/' + stat.total : e.value.pending}
-                      </span>
-                    }
-                  </View.Fragment>
-                ))}
-              </div>
-              {View.items(bottomParts.value).map((group, i) => (
-                <View.Fragment key={View.keyFor(i)}>
-                  {
-                    <section
-                      className={View.classes('site-panel', 'view-resultreviewpage')}
-                      style={View.style('margin-bottom:14px;')}
-                    >
-                      <strong className="view-resultreviewpage">
-                        {group.label}
-                        {' · '}
-                        {parts.value[i]?.title}
-                      </strong>
-                      <div
-                        className={View.classes('site-row', 'view-resultreviewpage')}
-                        style={View.style('margin-top:12px;')}
-                      >
-                        {View.items(group.ids).map((id, j) => (
-                          <View.Fragment key={View.keyFor(j)}>
-                            {
-                              <a
-                                href={itemPath(review.value, id)}
-                                className={View.classes(
-                                  'site-btn sm',
-                                  resultMap.value[id] && 'correct',
-                                  resultMap.value[id] === false && 'incorrect',
-                                  'view-resultreviewpage',
-                                )}
-                              >
-                                {' Q'}
-                                {parts.value[i]?.questions[j]?.number ?? j + 1}{' '}
-                                {resultMap.value[id] === undefined ? '—' : resultMap.value[id] ? '✓' : '×'}
-                              </a>
-                            }
-                          </View.Fragment>
-                        ))}
-                      </div>
-                    </section>
-                  }
-                </View.Fragment>
-              ))}
-            </>
-          ) : (
-            <>
-              <div
-                className={View.classes('analysis-layout', !showSource.value && 'wide', 'view-resultreviewpage')}
-                style={{ '--text-width': width.value + 'fr', '--question-width': 100 - width.value + 'fr' }}
-              >
-                <div className="view-resultreviewpage" style={View.style('display:grid;gap:12px;')}>
-                  {View.items(
-                    items.value.filter((item) =>
-                      activeBottomParts.value[activeReviewPart.value]?.ids.includes(item.id),
-                    ),
-                  ).map((item, idx) => (
-                    <View.Fragment key={View.keyFor(item.id)}>
-                      {
-                        <article
-                          id={`rv-card-${item.id}`}
-                          className={View.classes(
-                            'site-panel',
-                            focused.value === item.id && 'focused',
-                            'view-resultreviewpage',
-                          )}
-                          style={View.style('display:grid;gap:8px;')}
-                        >
-                          <div
-                            className={View.classes('site-row', 'view-resultreviewpage')}
-                            style={View.style('justify-content:space-between;')}
-                          >
-                            <span className={View.classes('site-row', 'view-resultreviewpage')}>
-                              {!item.expected ? (
-                                <span className={View.classes('site-pill', 'view-resultreviewpage')}>
-                                  {s.value.pendingGrade}
-                                </span>
-                              ) : (
-                                <>
-                                  {item.correct ? (
-                                    <CheckCircle2 size={16} color="#067647" />
-                                  ) : (
-                                    <XCircle size={16} color="#b42318" />
-                                  )}
-                                </>
-                              )}
-                              <strong className="view-resultreviewpage">
-                                {'Q'}
-                                {item.number ?? idx + 1}
-                                {' · '}
-                                {item.group}
-                              </strong>
-                              <span className={View.classes('site-pill', 'view-resultreviewpage')}>
-                                {item.type.replaceAll('_', ' ')}
-                              </span>
-                            </span>
-                            {!item.correct && item.expected ? (
-                              <button
-                                onClick={() => saveMistakeToNotebook(item.prompt, item.expected)}
-                                className={View.classes('site-btn sm', 'view-resultreviewpage')}
-                              >
-                                <BookMarked size={13} />
-                                {isZh.value ? '错题存生词本' : 'Save mistake'}
-                              </button>
-                            ) : null}
-                          </div>
-                          {item.instructions ? (
-                            <p className={View.classes('site-note', 'view-resultreviewpage')}>{item.instructions}</p>
-                          ) : null}
-                          <p className="view-resultreviewpage" style={View.style('font-size:14px;')}>
-                            {item.prompt}
-                          </p>
-                          {item.options?.length ? (
-                            <div className={View.classes('choices', 'view-resultreviewpage')}>
-                              {View.items(item.options).map((option, __index) => (
-                                <View.Fragment key={View.keyFor(__index)}>
-                                  {
-                                    <span
-                                      className={View.classes(
-                                        matchesAnswer(item, option) && 'correct',
-                                        option === item.userAnswer && !item.correct && 'incorrect',
-                                        'view-resultreviewpage',
-                                      )}
-                                    >
-                                      {option}
-                                    </span>
-                                  }
-                                </View.Fragment>
-                              ))}
-                            </div>
-                          ) : null}
-                          <div className={View.classes('site-row', 'view-resultreviewpage')}>
-                            <span
-                              className={View.classes(
-                                'site-pill',
-                                item.correct && 'green',
-                                Boolean(item.expected) && !item.correct && 'red',
-                                'view-resultreviewpage',
-                              )}
-                            >
-                              {isZh.value ? '你的作答' : 'Your answer'}
-                              {': '}
-                              {item.userAnswer || (isZh.value ? '未答' : '—')}
-                            </span>
-                            <span className={View.classes('site-pill blue', 'view-resultreviewpage')}>
-                              {isZh.value ? '参考答案' : 'Answer'}
-                              {': '}
-                              {item.expected || '—'}
-                            </span>
-                          </div>
-                          {item.explanation ? (
-                            <p className={View.classes('site-note', 'view-resultreviewpage')}>{item.explanation}</p>
-                          ) : null}
-                          {item.evidence ? (
-                            <p
-                              className={View.classes('site-note', 'view-resultreviewpage')}
-                              style={View.style('background:#f5f8ff;padding:6px 10px;border-radius:6px;')}
-                            >
-                              {e.value.evidence}
-                              {' · “'}
-                              {item.evidence}
-                              {'”'}
-                            </p>
-                          ) : null}
-                          {locateSource(item, paragraphs.value) ? (
-                            <button
-                              onClick={() => locate(item.id)}
-                              className={View.classes('site-btn sm locate', 'view-resultreviewpage')}
-                            >
-                              {e.value.locate}
-                            </button>
-                          ) : null}
-                        </article>
-                      }
-                    </View.Fragment>
+          <div className={View.classes('analysis-layout', !showSource.value && 'wide', 'view-resultreviewpage')}
+            style={{ '--text-width': width.value + 'fr', '--question-width': 100 - width.value + 'fr' }}>
+            {showSource.value && (
+              <ExamDivider label={e.value.width} column={1} value={width.value} min={32} max={65}
+                reversed onChange={(next) => { width.value = next; }} />
+            )}
+            <div key={activeReviewPart.value} className="exam-results">
+              <details className="summary view-resultreviewpage">
+                <summary>
+                  {e.value.elapsed} {elapsedTime(elapsed.value)} · {e.value.correct} {rightCount.value} · {e.value.wrong} {wrongCount.value} · {e.value.blank} {blankCount.value}
+                  {items.value.length > graded.value.length && ' · ' + e.value.pending + ' ' + (items.value.length - graded.value.length)}
+                </summary>
+                <div className="site-row">
+                  <strong>{e.value.mixed}</strong>
+                  {typeStats.value.map((stat) => (
+                    <span key={stat.type} className="site-pill">
+                      {paperLabel(stat.type)} · {stat.total ? stat.right + '/' + stat.total : e.value.pending}
+                    </span>
                   ))}
                 </div>
-                {showSource.value && material.value ? (
-                  <View.Fragment key={View.keyFor(activeReviewPart.value)}>
-                    {
-                      <aside
-                        className={View.classes('source-panel site-panel', 'view-resultreviewpage')}
-                        ref={View.refFor(__input, 'source', (__node) => {
-                          source.value = __node;
-                        })}
-                      >
-                        <h2 className="view-resultreviewpage">{material.value.title}</h2>
-                        {'transcript' in material.value ? <ExamSpeech transcript={material.value.transcript} /> : null}
-                        {View.items(paragraphs.value).map((paragraph, __index) => (
-                          <View.Fragment key={View.keyFor(__index)}>
-                            {
-                              <p className="view-resultreviewpage">
-                                {paragraph.key ? (
-                                  <>
-                                    <strong className="view-resultreviewpage">
-                                      {paragraph.key}
-                                      {'.'}
-                                    </strong>{' '}
-                                  </>
-                                ) : null}
-                                <ExamMarkedText
-                                  text={paragraph.text}
-                                  highlights={match.value?.key === paragraph.key ? [match.value.text] : []}
-                                />
-                              </p>
-                            }
-                          </View.Fragment>
-                        ))}
-                        {material.value.targetVocab ? (
-                          <>
-                            <h3 className="view-resultreviewpage">{e.value.target}</h3>
-                            <div className={View.classes('site-row', 'view-resultreviewpage')}>
-                              {View.items(material.value.targetVocab.split('\n')).map((word, __index) => (
-                                <View.Fragment key={View.keyFor(__index)}>
-                                  {
-                                    <>
-                                      {word.trim() ? (
-                                        <span className={View.classes('site-pill', 'view-resultreviewpage')}>
-                                          {word.trim()}
-                                        </span>
-                                      ) : null}
-                                    </>
-                                  }
-                                </View.Fragment>
-                              ))}
-                            </div>
-                          </>
-                        ) : null}
-                      </aside>
-                    }
-                  </View.Fragment>
-                ) : null}
-              </div>
-              <PracticeBottomBar
-                parts={activeBottomParts.value}
-                answeredMap={answeredMap.value}
-                resultMap={resultMap.value}
-                onSelectPart={async (idx) => {
-                  activeReviewPart.value = idx;
-                  await tick();
-                  const firstId = bottomParts.value[idx]?.ids[0];
-                  if (firstId) jumpToItem(firstId);
-                }}
-                onJump={jumpToItem}
-                onExit={() => navigate(back.value)}
-                exitLabel={s.value.back}
-              />
-            </>
-          )}
+              </details>
+              {activeItems.value.map((item, idx) => (
+                <article key={item.id} id={'rv-card-' + item.id}
+                  className={View.classes('site-panel view-resultreviewpage', focused.value === item.id && 'focused')}>
+                  <div className="site-row">
+                    {!item.expected ? <span className="site-pill">{s.value.pendingGrade}</span>
+                      : item.correct ? <CheckCircle2 size={17} color="#067647" aria-label={e.value.correct} />
+                      : <XCircle size={17} color="#b42318" aria-label={e.value.wrong} />}
+                    <strong>Q{item.number ?? idx + 1} · {item.group}</strong>
+                    <span className="site-pill">{paperLabel(item.type)}</span>
+                    {!analysis.value && <a className="site-btn sm" href={itemPath(review.value, item.id)}>{s.value.analysis}</a>}
+                  </div>
+                  {item.instructions && <p className="site-note">{item.instructions}</p>}
+                  <p>{item.prompt}</p>
+                  {analysis.value && Boolean(item.options?.length) && (
+                    <div className="choices view-resultreviewpage">
+                      {item.options?.map((option, index) => (
+                        <span key={index} className={View.classes('view-resultreviewpage',
+                          matchesAnswer(item, option) && 'correct',
+                          option === item.userAnswer && !item.correct && 'incorrect')}>
+                          {option}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  <div className="site-row">
+                    <span className={View.classes('site-pill', item.correct && 'green', Boolean(item.expected) && !item.correct && 'red')}>
+                      {e.value.given} · {item.userAnswer || e.value.blank}
+                    </span>
+                    <span className="site-pill blue">{e.value.answer} · {item.expected || '—'}</span>
+                  </div>
+                  {item.explanation && <p className="site-note">{item.explanation}</p>}
+                  {analysis.value && item.evidence && <blockquote>{e.value.evidence} · “{item.evidence}”</blockquote>}
+                  <div className="site-row">
+                    {locateSource(item, paragraphs.value) && (
+                      <button className="site-btn sm" onClick={() => locate(item.id)}>{e.value.locate}</button>
+                    )}
+                    {!item.correct && item.expected && (
+                      <button className="site-btn sm" onClick={() => saveMistakeToNotebook(item.prompt, item.expected)}>
+                        <BookMarked size={13} /> {e.value.saveMistake}
+                      </button>
+                    )}
+                  </div>
+                </article>
+              ))}
+            </div>
+            {showSource.value && material.value && (
+              <aside key={'source-' + activeReviewPart.value} className="source-panel site-panel view-resultreviewpage"
+                ref={View.refFor(__input, 'source', (node) => { source.value = node; })}>
+                <h2 className="view-resultreviewpage">{material.value.title}</h2>
+                {'transcript' in material.value && <ListeningPlayer transcript={material.value.transcript} />}
+                {targets.value.length > 0 && (
+                  <button className="site-btn sm" aria-pressed={showTargets.value}
+                    onClick={() => { showTargets.value = !showTargets.value; }}>
+                    {showTargets.value ? e.value.hideTargets : e.value.showTargets}
+                  </button>
+                )}
+                {paragraphs.value.map((paragraph, index) => (
+                  <p key={index} className="view-resultreviewpage">
+                    {paragraph.key && <strong>{paragraph.key}. </strong>}
+                    <ExamMarkedText text={paragraph.text} targets={showTargets.value ? targets.value : []}
+                      highlights={match.value?.key === paragraph.key ? [match.value.text] : []} />
+                  </p>
+                ))}
+                {showTargets.value && material.value.targetVocab && (
+                  <>
+                    <h3>{e.value.target}</h3>
+                    <div className="site-row">
+                      {material.value.targetVocab.split('\n').filter((word) => word.trim()).map((word, index) => (
+                        <span className="site-pill" key={index}>{word.trim()}</span>
+                      ))}
+                    </div>
+                  </>
+                )}
+              </aside>
+            )}
+          </div>
+          <PracticeBottomBar parts={activeBottomParts.value} answeredMap={answeredMap.value}
+            resultMap={resultMap.value} onSelectPart={switchPart} onJump={jumpToItem}
+            onExit={() => navigate(back.value)} exitLabel={s.value.back} />
         </>
       )}
     </section>

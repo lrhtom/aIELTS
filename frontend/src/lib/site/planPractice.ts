@@ -1,5 +1,5 @@
-import { isDueToday } from './fsrs';
-import type { LearningPlan, PlanWord } from './types';
+import { scheduleLocalFsrs, type Rating } from './fsrs';
+import type { LearningPlan, PlanWord, ReviewUndoSnapshot } from './types';
 import { runDeterministicWorkflow, type WorkflowCallback } from './workflows';
 
 export type PlanActivity = 'article' | 'story';
@@ -24,13 +24,14 @@ export function sessionWords(plan: LearningPlan, today: string, now = Date.now()
   const fresh: PlanWord[] = [];
   for (const word of plan.words) {
     if (studied.has(word.id)) continue;
-    if (word.fsrs.state === 0) fresh.push(word);
+    if (word.progress?.day === today) carry.push(word);
+    else if (word.fsrs.state === 0) fresh.push(word);
     else if (word.fsrs.dueAt <= now) due.push(word);
-    else if ([1, 3].includes(word.fsrs.state) && isDueToday(word.fsrs, now) && plan.lockedDay === today) carry.push(word);
   }
   const byDue = (a: PlanWord, b: PlanWord) => a.fsrs.dueAt - b.fsrs.dueAt;
   const remaining = Math.max(0, plan.dailyCount - studied.size);
-  return [...carry.sort(byDue), ...due.sort(byDue), ...fresh.sort(byDue)].slice(0, Math.max(carry.length, remaining));
+  const first = [...due.sort(byDue), ...fresh.sort(byDue)].slice(0, Math.max(0, remaining - carry.length));
+  return [...first, ...carry.sort((a, b) => a.progress!.order - b.progress!.order)].slice(0, remaining);
 }
 
 export function practiceWords(plan: LearningPlan, today: string) {
@@ -153,6 +154,7 @@ export function finishPractice(plan: LearningPlan, activity: PlanActivity, targe
   if (days) due.setHours(24 * days, 0, 0, 0);
   for (const entry of plan.words) {
     if (!targetSet.has(normalizeCopy(entry.word).trim().toLowerCase()) || complete.has(entry.id)) continue;
+    delete entry.progress;
     const state = entry.fsrs;
     entry.fsrs = {
       ...state, state: 2, dueAt: due.getTime(), lastReviewAt: now, stability: Math.max(1, state.stability),
@@ -167,4 +169,102 @@ export function finishPractice(plan: LearningPlan, activity: PlanActivity, targe
     plan.storyModeDone = true;
     plan.storyModeStage = 3;
   }
+}
+
+export function answerGoal(plan: LearningPlan, word: PlanWord, today: string) {
+  switch (plan.studyMode) {
+    case 'spelling': return plan.masteryTarget ?? 2;
+    case 'copy': return plan.copyRepetitions ?? 3;
+    case 'choice': return word.progress?.day === today && word.progress.missed ? 2 : 1;
+    default: return 1;
+  }
+}
+
+export function rateWord(plan: LearningPlan, id: string, version: number, rating: Rating, today: string,
+  quick = false, now = Date.now()): ReviewUndoSnapshot | null {
+  const word = sessionWords(plan, today, now)[0];
+  if (!word || word.id !== id || word.fsrs.version !== version) return null;
+  const previous = { ...word.fsrs };
+  const snapshot: ReviewUndoSnapshot = { scope: 'plan', ownerId: plan.id, itemId: id, previous, day: today,
+    progress: word.progress ? { ...word.progress } : undefined };
+  const learned = studiedIds(plan, today);
+  const mode = plan.studyMode ?? 'flashcard';
+  const progress = word.progress?.day === today && word.progress.mode === mode ? word.progress : undefined;
+  const correct = rating >= 3 ? (progress?.correct ?? 0) + 1 : 0;
+  const graduate = correct >= answerGoal(plan, word, today) || (mode === 'spelling' && quick && rating === 4);
+  plan.lockedDay = today;
+  word.fsrs = scheduleLocalFsrs(previous, rating, now);
+  if (graduate) {
+    delete word.progress;
+    if (mode === 'copy') {
+      const days = plan.copyReviewDays ?? 2;
+      const due = new Date(now);
+      if (days) due.setHours(24 * days, 0, 0, 0);
+      word.fsrs = { ...word.fsrs, state: 2, dueAt: due.getTime() };
+      if (days) learned.add(id);
+    } else learned.add(id);
+  } else {
+    word.progress = { day: today, mode, correct, missed: !correct || !!progress?.missed, order: now };
+    // Keep unfinished answers in today's queue and make them eligible tomorrow.
+    word.fsrs.dueAt = now;
+  }
+  plan.studiedTodayIds = [...learned];
+  return snapshot;
+}
+
+export function undoWord(plan: LearningPlan, snapshot: ReviewUndoSnapshot, today: string) {
+  const word = plan.words.find((row) => row.id === snapshot.itemId);
+  if (!word || snapshot.scope !== 'plan' || plan.id !== snapshot.ownerId || snapshot.day !== today
+    || word.fsrs.version !== snapshot.previous.version + 1) return false;
+  word.fsrs = { ...snapshot.previous };
+  word.progress = snapshot.progress;
+  plan.studiedTodayIds = plan.studiedTodayIds.filter((id) => id !== word.id);
+  return true;
+}
+
+type Material = NonNullable<LearningPlan['practiceHistory']>[number];
+
+export function currentMaterial(plan: LearningPlan, activity: PlanActivity, today: string): Material {
+  const article = activity === 'article';
+  return {
+    activity, day: (article ? plan.articleDay : plan.storyDay) ?? today,
+    text: (article ? plan.articleText : plan.storyText) ?? '',
+    title: (article ? plan.articleTitle : plan.storyTitle) ?? '',
+    translation: (article ? plan.articleTranslation : plan.storyTranslation) ?? '',
+    targets: (article ? plan.articleTargets : plan.storyTargets) ?? [],
+    seconds: (article ? plan.articleSeconds : plan.storySeconds) ?? 0,
+    draft: article ? plan.articleCopyDraft : '', clicked: article ? [] : plan.storyClicked ?? [],
+    stage: article ? 0 : plan.storyModeStage, done: article ? plan.articleCopyDone : plan.storyModeDone,
+  };
+}
+
+// Keep one record per plan, activity and day. The editable record stays in the
+// original fields so older workspaces can continue their unfinished draft.
+export function switchMaterial(plan: LearningPlan, next: Material, today: string) {
+  const current = currentMaterial(plan, next.activity, today);
+  const history = (plan.practiceHistory ?? []).filter((row) =>
+    row.activity !== next.activity || (row.day !== current.day && row.day !== next.day));
+  if (current.day !== next.day && (current.text || current.draft)) history.push(current);
+  plan.practiceHistory = history;
+  if (next.activity === 'article') {
+    Object.assign(plan, { articleDay: next.day, articleText: next.text, articleTitle: next.title,
+      articleTranslation: next.translation, articleTargets: next.targets, articleSeconds: next.seconds,
+      articleCopyDraft: next.draft, articleCopyDone: next.done });
+  } else {
+    Object.assign(plan, { storyDay: next.day, storyText: next.text, storyTitle: next.title,
+      storyTranslation: next.translation, storyTargets: next.targets, storySeconds: next.seconds,
+      storyClicked: next.clicked, storyModeStage: next.stage, storyModeDone: next.done });
+  }
+}
+
+export function openMaterial(plan: LearningPlan, activity: PlanActivity, day: string, today: string) {
+  const current = currentMaterial(plan, activity, today);
+  if (current.day === day) {
+    if (activity === 'article') plan.articleDay = day;
+    else plan.storyDay = day;
+    return;
+  }
+  const stored = plan.practiceHistory?.find((row) => row.day === day && row.activity === activity);
+  switchMaterial(plan, stored ?? { activity, day, title: '', text: '', targets: [], translation: '', seconds: 0,
+    draft: '', clicked: [], stage: 0, done: false }, today);
 }

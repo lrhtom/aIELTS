@@ -4,7 +4,7 @@ package web
 //
 // The defect users reported (the drawer using relative pushed the page header taller, and the scrim sat inside a <header>
 // carrying backdrop-filter, so fixed inset-0 covered only a strip of the header) used to be asserted on HTML rendered by the SSR header. The page layer has moved to the SPA
-// app shell: the drawer and scrim markup is rendered by the frontend (Svelte) now and the Go side no longer produces that HTML, so the page-level and component-level
+// app shell: the drawer and scrim markup is rendered by the frontend (React) now and the Go side no longer produces that HTML, so the page-level and component-level
 // assertions went with it (the related regressions are covered by frontend tests).
 //
 // The checkers themselves can still be verified independently: below, the broken markup and the fixed markup are each run through, so the check logic cannot

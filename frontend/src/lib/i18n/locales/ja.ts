@@ -6,7 +6,7 @@ import type { LocaleCatalog } from '../types';
  * count-driven message carries the plural variants this language's own rule selects.
  */
 export const ja: LocaleCatalog = {
-  'app.name': 'Engram',
+  'app.name': 'aIELTS',
   'nav.today': '今日',
   'nav.decks': 'デッキ',
   'nav.stats': '統計',
@@ -141,7 +141,7 @@ export const ja: LocaleCatalog = {
   'error.invalid_credentials': 'ユーザー名またはパスワードが正しくありません',
   'error.user_disabled': 'このアカウントは無効化されています',
   'error.totp_required': '2段階認証が必要です',
-  'auth.login.heading': 'Engram にログイン',
+  'auth.login.heading': 'aIELTS にログイン',
   'auth.login.submit': 'ログイン',
   'auth.login.to_register': 'アカウントが必要ですか？作成する',
   'auth.field.username': 'ユーザー名',
@@ -530,7 +530,7 @@ export const ja: LocaleCatalog = {
   'auth.register.submit': 'アカウントを作成',
   'auth.register.to_login': 'すでにアカウントをお持ちですか？ログイン',
   'auth.setup.heading': '最初の管理者を作成',
-  'auth.setup.intro': 'Engram を使い始めるために、最初の管理者アカウントを設定します。',
+  'auth.setup.intro': 'aIELTS を使い始めるために、最初の管理者アカウントを設定します。',
   'auth.setup.submit': '管理者を作成',
   'auth.setup.unavailable': 'セットアップは完了済みです。ログインしてください。',
   'auth.error.username_required': 'ユーザー名を入力してください。',

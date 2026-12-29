@@ -1,0 +1,125 @@
+.teacher-app .tutor-tasks {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 12px 0;
+  border: 1px solid #dce4e1;
+  border-radius: 16px;
+  padding: 16px 18px;
+  background: #fff;
+  color: #203731;
+  font:
+    14px/1.65 system-ui,
+    sans-serif;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+
+  & :is(.task-actions, .task-meta, button) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  & :is(header, .task-actions, .task-meta) {
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+
+  & p {
+    margin: 10px 0;
+    color: #566961;
+  }
+  & .checkpoints {
+    border-top: 1px solid #dce4e1;
+    margin-top: 16px;
+    padding-top: 16px;
+  }
+  & :is(button, summary) {
+    cursor: pointer;
+  }
+  & button {
+    border: 1px solid #dce4e1;
+    border-radius: 9px;
+    padding: 7px 12px;
+    background: #fff;
+    color: #203731;
+    font-size: 14px;
+  }
+  & .task-primary {
+    background: #145c4e;
+    color: #fff;
+    border-color: transparent;
+  }
+  & button:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  & .task-actions {
+    margin: 14px 0;
+  }
+  & .task-actions > span {
+    margin-right: auto;
+  }
+  & .task-meta span {
+    font-size: 12px;
+    color: #5c6e67;
+  }
+  & progress {
+    height: 5px;
+    width: 100%;
+    appearance: none;
+    border: none;
+    border-radius: 5px;
+    overflow: hidden;
+    background: #e4edea;
+    color: #147365;
+  }
+  & progress::-webkit-progress-bar {
+    background: #e4edea;
+  }
+  & progress::-webkit-progress-value {
+    background: #147365;
+  }
+  & progress::-moz-progress-bar {
+    background: #147365;
+  }
+  & ol {
+    padding: 0;
+    list-style: none;
+  }
+  & ol > li {
+    display: flex;
+    gap: 10px;
+    padding: 5px 0;
+  }
+  & ol > li > span {
+    flex: none;
+    width: 23px;
+    height: 23px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    color: #2d6f60;
+    background: #ecf5f2;
+    font-size: 12px;
+  }
+  & li[aria-current] > span {
+    color: white;
+    background: #147365;
+  }
+  & .task-issue {
+    color: #983f21;
+  }
+  & details {
+    min-width: 0;
+  }
+}
+
+.teacher-app .task-jump {
+  display: block;
+  margin: 10px auto;
+  background: #edf6f2;
+  color: #1d5c50;
+  border-radius: 12px;
+  padding: 9px 14px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}

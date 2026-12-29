@@ -1,3 +1,7 @@
+import ProfileControls, { backgrounds, profileBackground } from '../../components/site/ProfileControls';
+import PracticeInsights, { SyncMessage } from '../../components/site/PracticeInsights';
+import { practiceResults } from '../../site/platformStats';
+import { platformText as t } from '../../i18n/platform';
 import * as View from '../../react/view';
 import ModelsPanel from '../../components/site/ModelsPanel';
 import { authStore } from '../../auth';
@@ -26,7 +30,8 @@ const PlatformToolsPage = View.component<ViewProps>(function PlatformToolsPage(_
 
   const statusMsg = View.state('');
   const entries = View.computed(() => bankEntries(study.value));
-  const doneCount = View.computed(() => entries.value.filter((e) => Boolean(e.attempt.feedback)).length);
+  const results = View.computed(() => practiceResults(study.value, ext.value));
+  const doneCount = View.computed(() => results.value.filter((e) => e.done).length);
   const examDone = View.computed(() => study.value.exams.filter((e) => !currentPart(e)).length);
   const totalWords = View.computed(
     () =>
@@ -52,13 +57,15 @@ const PlatformToolsPage = View.component<ViewProps>(function PlatformToolsPage(_
                   : s.value.feedback}
           </h1>
           <p>
-            {tab.value === 'insights'
-              ? s.value.dashSubtitle
-              : tab.value === 'profile'
-                ? s.value.profileSubtitle
-                : tab.value === 'models'
-                  ? s.value.modelsSubtitle
-                  : s.value.feedbackSubtitle}
+            {tab.value === 'insights' ? (
+              <SyncMessage />
+            ) : tab.value === 'profile' ? (
+              s.value.profileSubtitle
+            ) : tab.value === 'models' ? (
+              s.value.modelsSubtitle
+            ) : (
+              s.value.feedbackSubtitle
+            )}
           </p>
         </div>
       </div>
@@ -78,7 +85,7 @@ const PlatformToolsPage = View.component<ViewProps>(function PlatformToolsPage(_
       </div>
       {statusMsg.value && tab.value !== 'feedback' && tab.value !== 'models' ? (
         <div role="status" className="site-alert info">
-          {statusMsg.value}
+          <SyncMessage />
         </div>
       ) : null}
       {tab.value === 'insights' ? (
@@ -109,8 +116,8 @@ const PlatformToolsPage = View.component<ViewProps>(function PlatformToolsPage(_
               {View.items(skills).map((skill, __index) => (
                 <View.Fragment key={View.keyFor(__index)}>
                   {(() => {
-                    const total = entries.value.filter((e) => e.skill === skill).length;
-                    const done = entries.value.filter((e) => e.skill === skill && Boolean(e.attempt.feedback)).length;
+                    const total = results.value.filter((e) => e.skill === skill).length;
+                    const done = results.value.filter((e) => e.skill === skill && e.done).length;
                     return (
                       <div className="site-list-row">
                         <span style={View.style('width:90px;')}>
@@ -133,6 +140,7 @@ const PlatformToolsPage = View.component<ViewProps>(function PlatformToolsPage(_
               ))}
             </div>
           </div>
+          <PracticeInsights results={results.value} plans={ext.value.plans} exams={study.value.exams} />
         </>
       ) : (
         <>
@@ -264,19 +272,27 @@ const PlatformToolsPage = View.component<ViewProps>(function PlatformToolsPage(_
                 </div>
                 <div className="site-row">
                   <label className="site-field" style={View.style('width:200px;')}>
-                    <span>{'Background'}</span>
+                    <span>{t.value.background}</span>
                     <select
-                      value={ext.value.goals.backgroundStyle ?? ''}
-                      onChange={(__event) => {
-                        ext.value.goals.backgroundStyle = View.inputValue(
-                          __event.currentTarget,
-                          ext.value.goals.backgroundStyle,
-                        );
+                      style={{
+                        background: profileBackground(ext.value.goals.backgroundStyle),
                       }}
+                      value={
+                        backgrounds.includes(ext.value.goals.backgroundStyle)
+                          ? ext.value.goals.backgroundStyle
+                          : 'clean'
+                      }
+                      onChange={(e) =>
+                        Object.assign(ext.value.goals, {
+                          backgroundStyle: e.currentTarget.value,
+                        })
+                      }
                     >
-                      <option value="clean">{'Clean White'}</option>
-                      <option value="warm">{'Warm Paper'}</option>
-                      <option value="slate">{'Soft Slate'}</option>
+                      {backgrounds.map((value, i) => (
+                        <option key={value} value={value}>
+                          {t.value.presets[i]}
+                        </option>
+                      ))}
                     </select>
                   </label>
                   <button
@@ -305,6 +321,7 @@ const PlatformToolsPage = View.component<ViewProps>(function PlatformToolsPage(_
                   </button>
                 </div>
               </div>
+              <ProfileControls goals={ext.value.goals} />
               <div className="site-section">
                 <h2>{s.value.manualTitle}</h2>
                 <p className="site-note">{s.value.manualBody}</p>

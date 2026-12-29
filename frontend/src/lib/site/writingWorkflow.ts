@@ -6,6 +6,7 @@ export const essays: WritingTask2Type[] = ['opinion_agree', 'opinion_discuss', '
 export const topics = ['all', 'education', 'technology', 'culture', 'urbanization', 'government', 'environment', 'media', 'society', 'abstract'];
 
 type Settings = {
+ jobId?:string;
   signal: AbortSignal;
   csrfToken: string | null;
   onUpdate: WorkflowCallback;
@@ -140,17 +141,18 @@ export const lessonChapters = {
   task2: ['analysis', 'structure', 'opening', 'arguments', 'closing', 'template'],
 } as const;
 
-export function generateLesson(lesson: Lesson, settings: Settings) {
+export function generateLesson(lesson: Lesson, settings: Settings, stage:'outline'|'chapters'='chapters',outline?:string[]) {
   const { title, ...options } = lesson;
   const topic = 'lesson:' + lesson.kind + ':' + title.slice(0, 180);
   return runDeterministicWorkflow({
     ...settings, workflowId: 'generate:writing', endpoint: '/api/v1/workflows/generate',
-    input: { skill: 'writing', topic, config: { mode: 'lesson', layout: 'legacy', ...options, topic: title } },
+    input: { skill: 'writing', topic, config: { mode: 'lesson', layout: stage==='outline'?'outline':'legacy',outline,...options, topic: title } },
     validateInput: () => string(title) ? null : 'Missing title',
     preparePayload: (input) => input,
     validateSchema(raw) {
       if (!record(raw) || !string(raw.prompt) || !string(raw.passage) || !strings(raw.outline)) return null;
-      if (!strings(raw.lessonSections) || raw.lessonSections.length !== lessonChapters[lesson.kind].length) return null;
+      const chapters=strings(raw.lessonSections)&&raw.lessonSections.length===lessonChapters[lesson.kind].length?raw.lessonSections:undefined
+ if(stage==='chapters'&&!chapters)return null
       const keyVocabulary: WritingLessonRecord['keyVocabulary'] = [];
       if (Array.isArray(raw.keyVocabulary)) {
         for (const entry of raw.keyVocabulary) {
@@ -160,7 +162,7 @@ export function generateLesson(lesson: Lesson, settings: Settings) {
       }
       if (!keyVocabulary.length) return null;
       return {
-        introduction: raw.prompt, lessonSections: raw.lessonSections, outline: raw.outline,
+        introduction: raw.prompt, lessonSections: chapters, outline: raw.outline,
         keyVocabulary, sampleParagraph: raw.passage,
       };
     },

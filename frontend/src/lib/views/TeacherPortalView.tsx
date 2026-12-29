@@ -85,13 +85,15 @@ const TeacherPortalView = View.component<ViewProps>(function TeacherPortalView(_
   });
   const allowed = View.state(!account);
   let saving = false;
+  let assistRequest: AbortController | undefined;
 
   onMount(() => {
     if (account) void send();
+    return () => assistRequest?.abort();
   });
 
   async function send(command?: object) {
-    if (saving) return false;
+    if (saving || (command && !allowed.value)) return false;
     saving = true;
     errorMsg.value = statusMsg.value = '';
     try {
@@ -105,8 +107,16 @@ const TeacherPortalView = View.component<ViewProps>(function TeacherPortalView(_
       }
       return true;
     } catch (error) {
-      errorMsg.value =
-        error instanceof SiteError && error.status === 403 ? s.value.classDenied : s.value.classRequestFailed;
+      const denied = error instanceof SiteError && (error.status === 401 || error.status === 403);
+      if (denied) {
+        allowed.value = false;
+        assistRequest?.abort();
+        ext.value.classrooms = [];
+        ext.value.activeClassroomId = '';
+        changeReasons.value = {};
+        wfMeta.value = null;
+      }
+      errorMsg.value = denied ? s.value.classDenied : s.value.classRequestFailed;
       return false;
     } finally {
       saving = false;
@@ -234,32 +244,42 @@ const TeacherPortalView = View.component<ViewProps>(function TeacherPortalView(_
   }
 
   async function runAiAssist(asg: ClassroomAssignment, sub: AssignmentSubmission) {
-    if (busySubId.value) return;
+    if (!allowed.value || busySubId.value) return;
+    // The teacher can switch classes while the Workflow is running.
+    const classId = asg.classroomId;
     busySubId.value = sub.id;
     errorMsg.value = '';
     const controller = new AbortController();
-    const res = await runTeacherAssistWorkflow(
-      asg.skill,
-      asg.instructions,
-      sub.content,
-      apiClient.getCsrfToken(),
-      controller.signal,
-      (m) => (wfMeta.value = m),
-    );
-    busySubId.value = '';
-    if (res.ok && res.data) {
+    assistRequest = controller;
+    try {
+      const res = await runTeacherAssistWorkflow(
+        asg.skill,
+        asg.instructions,
+        sub.content,
+        apiClient.getCsrfToken(),
+        controller.signal,
+        (m) => { if (!controller.signal.aborted) wfMeta.value = m; },
+      );
+      if (controller.signal.aborted || !allowed.value || authStore.value.user?.id !== account?.id) return;
+      if (!res.ok || !res.data) {
+        errorMsg.value = s.value.wfUnavailable;
+        return;
+      }
       sub.aiDraftFeedback = res.data;
       sub.commentDraft = res.data;
-      if (account) await saveGrade('draft', sub);
-    } else {
-      errorMsg.value = s.value.wfUnavailable;
+      if (account) await saveGrade('draft', sub, classId);
+    } catch {
+      if (!controller.signal.aborted) errorMsg.value = s.value.wfUnavailable;
+    } finally {
+      busySubId.value = '';
+      assistRequest = undefined;
     }
   }
 
-  function saveGrade(action: string, sub: AssignmentSubmission) {
+  function saveGrade(action: string, sub: AssignmentSubmission, classId = activeClass.value?.id) {
     return send({
       action,
-      classId: activeClass.value?.id,
+      classId,
       assignmentId: sub.assignmentId,
       submissionId: sub.id,
       score: sub.scoreDraft,

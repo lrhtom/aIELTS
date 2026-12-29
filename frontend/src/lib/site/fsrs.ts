@@ -19,55 +19,48 @@ export function createNewFsrsState(cardId: string, now = Date.now()): FSRSCardSt
   };
 }
 
-/**
- * Deterministic local scheduling helper for browser-only study previews.
- * Authenticated accounts still rely on Engram's Go go-fsrs/v4 backend at /review.
- */
-export function scheduleLocalFsrs(
-  current: FSRSCardState,
-  rating: Rating,
-  now = Date.now(),
-): FSRSCardState {
-  const next = { ...current };
-  next.reps += 1;
-  next.lastReviewAt = now;
-  next.version += 1;
+// Preserve the legacy FSRS-4.5 weights and UTC calendar-day boundaries.
+const initialStability = [0.4072, 1.1829, 3.1262, 15.4722];
+const clampDifficulty = (d: number) => Math.max(1, Math.min(10, d));
+const initialDifficulty = (rating: Rating) => clampDifficulty(8.2102 - Math.exp(0.5316 * (rating - 1)));
 
-  if (rating === 1) {
-    next.lapses += 1;
-    next.difficulty = Math.min(10, Number((next.difficulty + 0.8).toFixed(2)));
-    next.stability = Math.max(0.2, Number((current.stability * 0.4 || 0.25).toFixed(2)));
-    next.state = current.state === 0 ? 1 : 3;
-    next.dueAt = now + 5 * MINUTE;
-    return next;
-  }
+function intervalDays(value: number) {
+  // Python's round resolves exact half-day ties to the nearest even day.
+  const floor = Math.floor(value);
+  return Math.max(1, value - floor === 0.5 && floor % 2 === 0 ? floor : Math.round(value));
+}
 
-  if (current.state === 0) {
-    if (rating === 2) {
-      next.difficulty = Math.min(10, Number((next.difficulty + 0.2).toFixed(2)));
-      next.stability = 0.5;
-      next.state = 1;
-      next.dueAt = now + 10 * MINUTE;
-    } else if (rating === 3) {
-      next.stability = 1;
-      next.state = 1;
-      next.dueAt = nextUtcMidnight(now);
+export function scheduleLocalFsrs(current: FSRSCardState, rating: Rating, now = Date.now()): FSRSCardState {
+  const s = Math.max(0, current.stability);
+  const d = current.difficulty > 0 ? current.difficulty : initialDifficulty(3);
+  let state = current.state;
+  let lapses = current.lapses;
+  let stability = initialStability[rating - 1]!;
+  let difficulty = clampDifficulty(0.0589 * initialDifficulty(4) + (1 - 0.0589) * (d - 1.0651 * (rating - 3)));
+  if (state === 0) {
+    difficulty = initialDifficulty(rating);
+    state = rating === 4 ? 2 : 1;
+  } else if (state === 1 || state === 3) {
+    if (rating !== 1) stability = Math.max(0.1, (s || stability) * Math.exp(0.51 * (rating - 3)));
+    if (rating === 4) state = 2;
+  } else {
+    const elapsed = current.lastReviewAt == null ? 0 : Math.max(0, Math.floor(now / DAY) - Math.floor(current.lastReviewAt / DAY));
+    const recall = s > 0 ? (1 + (0.9 ** -2 - 1) * elapsed / s) ** -0.5 : 0;
+    if (rating === 1) {
+      stability = Math.max(0.1, 1.9741 * d ** -0.1 * ((s + 1) ** 0.2975 - 1) * Math.exp((1 - recall) * 0.2414));
+      state = 3;
+      lapses++;
     } else {
-      next.difficulty = Math.max(1, Number((next.difficulty - 0.5).toFixed(2)));
-      next.stability = 4;
-      next.state = 2;
-      next.dueAt = now + 4 * DAY;
+      const base = Math.max(0.1, s);
+      const factor = rating === 2 ? 0.2047 : rating === 4 ? 2.9898 : 1;
+      const gain = Math.exp(1.433) * (11 - d) * base ** -0.1544 * Math.expm1((1 - recall) * 1.007) * factor;
+      stability = Math.max(0.1, base * (1 + gain));
     }
-    return next;
   }
-
-  const multiplier = rating === 2 ? 1.2 : rating === 3 ? 2.1 : 3.2;
-  const deltaDiff = rating === 2 ? 0.15 : rating === 3 ? -0.05 : -0.35;
-  next.difficulty = Math.min(10, Math.max(1, Number((next.difficulty + deltaDiff).toFixed(2))));
-  next.stability = Math.max(1, Number((Math.max(current.stability, 1) * multiplier).toFixed(2)));
-  next.state = 2;
-  next.dueAt = now + Math.round(next.stability) * DAY;
-  return next;
+  const days = state === 2 ? intervalDays(stability) : 1;
+  const dueAt = current.state === 2 && rating === 1 ? now + 5 * MINUTE : nextUtcMidnight(now) + (days - 1) * DAY;
+  return { ...current, state, lapses, reps: current.reps + 1, lastReviewAt: now, dueAt,
+    version: current.version + 1, stability: Number(stability.toFixed(4)), difficulty: Number(difficulty.toFixed(4)) };
 }
 
 export function previewIntervals(

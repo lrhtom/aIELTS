@@ -1,8 +1,8 @@
-# ARCHITECTURE.md — How engram is built
+# aIELTS architecture
 
-This file is a map of the current code: the processes, the packages, and how a request or a
-review travels through them. It changes whenever the structure changes. The rules for changing
-the repository live in `AGENTS.md`; the task backlog and the release ledger live in `ROADMAP.md`.
+The maintained application uses React 19 and Go. See [README.md](README.md) for the local launcher.
+The later sections also describe inherited Engram internals. They do not define public routes.
+For available endpoints consult the router in internal/web and the aIELTS contract in tools/aielts/openapi.json.
 
 The code decides. If this file and the code disagree, the code is right and this file is stale:
 fix this file in the same change that notices the disagreement.
@@ -11,35 +11,33 @@ fix this file in the same change that notices the disagreement.
 
 ## 1. Shape of the system
 
-- **One Go binary.** `cmd/engram` is the only entry point. Its subcommands are `serve`,
-  `schema`, `check-migration`, `export`, `import`, and `version`. Every dependency is constructed and wired by hand
-  in `cmd/engram/main.go`; there is no dependency-injection framework.
-- **One single-page frontend.** `frontend/` is a Svelte 5 application built by Vite into
+- **Go services.** cmd/engram runs the application. cmd/aielts-worker can process classroom receipts separately.
+  cmd/aielts-migrate handles legacy migration. The web command supports serve, schema sync and version.
+  Server dependencies are wired in cmd/engram/main.go.
+- **One single-page frontend.** `frontend/` is a React 19 application built by Vite into
   `frontend/dist`. `frontend/embed.go` embeds that directory into the binary with `go:embed`, and
   `internal/web` serves it. The build output is gitignored, so it must be built before the Go
   build (see `AGENTS.md` section 4).
-- **Two databases, one model set.** GORM talks to PostgreSQL (the default deployment) or SQLite
-  (single node and development). `AutoMigrate` covers additive changes; anything else is an
+- **Storage.** aIELTS uses MySQL. The shared store also supports SQLite and PostgreSQL.
+  `AutoMigrate` covers additive changes; anything else is an
   explicit versioned migration in `internal/store/migrate.go`.
-- **One subprocess.** FSRS parameter optimisation runs the Rust adapter in `tools/optimizer` as a
-  child process, started by `internal/jobs`. The optimiser algorithm never enters the Go code.
+- **Background work.** Redis limits requests. RabbitMQ carries classroom receipt event IDs.
+  The consumer persists a receipt before acknowledging delivery.
 
 ## 2. Repository layout
 
 ```
-engram/
+aIELTS/
 ├── AGENTS.md                 # rules for changing the repository
 ├── ARCHITECTURE.md           # this file: the current structure
 ├── ROADMAP.md                # task backlog and release ledger
 ├── CONTRIBUTING.md           # guide for external contributors
-├── README.md / README.zh.md  # English is the primary document; Chinese is parallel
+├── README.md                 # bilingual project guide
 ├── cmd/engram/               # the binary: subcommands and explicit wiring
 ├── internal/                 # all Go packages (section 3)
-├── frontend/                 # Svelte 5 SPA, its tests, and embed.go
-├── schema/                   # JSON Schemas for note import and bulk notes, plus one example of each
-├── tools/optimizer/          # Rust FSRS optimiser adapter
-├── tools/anki-oracle/        # Python oracle that generates the Anki reference fixtures
-├── Dockerfile, Dockerfile.release, docker-compose.yaml
+├── frontend/                 # React 19 SPA, its tests, and embed.go
+├── tools/aielts/             # local startup, migration and integration utilities
+├── Dockerfile, compose.aielts.yaml, compose.aielts.volumes.yaml
 └── go.mod                    # Go module definition
 ```
 
@@ -53,15 +51,15 @@ There is no top-level `test/` directory. Integration tests live beside the code 
 | `internal/config` | Startup configuration. Precedence is environment variable, then the `settings` table, then the built-in default; every accessor can report which source won. |
 | `internal/store` | GORM models (`AllModels` in `models.go`) and the concrete stores that wrap database access, including deck package import and export. The import entry point caps and spools the accepted body to one temporary file, removed on every path, and decodes the `.apkg` archive with `internal/anki`; `anki_import.go` maps its deck, note types, notes, cards and media. The `.apkg` import hashes each streamed media entry once and writes every new media file into the content-addressed store before the import's database transaction opens, so memory does not grow with media and a package that decompresses to gigabytes never holds the database write lock while bytes are copied; the transaction writes rows only, and a failed transaction or a dry run removes exactly the files that import created and keeps every file that was there before. The caps are settings: `package_max_bytes` (accepted body, default 2 GiB), `package_max_entries` (zip entries, default 100 000), `package_max_unpacked_bytes` (decompressed total, default 4 GiB) and `package_max_concurrent_imports` (package imports running at once in one server process, default 2), each resolved as environment variable, then settings table, then default. `MediaStore.Put` is the single content-addressed media write (`<sha256[:2]>/<sha256>.<ext>`, temp file + rename, dedup-hit rules) used by both upload and import. `NoteStore` is the one note write path: it resolves the note type, converts the payload field map to field-id keyed HTML, derives `search_text` from the searchable fields' plain text, regenerates the note's cards, and rebuilds the media mapping. `migrate_markdown.go` holds the temporary goldmark step the note type migration needs. |
 | `internal/answer` | The answer-control registry and one file per control: the input markup a card face shows at its type placeholder, the result breakdown on the back, the four field-value parses, and the grading rules with their `grade_detail_json` shape. A control declares the roles its answer spec binds and registers itself, so the registry needs no change when one is added. It also owns the score-to-rating mapping a preset stores. |
-| `internal/anki` | Reader and writer for Anki's `.apkg` layouts. As a reader it handles legacy `collection.anki2`/`collection.anki21` (schema 11, note types and decks as JSON) and modern `collection.anki21b` (zstd collection and media table, schema 18, protobuf configurations decoded by field number): it reads the zip through a `ReaderAt`, streams the collection into a temporary file, and returns one model of note types, decks, notes, cards and media in which each media entry is a name, a declared size and an opener for its decompressed stream rather than a byte slice. It enforces the configured entry and total caps plus a constant 512 MiB per-entry cap, and rejects unsafe entry names. As a writer (`write.go`) it builds a schema-11 `collection.anki21` through the pure-Go `github.com/glebarez/sqlite` driver and adds the `meta` (`\x08\x02`), `media` index and numbered media entries; the output is deterministic, and the store maps deck rows onto its model. It imports no internal package, so the store can map its model without a cycle. |
+| internal/apkg | Anki data format support in the shared store. |
 | `internal/notetype` | The note type data model, validation and the definitions of Anki's stock note types and engram's ten stock note types, plus the template engine that renders one side of a card (template syntax and special fields, the built-in filters, the cloze and image-occlusion markup), card generation (which cards a note requires and which stored cards are now empty), the audio/TTS, LaTeX and plain-text transforms, and type-in answer comparison. |
 | `internal/reviewday` | Leaf package with the single definition of a user's review day: timezone resolution (unknown names fall back to UTC), the day cutoff hour, the review-day boundaries, and the `YYYY-MM-DD` day string written to `reviews.review_day`. Grading, burying, budgets, statistics, reminders and digests all read it. |
 | `internal/schedule` | The go-fsrs wrapper: card state machine, queue builder, daily budgets, review submission, and undo. |
 | `internal/auth` | Local accounts, password hashing, sessions, CSRF, TOTP, OIDC, API keys, roles, and deck access checks. |
 | `internal/geoip` | Leaf package that reads a local MaxMind GeoLite2-City MMDB and resolves public client IPs to a localized display location. Lookups are optional presentation enrichment: an empty or unreadable database yields no location, and the reader reloads when the file's modification time or size changes. |
 | `internal/api` | `/api/v1` REST handlers, their authentication and rate-limit middleware, and the service layer (`service.go` and the methods on `API`) that REST and MCP share. |
-| `internal/mcp` | The built-in MCP server at `/mcp` (streamable HTTP). It accepts API keys only, and every tool calls an `internal/api` service method. |
-| `internal/web` | The gin router: security headers, session and locale middleware, the session-and-CSRF JSON endpoints the SPA uses (including the security page's active-session list and revoke actions), the admin API (including the test-account toggle), media proxying, the SPA shell, and the not-found fallback. It mounts `internal/api` and `internal/mcp`. |
+| internal/ielts | Tutor execution, model calls and classroom receipt delivery. |
+| internal/web | Gin routes, identity, classroom and tutor handlers, middleware and static assets. |
 | `internal/media` | Local media storage around `store.MediaStore.Put`: streaming and validating uploads, serving files, and reclaiming orphans. |
 | `internal/mediatype` | Leaf package with the media classification (image, audio, video, font, script, style, other) and the mime-to-extension table shared by `internal/media` and `internal/store`. |
 | `internal/texmath` | The single rule for locating TeX math, shared by `internal/mailstyle` and the store's migration Markdown step. |
@@ -73,7 +71,6 @@ There is no top-level `test/` directory. Integration tests live beside the code 
 | `internal/retention` | Two workers: one deletes expired sessions, used or expired action tokens, expired invites, deck share invites, old login fingerprints and periodic history rows older than 30 days; the other reclaims orphaned media. |
 | `internal/worker` | The shared start, stop, and tick loop used by the periodic workers, the summary and in-memory status of each worker's latest round, the manual trigger, and the `Registry` the admin jobs page reads. |
 | `internal/jobs` | Single-concurrency background jobs persisted in the `jobs` table; runs the optimiser subprocess with timeout and progress capture, and writes the periodic rounds the registry records into the same table. |
-| `internal/urlfetch` | Guarded HTTPS download used to import a deck package from a URL. |
 | `internal/pgtest` | Test helper that gives each test its own PostgreSQL schema when `TEST_PG_DSN` is set. |
 
 ### Dependency direction
@@ -81,28 +78,38 @@ There is no top-level `test/` directory. Integration tests live beside the code 
 Imports between internal packages, as reported by `go list`:
 
 ```
-cmd/engram → web, api, mcp, auth, config, digest, geoip, i18n, jobs, mail, media, reminder, retention, store, worker
-web        → answer, api, mcp, auth, config, geoip, i18n, jobs, mail, media, mediatype, notetype, reminder, reviewday, schedule, store, worker
-mcp        → api, store
-api        → answer, auth, media, notetype, retention, reviewday, schedule, store, urlfetch
-digest     → i18n, mail, reminder, reviewday, schedule, store, worker
-reminder   → i18n, mail, reviewday, schedule, store, worker
-jobs       → schedule, store, worker
-mail       → config, mailstyle, notetype, store, worker
-mailstyle  → texmath
-schedule   → reviewday, store
-auth       → store
-media      → mediatype, store
-store      → anki, answer, mailstyle, mediatype, notetype, reviewday, texmath
-answer     → notetype
-retention  → worker
-anki, config, geoip, i18n, mediatype, notetype, reviewday, texmath, urlfetch, worker, pgtest → (no internal imports)
+cmd/aielts-migrate   → auth, store
+cmd/aielts-worker    → ielts, store
+cmd/engram           → auth, config, geoip, jobs, mail, media, retention, store, web, worker
+answer               → notetype
+api                  → store
+apkg                 → (no internal imports)
+auth                 → store
+config               → (no internal imports)
+dbtest               → (no internal imports)
+geoip                → (no internal imports)
+i18n                 → (no internal imports)
+ielts                → store
+jobs                 → store, worker
+mail                 → config, mailstyle, notetype, store, worker
+mailstyle            → texmath
+media                → mediatype, store
+mediatype            → (no internal imports)
+notetype             → (no internal imports)
+pgtest               → (no internal imports)
+reminder             → i18n, mail, reviewday, schedule, store, worker
+retention            → worker
+reviewday            → (no internal imports)
+schedule             → reviewday, store
+store                → answer, apkg, mailstyle, mediatype, notetype, reviewday, texmath
+texmath              → (no internal imports)
+web                  → frontend, api, auth, config, geoip, i18n, ielts, jobs, mail, media, reminder, reviewday, store, worker
+worker               → (no internal imports)
 ```
 
 Regenerate it with
 `go list -f '{{.ImportPath}}: {{join .Imports " "}}' ./internal/... ./cmd/...` when packages
-change, keeping for each row only the imports under `git.nite07.com/nite/engram/internal/` (this
-table lists the internal packages; the `frontend` package `internal/web` embeds is not one of them).
+change, keeping for each row only the imports in this module.
 
 ## 4. Request paths
 
@@ -351,11 +358,6 @@ table lists the internal packages; the `frontend` package `internal/web` embeds 
   per deck, per user, per review day in `deck_daily_extras`, and `deckBudget` adds it to the new
   card limit. It expires with the review day. Review days themselves come from `internal/reviewday`. REST (`/api/v1/decks/:id/extra-new`) and MCP
   (`add_extra_new_cards`) share one service method.
-- **Deck progress.** `DeckProgress` in `internal/schedule/deck_progress.go` counts, per deck and
-  per user, the cards studied and the new cards left, independent of the daily budgets. The new
-  cards left are `store.UserNewCards`, the queue's own definition. A suspended new card is not counted as
-  left; a suspended studied card still counts as studied. The SPA reads both numbers from the
-  session-only `/api/v1/decks/queue-counts`, next to the daily budget counts.
 - **Interval preview.** The review screen shows the next interval for each rating. The preview
   uses a scheduler with fuzz disabled, because go-fsrs seeds its fuzz with the current
   millisecond and a fuzzed preview could never match the submitted result. With fuzz enabled on
@@ -394,7 +396,7 @@ rules as a timer round), and lists the history with `GET /api/v1/admin/jobs`.
   components, and `frontend/src/lib/api/` the typed client for the JSON endpoints.
 - Vite has three entries: `frontend/index.html` (the SPA shell), `frontend/card-frame.html`
   (the card frame document) and `frontend/edit-frame.html` (the rich-text editing frame).
-  `frontend/src/cardframe/` is the review frame runtime: it holds no Svelte component
+  `frontend/src/cardframe/` is the review frame runtime: it holds no React component
   and reads no cookie; it writes the content sent by the parent page into `#qa`, re-executes the content
   scripts, typesets the face, attaches the shortcode controls to it, and posts height, keys, answers
   and links back to the parent. The frame typesets exactly the delimiters the reference Anki release
@@ -419,7 +421,7 @@ rules as a timer round), and lists the history with `GET /api/v1/admin/jobs`.
   sandboxed document, applies the toolbar's range commands (`commands.ts`), handles paste and drop,
   switches between the rich surface, the plain-text textarea and the HTML source textarea, and posts
   `change`, `height` and upload requests back to the parent.
-- `frontend/src/lib/components/CardFrame.svelte` is the only way a view embeds a card face: it owns
+- `frontend/src/lib/components/CardFrame.tsx` is the only way a view embeds a card face: it owns
   the sandboxed iframe, sends `show` (with the card ordinal, side and media base) and `theme`, and
   forwards the frame's key presses and `answer {value}` messages to the view. The message contract
   between the two documents is:
@@ -440,19 +442,17 @@ rules as a timer round), and lists the history with `GET /api/v1/admin/jobs`.
   the typed text), and Enter in a single-line answer input. The parent accepts a message only when
   `event.source` is its own iframe's `contentWindow`, and validates every field before it acts. It
   opens a `link` target only when it is an `http` or `https` URL, in a new tab with `noopener`.
-  `frontend/src/lib/components/RichTextField.svelte` is the way ordinary HTML note fields are edited: it owns
+  `frontend/src/lib/components/RichTextField.tsx` is the way ordinary HTML note fields are edited: it owns
   the editing iframe and the toolbar, sends `load` and `command`, and writes the frame's `change`
   back into the form. Card-face and field HTML therefore never enter the parent DOM.
-  The exact-name `engram_meta` field is instead owned by `ClozeAlternativesEditor.svelte`, which
+  The exact-name `engram_meta` field is instead owned by `ClozeAlternativesEditor.tsx`, which
   edits only its `cloze_accept` capability as JSON values and preserves unknown capabilities.
   `cloze-alternatives.ts` mirrors the existing cloze extraction semantics for number-and-text
   associations; the editor shows canonical text and occurrence context as text, not stored HTML.
-  `frontend/src/lib/components/MailPreviewFrame.svelte` is the admin mail-template preview: it puts
+  `frontend/src/lib/components/MailPreviewFrame.tsx` is the admin mail-template preview: it puts
   the complete server-rendered mail document into a sandboxed iframe with no script permission, so
-  administrator-written HTML and CSS are only ever rendered inside a sandbox. The SPA's remaining
-  HTML sinks are the per-item grading breakdown and the option labels `RadioGroup` renders, and
-  `frontend/src/tests/html-sink-allowlist.test.ts` lists each of them with its reason.
-- `frontend/src/lib/views/DeckPreviewView.svelte` is the deck content preview: one card at a time,
+  administrator-written HTML and CSS are only ever rendered inside a sandbox. The React regression test in frontend/src/tests/html-sink-allowlist.test.ts prohibits raw HTML sinks in production TSX.
+- `frontend/src/lib/views/DeckPreviewView.tsx` is the deck content preview: one card at a time,
   front above back, with a cursor that steps card by card, a previous/next button pair, an editable
   card number, a note-step pair that skips the rest of the current note, and an order switch. In the
   note type order a second selector jumps to a note type's block; its options come from the response's
@@ -460,7 +460,7 @@ rules as a timer round), and lists the history with `GET /api/v1/admin/jobs`.
   session endpoint `GET /api/v1/decks/:id/preview/cards` (reader role, `LIMIT/OFFSET` pages), which
   renders both faces with the review renderer (`renderCard` and `faces` in `internal/web/review.go`),
   so the view shows the same answer controls, audio, TTS and image occlusion as review without a
-  second renderer, and card HTML still reaches the page only through `CardFrame.svelte`. A note step
+  second renderer, and card HTML still reaches the page only through `CardFrame.tsx`. A note step
   asks the session endpoint `GET /api/v1/decks/:id/preview/note-step` where it lands, because a
   note's cards can cross a page and need not be adjacent in the list; the server resolves the
   neighbouring note in the same order the card list uses and returns the first card's position, or
@@ -479,4 +479,21 @@ rules as a timer round), and lists the history with `GET /api/v1/admin/jobs`.
   language codes. Every catalog covers the same messages; a count-driven message may add the plural
   variants its own language selects (see `frontend/src/lib/i18n/plural.ts`).
 - Tests run in two vitest suites: an SSR suite and a happy-dom suite for `*.client.ts` files.
-  `svelte-check` type-checks the components.
+  `tsc --noEmit` type-checks the components.
+
+
+### aIELTS tutor tasks and practice publications
+
+The authenticated tutor task API accepts a single active study goal per account.
+The server polls an indexed SQL queue, claims one checkpoint at a time with a
+revision check, and stores encrypted progress and the four most recent prior
+tasks. Each call reserves tutor tokens and uses the selected provider. The
+worker checks both the originating session and provider before sending a step.
+A suspended or failed task needs an explicit resume. An expired in-flight lease
+pauses the job to avoid silently repeating a provider charge.
+
+Ordinary generation and assessment can opt into asynchronous execution with
+the Prefer header. Their account-scoped encrypted receipts remain available
+for up to 24 hours. Practice publications contain only approved question
+fields and answer keys. Student responses stay in private study documents.
+The queue and publication tables use the existing additive migration path.

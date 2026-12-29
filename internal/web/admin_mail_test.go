@@ -3,7 +3,6 @@ package web
 import (
 	"context"
 	"encoding/json"
-	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -72,119 +71,6 @@ func TestAdminMailJobFailureReachesAdmin(t *testing.T) {
 		t.Errorf("job_failed recipient = %q, want owner@example.com", rows[0].To)
 	}
 	t.Logf("failed job triggered %s mail to admin %s (subject %q)", rows[0].Type, rows[0].To, rows[0].Subject)
-}
-
-// TestAdminMailMediaQuotaReachesAdmin trigger point two: when a user upload is blocked by the media quota, the admin receives media_disk_alert.
-func TestAdminMailMediaQuotaReachesAdmin(t *testing.T) {
-	srv, db, ownerID, cookies, csrf := newNotesServer(t)
-	attachAdminMail(t, srv, db)
-	t.Setenv(envMediaUserQuotaBytes, "")
-	ctx := context.Background()
-	if err := store.PutSetting(ctx, db, settingKeyMediaUserQuotaBytes, "2048", nil, time.Now().UTC()); err != nil {
-		t.Fatalf("PutSetting(media_user_quota_bytes): %v", err)
-	}
-	deck := seedDeck(t, db, ownerID, "quota deck")
-
-	// First fill up 1500 bytes: upload + have the note reference it.
-	first := uploadMedia(t, srv, cookies, csrf, "m1.png", "image/png", quotaPNG(1500))
-	if first.Code != http.StatusCreated {
-		t.Fatalf("first upload = %d, want 201", first.Code)
-	}
-	var saved mediaUploadResp
-	if err := json.Unmarshal(first.Body.Bytes(), &saved); err != nil {
-		t.Fatalf("decode first upload: %v", err)
-	}
-	referenceMedia(t, db, deck.ID, ownerID, saved.Sha256)
-
-	// Then upload 1000 more: 1500+1000 > 2048 → 413, which triggers the admin alert.
-	rec := uploadMedia(t, srv, cookies, csrf, "m2.png", "image/png", quotaPNG(1000))
-	if rec.Code != http.StatusRequestEntityTooLarge {
-		t.Fatalf("over-quota upload = %d, want 413 (body %s)", rec.Code, rec.Body.String())
-	}
-
-	rows := outboxByType(t, db, mail.TypeMediaDiskAlert)
-	if len(rows) != 1 {
-		t.Fatalf("media_disk_alert rows = %d, want 1", len(rows))
-	}
-	if rows[0].To != "owner@example.com" {
-		t.Errorf("media_disk_alert recipient = %q, want owner@example.com", rows[0].To)
-	}
-	t.Logf("quota rejection triggered %s mail to admin %s (subject %q)", rows[0].Type, rows[0].To, rows[0].Subject)
-}
-
-// TestAdminMailHonorsAdminPreference proves class D can be turned off: once the receiving admin turns off a type they no longer receive that class of mail,
-// but the triggering operation still succeeds. Verified via the media quota trigger point (synchronous, deterministic, no dependency on the async worker).
-func TestAdminMailHonorsAdminPreference(t *testing.T) {
-	srv, db, ownerID, cookies, csrf := newNotesServer(t)
-	attachAdminMail(t, srv, db)
-	if err := store.NewEmailPrefStore(db).SetChoices(context.Background(), ownerID,
-		map[string]bool{string(mail.TypeMediaDiskAlert): false}, time.Now().UTC()); err != nil {
-		t.Fatalf("SetChoices: %v", err)
-	}
-
-	t.Setenv(envMediaUserQuotaBytes, "")
-	if err := store.PutSetting(context.Background(), db, settingKeyMediaUserQuotaBytes, "2048", nil, time.Now().UTC()); err != nil {
-		t.Fatalf("PutSetting(media_user_quota_bytes): %v", err)
-	}
-	deck := seedDeck(t, db, ownerID, "quota deck")
-
-	first := uploadMedia(t, srv, cookies, csrf, "m1.png", "image/png", quotaPNG(1500))
-	if first.Code != http.StatusCreated {
-		t.Fatalf("first upload = %d, want 201", first.Code)
-	}
-	var saved mediaUploadResp
-	if err := json.Unmarshal(first.Body.Bytes(), &saved); err != nil {
-		t.Fatalf("decode first upload: %v", err)
-	}
-	referenceMedia(t, db, deck.ID, ownerID, saved.Sha256)
-
-	// Trigger the quota: the admin has turned off that type → the upload is still rejected (413), but no mail is sent.
-	rec := uploadMedia(t, srv, cookies, csrf, "m2.png", "image/png", quotaPNG(1000))
-	if rec.Code != http.StatusRequestEntityTooLarge {
-		t.Fatalf("over-quota upload = %d, want 413 (admin opted out)", rec.Code)
-	}
-	if rows := outboxByType(t, db, mail.TypeMediaDiskAlert); len(rows) != 0 {
-		t.Errorf("media_disk_alert rows = %d, want 0 (admin opted out)", len(rows))
-	}
-}
-
-// brokenMailOutbox constructs an outbox that "reports configured but always fails to enqueue": env vars provide host/from
-// so Configured() is true, while an empty DB makes Enqueue return an error. Used to deterministically verify "a mail failure does not affect the triggering operation".
-func brokenMailOutbox(t *testing.T) *mail.Outbox {
-	t.Helper()
-	t.Setenv(mail.EnvSMTPHost, "smtp.test")
-	t.Setenv(mail.EnvSMTPFrom, "noreply@test")
-	ob := mail.NewOutbox(mail.Deps{DB: nil, Logger: discardLogger()})
-	if !ob.Configured() {
-		t.Fatal("fixture outbox should report configured; the enqueue path would not be exercised")
-	}
-	return ob
-}
-
-// TestAdminMailFailureDoesNotBreakTrigger is the core counter-case: when enqueueing fails, the media quota block, this triggering
-// operation, still succeeds (413) and never fails because of mail.
-func TestAdminMailFailureDoesNotBreakTrigger(t *testing.T) {
-	srv, db, ownerID, cookies, csrf := newNotesServer(t)
-	srv.setMailOutbox(brokenMailOutbox(t), srv.baseURL)
-
-	t.Setenv(envMediaUserQuotaBytes, "")
-	if err := store.PutSetting(context.Background(), db, settingKeyMediaUserQuotaBytes, "2048", nil, time.Now().UTC()); err != nil {
-		t.Fatalf("PutSetting(quota): %v", err)
-	}
-	deck := seedDeck(t, db, ownerID, "quota deck")
-	first := uploadMedia(t, srv, cookies, csrf, "m1.png", "image/png", quotaPNG(1500))
-	if first.Code != http.StatusCreated {
-		t.Fatalf("first upload = %d, want 201", first.Code)
-	}
-	var saved mediaUploadResp
-	if err := json.Unmarshal(first.Body.Bytes(), &saved); err != nil {
-		t.Fatalf("decode first upload: %v", err)
-	}
-	referenceMedia(t, db, deck.ID, ownerID, saved.Sha256)
-	if rec := uploadMedia(t, srv, cookies, csrf, "m2.png", "image/png", quotaPNG(1000)); rec.Code != http.StatusRequestEntityTooLarge {
-		t.Fatalf("over-quota upload with a broken mailer = %d, want 413", rec.Code)
-	}
-	t.Logf("mail enqueue failed on the quota trigger, yet the upload was still rejected with 413")
 }
 
 // TestAdminMailCarriesUnsubscribeHeaders proves class-D mail leaves the outbox with the RFC 8058 headers:

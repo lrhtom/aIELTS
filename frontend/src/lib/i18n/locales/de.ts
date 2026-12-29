@@ -6,7 +6,7 @@ import type { LocaleCatalog } from '../types';
  * count-driven message carries the plural variants this language's own rule selects.
  */
 export const de: LocaleCatalog = {
-  'app.name': 'Engram',
+  'app.name': 'aIELTS',
   'nav.today': 'Heute',
   'nav.decks': 'Stapel',
   'nav.stats': 'Statistiken',
@@ -141,7 +141,7 @@ export const de: LocaleCatalog = {
   'error.invalid_credentials': 'Benutzername oder Passwort falsch',
   'error.user_disabled': 'Dieses Konto wurde deaktiviert',
   'error.totp_required': 'Zwei-Faktor-Authentifizierung erforderlich',
-  'auth.login.heading': 'Bei Engram anmelden',
+  'auth.login.heading': 'Bei aIELTS anmelden',
   'auth.login.submit': 'Anmelden',
   'auth.login.to_register': 'Noch kein Konto? Jetzt erstellen',
   'auth.field.username': 'Benutzername',
@@ -530,7 +530,7 @@ export const de: LocaleCatalog = {
   'auth.register.submit': 'Konto erstellen',
   'auth.register.to_login': 'Sie haben schon ein Konto? Anmelden',
   'auth.setup.heading': 'Ersten Administrator erstellen',
-  'auth.setup.intro': 'Richten Sie das erste Administratorkonto ein, um Engram zu nutzen.',
+  'auth.setup.intro': 'Richten Sie das erste Administratorkonto ein, um aIELTS zu nutzen.',
   'auth.setup.submit': 'Administrator erstellen',
   'auth.setup.unavailable': 'Die Einrichtung ist bereits abgeschlossen. Bitte anmelden.',
   'auth.error.username_required': 'Bitte einen Benutzernamen eingeben.',

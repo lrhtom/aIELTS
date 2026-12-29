@@ -1,13 +1,14 @@
 import type { Labels } from '../../i18n/teacher';
 import type { Exam } from './exams';
+import type { PaperJob } from '../../site/paperJobs';
 
 export const skills = ['listening', 'speaking', 'reading', 'writing'] as const;
 export type Skill = typeof skills[number];
 export type Tool = 'words' | 'tasks' | 'notes';
 export type Word = { term: string; meaning: string };
-export type Message = { role: 'user' | 'assistant'; content: string };
+export type Message = { taskId?:string; role: 'user' | 'assistant'; content: string };
 export type TutorContext = { messages: number; limit: number; totalTokens: number; estimated?: boolean; truncated?: boolean };
-export type Thread = { id: string; messages: Message[]; sample?: number; remoteId?: string; context?: TutorContext };
+export type Thread = { id: string; title?: string; messages: Message[]; sample?: number; remoteId?: string; context?: TutorContext };
 export type Exercise = {
   table?: string[][];
   prompt: string;
@@ -98,10 +99,11 @@ export function repeatAttempt(source: Attempt) {
 
 export function blankStudy() {
   return {
-    threads: [] as Thread[], words: [] as Word[], notes: [] as string[],
-    tasks: [] as { text: string; done: boolean }[],
+    memories: [] as string[], threads: [] as Thread[], words: [] as Word[], notes: [] as string[],
+    tasks: [] as { text: string; done: boolean; dueDate?:string }[],
     archive: [] as Entry[],
     exams: [] as Exam[],
+    paperJobs: [] as PaperJob[],
     practice: {
       listening: attempt({
         passage: 'This is a reminder about Saturday’s walking tour. We originally planned to meet at the station at nine, but the first train arrives at nine fifteen. Please meet outside the museum at half past nine instead.',
@@ -132,8 +134,11 @@ export function loadStudy(key: string): Study {
     throw new Error('Invalid study data');
   }
   // Keep drafts written before the question bank was introduced.
+  saved.memories ??= [];
   saved.archive ??= [];
   saved.exams ??= [];
+  saved.paperJobs ??= [];
+  if (!Array.isArray(saved.paperJobs)) throw new Error('Invalid paper jobs');
   if (!Array.isArray(saved.archive) || !Array.isArray(saved.exams)) throw new Error('Invalid history');
   for (const skill of skills) {
     const previous = saved.practice[skill];

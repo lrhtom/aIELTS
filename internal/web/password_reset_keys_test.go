@@ -52,13 +52,12 @@ func assertAllKeysRevoked(t *testing.T, db *gorm.DB, userID uint64) {
 // while the old session is still revoked (regression protection: session behaviour must not be dropped in favour of keys).
 func TestForgotPasswordResetRevokesAPIKeys(t *testing.T) {
 	ts := newSecurityServer(t, true)
-	rest := newKeysAPI(t, ts.db)
 	k1 := seedAPIKey(t, ts.db, ts.ownerID, "laptop")
 	k2 := seedAPIKey(t, ts.db, ts.ownerID, "phone")
 
 	// Before the reset both keys pass REST.
 	for _, k := range []*store.CreatedAPIKey{k1, k2} {
-		if code := apiGetDecks(t, rest, k.Plaintext); code != http.StatusOK {
+		if code := legacyKeyStatus(t, ts.db, k.Plaintext); code != http.StatusOK {
 			t.Fatalf("pre-reset GET /api/v1/decks with key %q = %d, want 200", k.Key.Name, code)
 		}
 	}
@@ -73,7 +72,7 @@ func TestForgotPasswordResetRevokesAPIKeys(t *testing.T) {
 	// Both old keys: invalid in the database, and 401 against the real REST chain (consistent with the existing key revocation semantics).
 	assertAllKeysRevoked(t, ts.db, ts.ownerID)
 	for _, k := range []*store.CreatedAPIKey{k1, k2} {
-		if code := apiGetDecks(t, rest, k.Plaintext); code != http.StatusUnauthorized {
+		if code := legacyKeyStatus(t, ts.db, k.Plaintext); code != http.StatusUnauthorized {
 			t.Errorf("post-reset GET /api/v1/decks with key %q = %d, want 401", k.Key.Name, code)
 		}
 	}
@@ -88,11 +87,10 @@ func TestForgotPasswordResetRevokesAPIKeys(t *testing.T) {
 func TestAdminPasswordResetRevokesAPIKeys(t *testing.T) {
 	ts := newSecurityServer(t, true)
 	targetID := createTargetUser(t, ts)
-	rest := newKeysAPI(t, ts.db)
 	k1 := seedAPIKey(t, ts.db, targetID, "target-a")
 	k2 := seedAPIKey(t, ts.db, targetID, "target-b")
 
-	if code := apiGetDecks(t, rest, k1.Plaintext); code != http.StatusOK {
+	if code := legacyKeyStatus(t, ts.db, k1.Plaintext); code != http.StatusOK {
 		t.Fatalf("pre-reset GET /api/v1/decks = %d, want 200", code)
 	}
 
@@ -104,7 +102,7 @@ func TestAdminPasswordResetRevokesAPIKeys(t *testing.T) {
 
 	assertAllKeysRevoked(t, ts.db, targetID)
 	for _, k := range []*store.CreatedAPIKey{k1, k2} {
-		if code := apiGetDecks(t, rest, k.Plaintext); code != http.StatusUnauthorized {
+		if code := legacyKeyStatus(t, ts.db, k.Plaintext); code != http.StatusUnauthorized {
 			t.Errorf("post-admin-reset GET /api/v1/decks with key %q = %d, want 401", k.Key.Name, code)
 		}
 	}
@@ -122,10 +120,9 @@ func TestSelfPasswordChangeKeepsAPIKeys(t *testing.T) {
 	}
 	memberID := member.ID
 	cookies, csrf := loginJSON(t, ts.srv, ts.db, "member", "Sup3rSecret!")
-	rest := newKeysAPI(t, ts.db)
 	k1 := seedAPIKey(t, ts.db, memberID, "cli")
 
-	if code := apiGetDecks(t, rest, k1.Plaintext); code != http.StatusOK {
+	if code := legacyKeyStatus(t, ts.db, k1.Plaintext); code != http.StatusOK {
 		t.Fatalf("pre-change GET /api/v1/decks = %d, want 200", code)
 	}
 
@@ -142,7 +139,7 @@ func TestSelfPasswordChangeKeepsAPIKeys(t *testing.T) {
 	if len(keys) != 1 || keys[0].RevokedAt != nil {
 		t.Errorf("self password change revoked the user's own api key; want it kept")
 	}
-	if code := apiGetDecks(t, rest, k1.Plaintext); code != http.StatusOK {
+	if code := legacyKeyStatus(t, ts.db, k1.Plaintext); code != http.StatusOK {
 		t.Errorf("old api key after self change = %d, want 200", code)
 	}
 }

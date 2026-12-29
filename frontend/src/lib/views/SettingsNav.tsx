@@ -12,7 +12,6 @@ const SettingsNav = View.component<ViewProps>(function SettingsNav(__input) {
     { href: '/settings', label: t.value('settings.nav.general'), testId: 'settings-nav-general' },
     { href: '/settings/security', label: t.value('settings.nav.security'), testId: 'settings-nav-security' },
     { href: '/settings/email', label: t.value('settings.nav.mail'), testId: 'settings-nav-email' },
-    { href: '/settings/keys', label: t.value('settings.nav.api'), testId: 'settings-nav-keys' },
   ]);
   return () => (
     <>

@@ -3,8 +3,6 @@ import SettingsNav from './SettingsNav';
 import Page from '../components/ui/Page';
 import PageHeader from '../components/ui/PageHeader';
 import SettingsSection from '../components/ui/SettingsSection';
-import { listClasses } from '../components/ui/variants';
-import { Plus, X } from 'lucide-react';
 import { onMount } from '../react/view';
 import {
   t,
@@ -24,7 +22,6 @@ import {
   DEFAULT_LEARN_AHEAD_MINUTES,
   MAX_LEARN_AHEAD_MINUTES,
   type UserProfile,
-  type ShareAllowRow,
 } from '../api';
 import { timezoneOptions } from '../timezones';
 import { setSessionTimeZone } from '../auth';
@@ -47,15 +44,6 @@ const SettingsView = View.component<ViewProps>(function SettingsView(__input) {
   const saving = View.state(false);
   const serverApiAvailable = View.state<boolean | null>(null);
 
-  // Deck share receiving policy (consent model): who may share decks with me.
-  // allowList holds the real values read back from the server (with usernames); the local side does not infer the outcome of the union operation.
-  // The policy starts unread: the stored value is unknown until the server answers, so no option is preselected.
-  const sharePolicy = View.state<'anyone' | 'whitelist' | 'nobody'>('anyone');
-  const sharePolicyRead = View.state(false);
-  const sharePolicyLoading = View.state(false);
-  const allowList = View.state<ShareAllowRow[]>([]);
-  const allowName = View.state('');
-  const shareSaving = View.state(false);
   const fieldErrors = View.state<
     Partial<Record<'display_name' | 'locale' | 'timezone' | 'day_cutoff_hour' | 'learn_ahead_minutes', string>>
   >({});
@@ -210,59 +198,8 @@ const SettingsView = View.component<ViewProps>(function SettingsView(__input) {
     }
   }
 
-  /** Read the current receiving policy and allowlist (GET /api/v1/settings/share-policy). */
-  async function loadSharePolicy(): Promise<void> {
-    sharePolicyLoading.value = true;
-    try {
-      const res = await apiClient.getShareInvites();
-      sharePolicy.value = res.policy;
-      allowList.value = res.allow_list ?? [];
-      sharePolicyRead.value = true;
-    } catch {
-      // A failed read says nothing about the stored policy, and the default is the most permissive one: showing it
-      // would present a setting the user never chose as selected and let a save send that value. Keep the controls
-      // out of the page until a read succeeds.
-      sharePolicyRead.value = false;
-    } finally {
-      sharePolicyLoading.value = false;
-    }
-  }
-
-  /**
-   * Save the receiving policy (PUT /api/v1/settings/share-policy).
-   *
-   * After a successful save the policy and allowlist returned by the server are authoritative — the allowlist has union
-   * semantics, and inferring it locally would drift. An unknown username comes back from the server as user_not_found,
-   * translated into the matching copy here.
-   */
-  async function saveSharePolicy(input: {
-    policy?: 'anyone' | 'whitelist' | 'nobody';
-    allow_usernames?: string[];
-    revoke?: string[];
-  }): Promise<void> {
-    shareSaving.value = true;
-    try {
-      const res = await apiClient.saveSharePolicy(input);
-      sharePolicy.value = res.policy;
-      allowList.value = res.allow_list ?? [];
-      allowName.value = '';
-      toast.success(t.value('settings.share_policy.saved'));
-    } catch (err) {
-      toast.error(
-        t.value(
-          err instanceof ApiClientError && err.code === 'user_not_found'
-            ? 'settings.share_policy.user_not_found'
-            : 'settings.share_policy.failed',
-        ),
-      );
-    } finally {
-      shareSaving.value = false;
-    }
-  }
-
   onMount(() => {
     loadProfile();
-    loadSharePolicy();
   });
   return () => (
     <Page
@@ -432,127 +369,6 @@ const SettingsView = View.component<ViewProps>(function SettingsView(__input) {
                   </>
                 )}
               />{' '}
-              <SettingsSection
-                title={t.value('settings.share_policy.heading')}
-                description={t.value('settings.share_policy.intro')}
-                testId="settings-share-policy"
-                children={() => (
-                  <>
-                    {!sharePolicyRead.value ? (
-                      <>
-                        <p
-                          data-testid="share-policy-unread"
-                          role="note"
-                          className="mb-3 max-w-2xl text-[13px] text-warning"
-                        >
-                          {t.value('settings.share_policy.unread')}
-                        </p>
-                        <Button
-                          testId="share-policy-retry"
-                          variant="outline"
-                          size="lg"
-                          loading={sharePolicyLoading.value}
-                          onclick={loadSharePolicy}
-                          children={() => <>{t.value('settings.share_policy.retry')}</>}
-                        />
-                      </>
-                    ) : (
-                      <>
-                        {' '}
-                        <Select
-                          testId="share-policy-options"
-                          allowDeselect={false}
-                          ariaLabel={t.value('settings.share_policy.heading')}
-                          disabled={shareSaving.value}
-                          options={[
-                            { value: 'anyone', label: t.value('settings.share_policy.anyone') },
-                            { value: 'whitelist', label: t.value('settings.share_policy.whitelist') },
-                            { value: 'nobody', label: t.value('settings.share_policy.nobody') },
-                          ]}
-                          onValueChange={(next) =>
-                            saveSharePolicy({ policy: next as 'anyone' | 'whitelist' | 'nobody' })
-                          }
-                          class="max-w-sm"
-                          value={sharePolicy.value}
-                          bind_value={(__next) => {
-                            if (__next === 'anyone' || __next === 'whitelist' || __next === 'nobody')
-                              sharePolicy.value = __next;
-                          }}
-                        />
-                        {sharePolicy.value === 'whitelist' ? (
-                          <div data-testid="share-policy-whitelist" className="mt-5 max-w-2xl">
-                            <span className="block text-sm font-medium text-foreground">
-                              {t.value('settings.share_policy.allow_label')}
-                            </span>
-                            <form
-                              onSubmit={(event) => {
-                                event.preventDefault();
-                                const name = allowName.value.trim();
-                                if (name) saveSharePolicy({ allow_usernames: [name] });
-                              }}
-                              className="mt-1.5 flex items-center gap-2"
-                            >
-                              <input
-                                type="text"
-                                placeholder={t.value('settings.share_policy.allow_placeholder')}
-                                aria-label={t.value('settings.share_policy.allow_placeholder')}
-                                data-testid="share-policy-allow-input"
-                                className="field-input min-w-0 flex-1 text-sm"
-                                value={allowName.value ?? ''}
-                                onInput={(__event) => {
-                                  allowName.value = View.inputValue(__event.currentTarget, allowName.value);
-                                }}
-                              />
-                              <Button
-                                type="submit"
-                                variant="outline"
-                                size="lg"
-                                loading={shareSaving.value}
-                                testId="share-policy-allow-add"
-                                children={() => (
-                                  <>
-                                    <Plus aria-hidden="true" className="size-4" />
-                                    <span>{t.value('settings.share_policy.allow_add')}</span>
-                                  </>
-                                )}
-                              />
-                            </form>
-                            {allowList.value.length === 0 ? (
-                              <p className="mt-3 text-xs text-muted-foreground">
-                                {t.value('settings.share_policy.allow_empty')}
-                              </p>
-                            ) : (
-                              <ul className={[listClasses.root, ' mt-3'].join('')}>
-                                {View.items(allowList.value).map((row, __index) => (
-                                  <View.Fragment key={View.keyFor(row.user_id)}>
-                                    {
-                                      <li className="flex items-center gap-3 border-b border-border px-4 py-2 last:border-b-0">
-                                        <span className="min-w-0 flex-1 truncate text-sm text-foreground">
-                                          {row.username || '#' + row.user_id}
-                                        </span>
-                                        <Button
-                                          testId={['share-policy-remove-', row.user_id].join('')}
-                                          variant="ghost"
-                                          size="icon"
-                                          label={t.value('settings.share_policy.allow_remove')}
-                                          title={t.value('settings.share_policy.allow_remove')}
-                                          disabled={shareSaving.value}
-                                          onclick={() => saveSharePolicy({ revoke: [row.user_id] })}
-                                          children={() => <X aria-hidden="true" className="size-4" />}
-                                        />
-                                      </li>
-                                    }
-                                  </View.Fragment>
-                                ))}
-                              </ul>
-                            )}
-                          </div>
-                        ) : null}
-                      </>
-                    )}
-                  </>
-                )}
-              />
             </>
           )}
         </>

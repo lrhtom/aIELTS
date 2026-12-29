@@ -10,15 +10,16 @@ import (
 )
 
 type LegacyQuestion struct {
-	ID       uint64  `json:"id"`
-	Title    string  `json:"title"`
-	Skill    string  `json:"skill"`
-	Created  string  `json:"created_at"`
-	Answered *string `json:"answered_at"`
-	Favorite *string `json:"favorited_at"`
-	Content  any     `json:"content,omitempty"`
-	Answer   any     `json:"answer,omitempty"`
-	Feedback any     `json:"feedback,omitempty"`
+	ServiceType string  `json:"service_type,omitempty"`
+	ID          uint64  `json:"id"`
+	Title       string  `json:"title"`
+	Skill       string  `json:"skill"`
+	Created     string  `json:"created_at"`
+	Answered    *string `json:"answered_at"`
+	Favorite    *string `json:"favorited_at"`
+	Content     any     `json:"content,omitempty"`
+	Answer      any     `json:"answer,omitempty"`
+	Feedback    any     `json:"feedback,omitempty"`
 }
 
 func cleanPracticeData(v any) any {
@@ -65,6 +66,7 @@ func LoadLegacyQuestions(ctx context.Context, db *gorm.DB, codec *SecretCodec, u
 		}
 		var data struct {
 			LegacyQuestion
+			Subtype  string `json:"subtype"`
 			UserID   uint64 `json:"user_id"`
 			Problem  string `json:"content_json"`
 			Response string `json:"user_answer_json"`
@@ -74,6 +76,10 @@ func LoadLegacyQuestions(ctx context.Context, db *gorm.DB, codec *SecretCodec, u
 			return nil, errors.New("invalid question identity")
 		}
 		item := data.LegacyQuestion
+		item.ServiceType = ""
+		if item.Skill == "writing" && (data.Subtype == "opinion_drill" || data.Subtype == "typing_chat") {
+			item.ServiceType = data.Subtype
+		}
 		item.Content = nil
 		item.Answer = nil
 		item.Feedback = nil

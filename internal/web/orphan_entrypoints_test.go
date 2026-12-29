@@ -6,26 +6,21 @@ import (
 	"testing"
 )
 
-// This file covers the part of the "link the orphan pages" task that still holds after the SPA migration: the entry pages themselves are reachable and still login-protected.
-//   - /decks: anonymous access still redirects to the login page, so its import entry does not leak to anonymous visitors;
-//   - /settings/email: reachable for signed-in users (returns the app shell), anonymous still redirects to login first.
-//
-// The SSR settings page used to render the /settings/email card conditionally on whether the mail stack was enabled; with the page layer gone that condition belongs to the frontend
-// view, the Go side no longer renders the card, and the matching assertion went with it. All the tests go through real routes (httptest + a signed-in session).
-
-// TestDeckListImportHiddenFromAnonymous asserts /decks is still a protected route: anonymous access is redirected to
-// the login page, so the /import entry does not leak to anonymous visitors.
-func TestDeckListImportHiddenFromAnonymous(t *testing.T) {
+func TestRetiredRoutesUnregistered(t *testing.T) {
 	srv, _, _, _, _ := newNotesServer(t)
-	rec := getWithCookies(t, srv, "/decks", nil)
-	if rec.Code != http.StatusSeeOther {
-		t.Fatalf("anonymous GET /decks status = %d, want 303", rec.Code)
+	study := false
+	for _, route := range srv.router.Routes() {
+		if route.Path == "/api/v1/study" {
+			study = true
+		}
+		for _, path := range []string{"/decks", "/review", "/import", "/api/v1/decks", "/api/v1/review", "/api/v1/keys", "/mcp", "/card-frame", "/edit-frame", "/settings/keys", "/presets"} {
+			if route.Path == path || strings.HasPrefix(route.Path, path+"/") {
+				t.Errorf("retired route still registered: %s", route.Path)
+			}
+		}
 	}
-	if loc := rec.Header().Get("Location"); loc != "/login" {
-		t.Fatalf("anonymous GET /decks Location = %q, want /login", loc)
-	}
-	if strings.Contains(rec.Body.String(), `href="/import"`) {
-		t.Errorf("anonymous /decks response leaked the /import entry: %s", snippet(rec.Body.String()))
+	if !study {
+		t.Fatal("missing learning API")
 	}
 }
 

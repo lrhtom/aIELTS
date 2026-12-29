@@ -98,7 +98,10 @@ export interface UserGoals {
   targetSpeaking: number;
   dailyMinutes: number;
   displayName: string;
-  backgroundStyle: 'clean' | 'warm' | 'slate';
+  avatar?: string;
+  background?: string;
+  blur?: number;
+  backgroundStyle: string;
 }
 
 export interface CheckinRecord {
@@ -161,6 +164,8 @@ export interface VocabBook {
 }
 
 export interface NotebookEntry {
+  grammar?: string;
+  example?: string;
   id: string;
   word: string;
   phonetic: string;
@@ -195,6 +200,7 @@ export interface FSRSCardState {
 }
 
 export interface PlanWord {
+  progress?: { day: string; mode: StudyModeId; correct: number; missed: boolean; order: number };
   id: string;
   word: string;
   meaning: string;
@@ -204,6 +210,25 @@ export interface PlanWord {
 }
 
 export interface LearningPlan {
+  masteryTarget?: number;
+  copyRepetitions?: number;
+  copyReviewDays?: number;
+  favoritedAt?: number;
+  articleDay?: string;
+  storyDay?: string;
+  practiceHistory?: {
+    day: string;
+    activity: 'article' | 'story';
+    title: string;
+    text: string;
+    translation: string;
+    targets: string[];
+    seconds: number;
+    draft: string;
+    clicked: string[];
+    stage: number;
+    done: boolean;
+  }[];
   articleText?: string;
   articleTitle?: string;
   articleTranslation?: string;
@@ -241,6 +266,7 @@ export interface CustomCard {
 }
 
 export interface CustomDeck {
+  favoritedAt?: number;
   id: string;
   title: string;
   description: string;
@@ -251,6 +277,8 @@ export interface CustomDeck {
 }
 
 export interface ReviewUndoSnapshot {
+  progress?: PlanWord['progress'];
+  day?: string;
   scope: 'plan' | 'deck';
   ownerId: string;
   itemId: string;
@@ -355,6 +383,16 @@ export interface WritingChartSeries {
 }
 
 export interface WritingTaskDraft {
+ favoritedAt?:number;
+  setConfig?: {
+    type1: WritingTask1Type;
+    type2: WritingTask2Type;
+    topic: string;
+    instructions: string;
+    sample: boolean;
+    failed?: 'task1' | 'task2';
+  };
+  assessmentHistory?: { at: number; response: string; feedback: string }[];
   setName?: string;
   customDescription?: string;
   imageBase64?: string;
@@ -385,6 +423,7 @@ export interface WritingTaskDraft {
 }
 
 export interface WritingLessonRecord {
+ incomplete?:boolean;favoritedAt?:number;
   lessonSections?: string[];
   introduction?: string;
   imageBase64?: string;
@@ -403,6 +442,11 @@ export interface WritingLessonRecord {
 }
 
 export interface SpeakingSessionRecord {
+ partFeedback?: Partial<Record<'part1' | 'part2' | 'part3', string>>;
+  submittedAt?: number;
+  speechLanguage?: 'en-GB' | 'en-US';
+  continuedPart3?: boolean;
+  assessmentHistory?: WritingTaskDraft['assessmentHistory'];
   copyOf?: string;
   id: string;
   mode: SpeakingMode;
@@ -419,6 +463,13 @@ export interface SpeakingSessionRecord {
     text: string;
     at: number;
     promptIndex?: number;
+    durationMs?: number;
+    pronunciation?: {
+      accuracy: number;
+      pronunciation: number;
+      fluency: number;
+      completeness: number;
+    } | null;
     feedback?: string;
   }[];
   feedback: string;
@@ -583,7 +634,8 @@ export interface Classroom {
 
 export interface ExtendedSiteState {
   importedLibrary?: { words: string[]; noteCount: number };
-  bankFavorites: Record<string, number>;
+  historyState?:Record<string,{hidden?:boolean;starred?:number}>;
+ bankFavorites: Record<string, number>;
   bankTemplates: Partial<Record<Skill, string>>;
   version: number;
   goals: UserGoals;
@@ -598,7 +650,8 @@ export interface ExtendedSiteState {
   customDecks: CustomDeck[];
   lastUndo: ReviewUndoSnapshot | null;
   readingConfig: ReadingConfig;
-  readingHighlights: Record<string, string[]>; // passageId -> highlighted snippets
+  readingUnderlines?:Record<string,string[]>;
+ readingHighlights: Record<string, string[]>; // passageId -> highlighted snippets
   readingPassages: ReadingPassageData[];
   readingAnswers: Record<string, string>;
   readingSubmitted: boolean;
@@ -607,6 +660,7 @@ export interface ExtendedSiteState {
   listeningAnswers: Record<string, string>;
   listeningSubmitted: boolean;
   writingDrafts: WritingTaskDraft[];
+ writingSets?: {id:string;setName:string;setConfig:NonNullable<WritingTaskDraft['setConfig']>;errors:('task1'|'task2')[]}[];
   writingLessons: WritingLessonRecord[];
   speakingSessions: SpeakingSessionRecord[];
   prompts: PromptItem[];

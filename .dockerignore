@@ -28,3 +28,25 @@ secrets/
 *.p12
 config.local.*
 *.local.json
+
+# Workstation-only migration notes and generated test output
+/需求文档.md
+/非功能需求.md
+/旧版功能核对表.md
+/技术栈与架构.md
+/迁移实测.md
+/后端业务全流程核对.md
+/前端元素对比.md
+/tools/aielts/旧版接口去向.md
+/tools/aielts/旧后端路由证据.md
+/docs/aIELTS/*.md
+*.local.md
+__pycache__/
+*.py[cod]
+.pytest_cache/
+/frontend/playwright-report/
+/frontend/test-results/
+题目.md
+.questions-local/
+*.local.md
+.recycle/

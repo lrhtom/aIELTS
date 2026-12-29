@@ -1,3 +1,4 @@
+import { writingFlow as f } from '../../../i18n/writingFlow';
 import * as View from '../../../react/view';
 import './WritingImage.css';
 import { ImagePlus, Trash2 } from 'lucide-react';
@@ -63,7 +64,7 @@ const WritingImage = View.component<ViewProps>(function WritingImage(__input) {
         className={View.classes('site-btn sm', 'view-writingimage')}
       >
         <ImagePlus size={14} />
-        {processing.value ? s.value.loading : s.value.uploadRefImage}
+        {processing.value ? s.value.loading : f.value.image}
       </button>
       <input
         type="file"
@@ -98,7 +99,7 @@ const WritingImage = View.component<ViewProps>(function WritingImage(__input) {
         </p>
       ) : null}
       {value.value?.startsWith('data:image/jpeg;base64,') ? (
-        <img src={value.value} alt={s.value.uploadRefImage} className="view-writingimage" />
+        <img src={value.value} alt={f.value.image} className="view-writingimage" />
       ) : null}
     </div>
   );

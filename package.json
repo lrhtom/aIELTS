@@ -2,6 +2,7 @@
   "name": "aielts-remake",
   "private": true,
   "scripts": {
+    "speech:install": "python -B tools/aielts/speech_assets.py",
     "activate": "python -B tools/aielts/local.py activate",
     "start": "python -B tools/aielts/local.py --auto-build",
     "start:build": "python -B tools/aielts/local.py --build"

@@ -2,9 +2,8 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render } from '../lib/react/testing';
 import AdminUsersView from '../lib/views/admin/AdminUsersView';
 import AdminRegistrationView from '../lib/views/admin/AdminRegistrationView';
-import AdminAPIKeysView from '../lib/views/admin/AdminAPIKeysView';
 import { ApiClient } from '../lib/api';
-import type { AdminUsersResponse, AdminRegistrationResponse, AdminAPIKeysResponse } from '../lib/api';
+import type { AdminUsersResponse, AdminRegistrationResponse } from '../lib/api';
 import { setLocale } from '../lib/i18n';
 import { zhCN } from '../lib/i18n/locales/zh-CN';
 import { en } from '../lib/i18n/locales/en';
@@ -30,15 +29,6 @@ const registration: AdminRegistrationResponse = {
   invites: [
     { id: '3', token: 'tok-abc', link: '/register?invite=tok-abc', email: 'invitee@example.com', role: 'user', status: 'active', created_at: '2026-03-10 20:00', expires_at: '2026-03-17 20:00', used_at: '', used_by: '' },
   ],
-};
-
-const apiKeys: AdminAPIKeysResponse = {
-  keys: [
-    { id: '9', user_id: '1', owner: 'owner', name: 'ci', prefix: 'fcard_ab12cd34', scopes: ['read', 'write'], last_used_at: null, expires_at: null, state: 'active' },
-  ],
-  page: 1,
-  pages: 1,
-  total: 1,
 };
 
 describe('Admin management views render server-provided truth', () => {
@@ -75,14 +65,6 @@ describe('Admin management views render server-provided truth', () => {
     expect(html).toContain('data-testid="admin-registration-invite-create"');
   });
 
-  it('renders the API key metadata without any plaintext', () => {
-    const { html } = render(AdminAPIKeysView, { props: { initialLoading: false, initialData: apiKeys } });
-    expect(html).toContain('fcard_ab12cd34');
-    expect(html).toContain('read, write');
-    expect(html).toContain('从未');
-    expect(html).toContain('data-testid="admin-api-keys-revoke-9"');
-  });
-
   it('covers every admin management key used by the views in both catalogs', () => {
     const keys = [
       'admin.users.heading',
@@ -91,8 +73,6 @@ describe('Admin management views render server-provided truth', () => {
       'admin.registration.policy.invite',
       'admin.registration.status.used',
       'admin.registration.notice.mail_unconfigured',
-      'admin.keys.state.revoked',
-      'admin.keys.last_used_never',
     ];
     for (const key of keys) {
       expect(zhCN[key], `zh-CN missing ${key}`).toBeTruthy();
@@ -151,6 +131,6 @@ describe('Admin management SPA routes', () => {
   it('resolves the management page routes', () => {
     expect(matchRoute('/admin/users', routes).route?.name).toBe('admin-users');
     expect(matchRoute('/admin/registration', routes).route?.name).toBe('admin-registration');
-    expect(matchRoute('/admin/api-keys', routes).route?.name).toBe('admin-api-keys');
+    expect(matchRoute('/admin/api-keys', routes).route).toBeNull();
   });
 });

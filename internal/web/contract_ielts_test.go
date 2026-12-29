@@ -39,8 +39,10 @@ func TestIELTSAPIContract(t *testing.T) {
 	registered := map[string]bool{}
 	for _, route := range srv.router.Routes() {
 		path := strings.ReplaceAll(strings.TrimPrefix(route.Path, "/api/v1"), ":id", "{id}")
+		path = strings.ReplaceAll(path, ":file", "{file}")
+		path = strings.ReplaceAll(path, ":key", "{key}")
 		if path == "/workflows/:operation" {
-			for _, op := range []string{"generate", "assess", "audio"} {
+			for _, op := range []string{"generate", "assess", "audio", "transcribe"} {
 				registered["post /workflows/"+op] = true
 			}
 			continue

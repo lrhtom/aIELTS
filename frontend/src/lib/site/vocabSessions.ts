@@ -1,4 +1,4 @@
-import { isDueToday, scheduleLocalFsrs, type Rating } from './fsrs';
+import { scheduleLocalFsrs, type Rating } from './fsrs';
 import type { CustomDeck, FSRSCardState } from './types';
 
 export type TrainingMode = 'mcq' | 'dictation' | 'complete';
@@ -15,9 +15,19 @@ export type TrainingSession = {
 
 export type DeckSession = {
   deckId: string;
+  practice?: boolean;
+  dueOnly?: boolean;
   title: string;
   queue: { id: string; version: number }[];
-  ratings: { id: string; front: string; back: string; rating: Rating; previous: FSRSCardState }[];
+  ratings: {
+    id: string;
+    front: string;
+    back: string;
+    rating: Rating;
+    previous: FSRSCardState;
+    dueAt: number;
+    intervalMs: number;
+  }[];
 };
 
 export function readEntries(input: string): Entry[] {
@@ -25,9 +35,11 @@ export function readEntries(input: string): Entry[] {
   for (const value of input.split(/\r?\n/)) {
     const line = value.trim();
     if (!line) continue;
-    const match = /^(.+?)(?:\s+-\s+|\s*[:：\t]\s*|\s*-?\s*(?=\p{Script=Han}))(.+)$/u.exec(line);
-    const word = match?.[1]?.trim();
-    const meaning = match?.[2]?.trim();
+    const separator = / - |[:：\t]/.exec(line);
+    const split = separator?.index ?? line.search(/\p{Script=Han}/u);
+    if (split < 1) return [];
+    const word = line.slice(0, split).trim().replace(/-$/, '').trim();
+    const meaning = line.slice(split + (separator?.[0].length ?? 0)).trim();
     if (!word || !meaning) return [];
     entries.push({ word, meaning });
   }
@@ -58,8 +70,12 @@ export function trainingSession(mode: TrainingMode, entries: Entry[], shuffle: b
       return { word, meaning, options: shuffled(options) };
     }
     if (mode === 'complete') {
-      const letters = shuffled([...word].flatMap((char, index) => /[a-z]/i.test(char) ? [index] : []));
-      const blanks = new Set(letters.slice(0, Math.ceil(letters.length / 2)));
+      const letters = [...word].flatMap((char, index) => /[a-z]/i.test(char) ? [index] : []);
+      const minimum = Math.ceil(letters.length * 0.1);
+      const maximum = Math.ceil(letters.length * 0.25);
+      const extra = minimum + Math.floor(Math.random() * (maximum - minimum + 1));
+      const candidates = letters.length > 1 ? letters.slice(1) : letters;
+      const blanks = new Set(shuffled(candidates).slice(0, Math.max(1, candidates.length - extra)));
       return { word, meaning, mask: [...word].map((char, index) => blanks.has(index) ? '_' : char).join('') };
     }
     return { word, meaning };
@@ -75,11 +91,22 @@ export function gradeWord(session: TrainingSession, answer: string): TrainingSes
   return { ...session, draft: answer, answers: [...session.answers, { answer, ok }] };
 }
 
-export function createDeckSession(deck: CustomDeck, dueOnly: boolean): DeckSession {
-  const candidates = dueOnly ? deck.cards.filter((card) => isDueToday(card.fsrs)) : deck.cards;
+export function deckQuota(deck: CustomDeck, now = Date.now()) {
+  const day = new Date(now).toDateString();
+  const studied = deck.cards.filter(({ fsrs }) => fsrs.lastReviewAt != null
+    && new Date(fsrs.lastReviewAt).toDateString() === day).length;
+  const due = deck.cards.filter(({ fsrs }) => !fsrs.state || fsrs.dueAt <= now).length;
+  return { studied, due, left: Math.max(0, (deck.dailyCount || 20) - studied) };
+}
+
+export function createDeckSession(deck: CustomDeck, dueOnly: boolean, practice = false, now = Date.now()): DeckSession {
+  const limit = practice ? deck.cards.length : deckQuota(deck, now).left;
+  const candidates = deck.cards.filter(({ fsrs }) => !dueOnly || !fsrs.state || fsrs.dueAt <= now);
+  // Stable sorting retains entry order for cards with the same due time.
+  candidates.sort((a, b) => a.fsrs.dueAt - b.fsrs.dueAt);
   return {
-    deckId: deck.id, title: deck.title, ratings: [],
-    queue: candidates.slice(0, Math.max(1, deck.dailyCount || 20)).map((card) => ({ id: card.id, version: card.fsrs.version })),
+    deckId: deck.id, title: deck.title, ratings: [], practice, dueOnly,
+    queue: candidates.slice(0, limit).map((card) => ({ id: card.id, version: card.fsrs.version })),
   };
 }
 
@@ -89,8 +116,14 @@ export function reviewCard(session: DeckSession, deck: CustomDeck, rating: Ratin
   const card = deck.cards.find((item) => item.id === target.id);
   if (!card || card.fsrs.version !== target.version) return false;
   const previous = { ...card.fsrs };
-  card.fsrs = scheduleLocalFsrs(previous, rating);
-  session.ratings.push({ id: card.id, front: card.front, back: card.back, previous, rating });
+  const now = Date.now();
+  if (!session.practice && (!deckQuota(deck, now).left || (session.dueOnly && previous.state && previous.dueAt > now))) return false;
+  if (!session.practice) card.fsrs = scheduleLocalFsrs(previous, rating, now);
+  const { dueAt, lastReviewAt } = card.fsrs;
+  session.ratings.push({
+    id: card.id, front: card.front, back: card.back, previous, rating, dueAt,
+    intervalMs: dueAt - (lastReviewAt ?? Date.now()),
+  });
   return true;
 }
 
@@ -98,8 +131,8 @@ export function undoCard(session: DeckSession, deck: CustomDeck) {
   const last = session.ratings.at(-1);
   if (!last || deck.id !== session.deckId) return false;
   const card = deck.cards.find((item) => item.id === last.id);
-  if (!card || card.fsrs.version !== last.previous.version + 1) return false;
-  card.fsrs = { ...last.previous };
+  if (!card || card.fsrs.version !== last.previous.version + (session.practice ? 0 : 1)) return false;
+  if (!session.practice) card.fsrs = { ...last.previous };
   session.ratings.pop();
   return true;
 }
@@ -134,7 +167,8 @@ export function loadDeckSession(key: string, deckId: string): DeckSession | null
   const item = restored(key);
   return item?.deckId === deckId && Array.isArray(item.queue) && item.queue.length && Array.isArray(item.ratings)
     && item.ratings.length <= item.queue.length && item.queue.every((card: { id?: string }) => typeof card?.id === 'string')
-    && item.ratings.every((row: { rating?: number }) => [1, 2, 3, 4].includes(row?.rating ?? 0)) ? item : null;
+    && item.ratings.every((row: DeckSession['ratings'][number]) => [1, 2, 3, 4].includes(row?.rating)
+      && row.previous?.cardId === row.id && Number.isInteger(row.previous.version)) ? item : null;
 }
 
 export function loadTrainingSession(key: string, mode: string): TrainingSession | null {

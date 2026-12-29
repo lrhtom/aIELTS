@@ -93,6 +93,9 @@ export function parsePaper<C extends Config>(raw: unknown, config: C): Part<C>[]
       const number = full ? parts.length + 1 : config.mode === 'full' ? config.sectionNum ?? 1 : part.number ?? 1;
       if (!text(part.transcript) || typeof number !== 'number' || ![1, 2, 3, 4].includes(number)) return null;
       const { formRows, mapLabels } = part;
+ if(questions.some(q=>q.type==='map') && (!Array.isArray(mapLabels)||mapLabels.length<2||new Set(mapLabels.map(m=>m?.key)).size!==mapLabels.length))return null
+ if(questions.some(q=>q.type==='form') && (!Array.isArray(formRows)||!formRows.length))return null
+ 
       if (formRows != null && (!Array.isArray(formRows) || !formRows.every((r) =>
         object(r) && text(r.label) && typeof r.value === 'string'))) return null;
       if (mapLabels != null && (!Array.isArray(mapLabels) || !mapLabels.every((m) =>
@@ -111,7 +114,7 @@ export function parsePaper<C extends Config>(raw: unknown, config: C): Part<C>[]
 }
 
 export function generatePaper<C extends Config>(
-  config: C, csrfToken: string | null, signal: AbortSignal, onUpdate: WorkflowCallback, maxRetries: number,
+  config: C, csrfToken: string | null, signal: AbortSignal, onUpdate: WorkflowCallback, maxRetries: number,jobId?:string,
 ) {
   const skill = 'questionType' in config ? 'reading' : 'listening';
   const topic = 'questionType' in config ? config.topic : config.scenario;
@@ -119,7 +122,7 @@ export function generatePaper<C extends Config>(
     workflowId: 'generate:' + skill,
     endpoint: '/api/v1/workflows/generate',
     input: { skill, mode: 'paper', topic, config },
-    csrfToken, signal, onUpdate, maxRetries,
+    csrfToken, signal, onUpdate, maxRetries,jobId,
     validateInput: () => validWordRange(config) ? null : 'Invalid word limits',
     preparePayload: (input) => input,
     validateSchema: (raw) => parsePaper(raw, config),

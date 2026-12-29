@@ -1,4 +1,5 @@
 import * as View from '../../../react/view';
+import { SpeakingScoresView } from './SpeakingScoresView';
 import './MockResultPage.css';
 import { Plus, ChevronRight } from 'lucide-react';
 import { teacherText as t } from '../../../i18n/teacher';
@@ -32,7 +33,8 @@ const MockResultPage = View.component<ViewProps>(function MockResultPage(__input
   const analysis = View.prop(__input, 'analysis');
   const maxRetries = View.prop(__input, 'maxRetries');
   const url = View.computed(() => '/mock/' + encodeURIComponent(exam.value.id));
-  const overall = View.computed(() => overallBand(exam.value.parts));
+  const lowerBound=View.computed(()=>Math.round(exam.value.parts.reduce((sum,part)=>sum+(sectionBand(part)??0),0)/2)/2)
+ const overall = View.computed(() => overallBand(exam.value.parts));
 
   const labels = View.computed(() => localeStore.value.startsWith('zh') ? reportLabels.zh : reportLabels.en);
   const { pendingId, error, wfMeta, review } = createMockReview(() => maxRetries.value);
@@ -90,6 +92,8 @@ const MockResultPage = View.component<ViewProps>(function MockResultPage(__input
             {t.value.finished}
             {' · '}
             {t.value.noFeedback}
+ {localeStore.value.startsWith('zh')?' · 未作答按零分，已作答未评分时暂不计正式总分。':' · Blanks count as zero. Pending assessments delay the overall score.'}
+ {overall.value===null && <strong>{localeStore.value.startsWith('zh')?' 暂估下限（待评科目按零分）':' Lower bound (pending sections as zero) '}{lowerBound.value.toFixed(1)}</strong>}
           </p>
         </div>
         <div className={View.classes('site-row', 'view-mockresultpage')}>
@@ -145,6 +149,9 @@ const MockResultPage = View.component<ViewProps>(function MockResultPage(__input
               {!outstanding.value && <p className="site-note">{labels.value.missing}</p>}
             </section>
           )}
+          {exam.value.parts.map((section) => section.oral && section.state !== 'forfeited'
+            ? <SpeakingScoresView key={section.skill} turns={section.oral.turns.filter((turn) => turn.role === 'candidate')} audioOnly />
+            : null)}
           {View.items(exam.value.parts).map((section, __index) => (
             <View.Fragment key={View.keyFor(__index)}>
               {(() => {

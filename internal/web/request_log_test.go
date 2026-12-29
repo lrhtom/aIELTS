@@ -22,7 +22,7 @@ func TestRequestLoggerDoesNotLogCredentials(t *testing.T) {
 		path   string
 		token  string
 	}{
-		{"frame media", http.MethodGet, frameMediaPath, "/fm/frame-token-secret/_font.woff2", "frame-token-secret"},
+		{"frame media", http.MethodGet, "/fm/:token/:name", "/fm/frame-token-secret/_font.woff2", "frame-token-secret"},
 		{"import ticket", http.MethodPut, "/api/v1/decks/import-uploads/:token", "/api/v1/decks/import-uploads/import-token-secret", "import-token-secret"},
 		{"export ticket", http.MethodGet, "/api/v1/decks/export-downloads/:token", "/api/v1/decks/export-downloads/export-token-secret", "export-token-secret"},
 	}

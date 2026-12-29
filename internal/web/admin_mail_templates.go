@@ -92,7 +92,7 @@ type mailTemplatePreviewResponse struct {
 // Deliberately language-neutral placeholders (`user-name`, `NN`, an example domain) are used instead of localized copy: they are
 // **sample data**, not product copy; putting them into language packs would only add two sets of keys nobody reads.
 var mailTemplateSampleValues = map[string]string{
-	"site":             "Engram",
+	"site":             "aIELTS",
 	"username":         "user-name",
 	"inviter":          "user-name",
 	"actor":            "user-name",

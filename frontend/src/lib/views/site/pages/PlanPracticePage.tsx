@@ -5,9 +5,11 @@ import { ArrowLeft, ChevronLeft, ChevronRight, PanelLeft, WandSparkles } from 'l
 import { apiClient } from '../../../api';
 import { siteText as s } from '../../../i18n/site';
 import { planText as planLabels } from '../../../i18n/planPractice';
+import { vocabSessionText as t } from '../../../i18n/vocabSessions';
 import { todayIsoDate } from '../../../site/storage';
 import {
   copyProgress,
+  openMaterial,
   finishPractice,
   generatePassage,
   normalizeCopy,
@@ -27,6 +29,10 @@ const PlanPracticePage = View.component<ViewProps>(function PlanPracticePage(__i
   const ext = View.prop(__input, 'ext');
 
   const article = View.computed(() => activity.value === 'article');
+  const today = View.state(todayIsoDate());
+  const materialDay = View.computed(() => (article.value ? plan.value.articleDay : plan.value.storyDay) ?? today.value);
+  const days = View.computed(() => [...new Set([today.value, materialDay.value, ...(plan.value.practiceHistory ?? [])
+    .filter((entry) => entry.activity === activity.value).map((entry) => entry.day)])].sort().reverse());
   const label = View.computed(() => (article.value ? s.value.articleCopy : s.value.storyMode));
   const source = View.computed(() => (article.value ? plan.value.articleText : plan.value.storyText) ?? '');
   const title = View.computed(() => (article.value ? plan.value.articleTitle : plan.value.storyTitle) || label.value);
@@ -34,7 +40,7 @@ const PlanPracticePage = View.component<ViewProps>(function PlanPracticePage(__i
     article.value ? plan.value.articleTranslation : plan.value.storyTranslation,
   );
   const done = View.computed(() => (article.value ? plan.value.articleCopyDone : plan.value.storyModeDone));
-  const selected = View.computed(() => practiceWords(plan.value, todayIsoDate()).map((word) => word.word));
+  const selected = View.computed(() => practiceWords(plan.value, today.value).map((word) => word.word));
   const meanings = View.computed(
     () => new Map(plan.value.words.map((entry) => [normalizeCopy(entry.word).trim().toLowerCase(), entry.meaning])),
   );
@@ -91,7 +97,9 @@ const PlanPracticePage = View.component<ViewProps>(function PlanPracticePage(__i
   onDestroy(() => controller.abort());
 
   onMount(() => {
+    openMaterial(plan.value, activity.value, today.value, today.value);
     const timer = window.setInterval(() => {
+      today.value = todayIsoDate();
       if (source.value && !done.value && !busy.value && !document.hidden) elapsed.value++;
     }, 1000);
     return () => window.clearInterval(timer);
@@ -102,8 +110,18 @@ const PlanPracticePage = View.component<ViewProps>(function PlanPracticePage(__i
     else plan.value.storySeconds = elapsed.value;
   }
 
+  function chooseDay(day: string) {
+    if (busy.value || day === materialDay.value) return;
+    saveTime();
+    openMaterial(plan.value, activity.value, day, today.value);
+    meta.value = null;
+    error.value = '';
+    elapsed.value = (article.value ? plan.value.articleSeconds : plan.value.storySeconds) ?? 0;
+    page.value = article.value ? focusPage.value : 0;
+  }
+
   async function generate() {
-    if (busy.value) return;
+    if (busy.value || materialDay.value !== todayIsoDate() || done.value) return;
     const words = [...new Set(selected.value.map((item) => item.trim()))];
     if (!validTargets(words)) {
       error.value = words.length ? planLabels.value.limits : planLabels.value.noTargets;
@@ -202,6 +220,12 @@ const PlanPracticePage = View.component<ViewProps>(function PlanPracticePage(__i
           <h1 className="view-planpracticepage">{label.value}</h1>
         </div>
         <div className={View.classes('site-row', 'view-planpracticepage')}>
+          <label className="site-row">
+            {t.value.materialDate}
+            <select value={materialDay.value} disabled={busy.value} onChange={(event) => chooseDay(event.currentTarget.value)}>
+              {days.value.map((day) => <option key={day} value={day}>{day}</option>)}
+            </select>
+          </label>
           <button
             aria-expanded={sidebar.value}
             onClick={() => (sidebar.value = !sidebar.value)}
@@ -211,7 +235,7 @@ const PlanPracticePage = View.component<ViewProps>(function PlanPracticePage(__i
             {sidebar.value ? planLabels.value.hide : planLabels.value.expand}
           </button>
           <button
-            disabled={busy.value || !selected.value.length}
+            disabled={busy.value || !selected.value.length || materialDay.value !== today.value || done.value}
             onClick={generate}
             className={View.classes('site-btn sm primary', 'view-planpracticepage')}
           >
@@ -292,7 +316,7 @@ const PlanPracticePage = View.component<ViewProps>(function PlanPracticePage(__i
               <strong className="view-planpracticepage">
                 {s.value.done}
                 {' · '}
-                {planLabels.value.copiedToday}
+                {materialDay.value === today.value ? planLabels.value.copiedToday : materialDay.value}
               </strong>
               <a href={planPath(plan.value.id)} className={View.classes('site-btn sm', 'view-planpracticepage')}>
                 {s.value.back}

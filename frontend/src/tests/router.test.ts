@@ -67,58 +67,14 @@ describe('SPA router matching and query parsing', () => {
     expect(notFoundMatch.path).toBe('/unknown/route');
   });
 
-  it('matches actual production deck routes correctly', async () => {
-    const { routes: prodRoutes } = await import('../lib/router/routes');
-
-    const detailMatch = matchRoute('/decks/123', prodRoutes);
-    expect(detailMatch.route?.name).toBe('deck-detail');
-    expect(detailMatch.params).toEqual({ id: '123' });
-
-    const editMatch = matchRoute('/decks/42/notes/99/edit', prodRoutes);
-    expect(editMatch.route?.name).toBe('note-edit');
-    expect(editMatch.params).toEqual({ id: '42', noteId: '99' });
-
-    // Alias for the old SSR edit URL: the server returns the app shell for GET /decks/:id/notes/:nid, and the client handles that exact URL.
-    const legacyEditMatch = matchRoute('/decks/42/notes/99', prodRoutes);
-    expect(legacyEditMatch.route?.name).toBe('note-edit-nid');
-    expect(legacyEditMatch.params).toEqual({ id: '42', noteId: '99' });
-
-    const notesMatch = matchRoute('/decks/456/notes', prodRoutes);
-    expect(notesMatch.route?.name).toBe('deck-notes');
-    expect(notesMatch.params).toEqual({ id: '456' });
-    const createMatch = matchRoute('/decks/456/notes/new', prodRoutes);
-    expect(createMatch.route?.name).toBe('note-create');
-    expect(createMatch.params).toEqual({ id: '456' });
-
-    // Alias for the old SSR create URL: the server returns the app shell for GET /decks/:id/new-note.
-    const legacyCreateMatch = matchRoute('/decks/456/new-note', prodRoutes);
-    expect(legacyCreateMatch.route?.name).toBe('note-create-legacy');
-    expect(legacyCreateMatch.params).toEqual({ id: '456' });
-
-    // The literal new must match before :noteId and must not be swallowed by the edit alias.
-    expect(matchRoute('/decks/456/notes/new', prodRoutes).route?.name).toBe('note-create');
-    expect(matchRoute('/import', prodRoutes).route?.name).toBe('import');
-
-    const noteTypesMatch = matchRoute('/decks/456/note-types', prodRoutes);
-    expect(noteTypesMatch.route?.name).toBe('deck-note-types');
-    expect(noteTypesMatch.params).toEqual({ id: '456' });
-  });
-
-  // Regression: the server already returns the app shell for GET /review (switched over in 5a3b489), so the client router must handle that exact
-  // URL, otherwise the home page's "start review" link and direct visits/reloads land on NotFoundView (observed as a 404).
-  it('serves the canonical review route at /review', async () => {
-    const { routes: prodRoutes } = await import('../lib/router/routes');
-
-    const canonical = matchRoute('/review', prodRoutes);
-    expect(canonical.route?.name).toBe('review');
-    expect(canonical.params).toEqual({});
-    // The deck scope param does not affect matching; it only goes into the query.
-    const scoped = matchRoute('/review?deck=7&deck=9', prodRoutes);
-    expect(scoped.route?.name).toBe('review');
-    expect(scoped.query).toEqual({ deck: '9' });
-
-    // An unmatched path is still the 404 view.
-    expect(matchRoute('/review/unknown', prodRoutes).route).toBeNull();
+  it('exposes IELTS practice and retires upstream card routes', async () => {
+    const { routes } = await import('../lib/router/routes');
+    for (const path of ['/decks','/decks/42','/review','/presets','/today','/import','/settings/keys','/admin/api-keys']) {
+      expect(matchRoute(path, routes).route).toBeNull();
+    }
+    for (const path of ['/teacher','/practice/ai','/practice/ai/bank','/settings/security','/admin-portal','/teacher-portal']) {
+      expect(matchRoute(path,routes).route).toBeTruthy();
+    }
   });
 
   it('exposes the login entry at /login', async () => {

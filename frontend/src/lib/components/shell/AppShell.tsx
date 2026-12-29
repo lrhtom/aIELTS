@@ -8,7 +8,6 @@ import { routeStore, navigate } from '../../router';
 import { links, sitePage } from '../../views/teacher/navigation';
 import { legacyRedirects } from '../../site/navigation';
 import { authStore } from '../../auth';
-import { apiClient } from '../../api';
 import { cn } from '../ui/utils';
 import Button from '../ui/Button';
 import LanguageSwitcher from '../LanguageSwitcher';
@@ -17,13 +16,12 @@ import AppLogo from './AppLogo';
 import AppSidebar from './AppSidebar';
 import StudentWorkspace from './StudentWorkspace';
 import AccountLayout from './AccountLayout';
-import { sidebarCollapsed, setSidebarCollapsed, refreshSidebarDecks, handleDataChanged } from './sidebar';
+import { sidebarCollapsed, setSidebarCollapsed } from './sidebar';
 
 /**
  * App shell: picks one of three layouts by route and login state.
  *
  * - sidebar: regular pages when logged in. On desktop the sidebar is persistent (collapsible into an icon rail); on narrow screens it becomes a top bar + drawer.
- * - focus: the review page. No app bar and no navigation: a long card needs the height, and the page carries its own exit link.
  * - bare: logged-out pages such as login, registration and password recovery, plus public pages accessed while logged out (share browsing, unsubscribe).
  *
  * While the session is still loading it lays out as "logged in": the vast majority of visits come from logged-in users, and drawing the sidebar first and then switching away
@@ -50,7 +48,6 @@ const AppShell = View.component<ViewProps>(function AppShell(__input) {
     'confirm-email-change',
     'unsubscribe',
   ]);
-  const FOCUS_ROUTES = new Set(['review']);
 
   const routeName = View.computed(() => routeStore.value.route?.name ?? '');
 
@@ -65,30 +62,17 @@ const AppShell = View.component<ViewProps>(function AppShell(__input) {
     }
   });
   const signedOut = View.computed(() => authStore.value.initialized && !authStore.value.authenticated);
-  const layout = View.computed<'sidebar' | 'focus' | 'bare'>(() =>
+  const layout = View.computed<'sidebar' | 'bare'>(() =>
     BARE_ROUTES.has(routeName.value) || signedOut.value
       ? 'bare'
-      : FOCUS_ROUTES.has(routeName.value)
-        ? 'focus'
-        : 'sidebar',
+      : 'sidebar',
   );
 
   const drawerOpen = View.state(false);
 
-  // The sidebar's deck list and due counts stay in sync with writes: creating, deleting or renaming decks in a page, or adding/removing cards,
-  // never changes the route, and refreshing only "when the page changes" would keep showing a stale list until the whole page is reloaded.
-  apiClient.onDataChanged = (kind) => {
-    if (authStore.value.authenticated) handleDataChanged(apiClient, kind);
-  };
-
-  // Changing page closes the drawer: links inside the drawer are handled by the global route proxy and do not trigger closing themselves.
-  // At the same time it refreshes the sidebar's per-deck due counts (throttled), so after reviewing or adding/removing decks the new numbers are there when you reach another page.
   View.watch(() => {
     void routeStore.value.path;
     drawerOpen.value = false;
-    if (authStore.value.authenticated) {
-      void refreshSidebarDecks(apiClient);
-    }
   });
   return () => (
     <>
@@ -169,11 +153,6 @@ const AppShell = View.component<ViewProps>(function AppShell(__input) {
                 </>
               ) : (
                 <>
-                  {layout.value === 'focus' ? (
-                    <div className="flex min-h-screen flex-col bg-background text-foreground">
-                      <main className="min-w-0 flex-1">{children.value()}</main>
-                    </div>
-                  ) : (
                     <div className="flex min-h-screen flex-col bg-background text-foreground">
                       <header className="flex h-14 items-center justify-between gap-3 px-4 sm:px-6">
                         <AppLogo />
@@ -202,7 +181,7 @@ const AppShell = View.component<ViewProps>(function AppShell(__input) {
                       <main className="min-w-0 flex-1">{children.value()}</main>
                       <footer className="py-6 text-center text-xs text-muted-foreground">
                         <a
-                          href="https://github.com/bestnite/engram"
+                          href="https://github.com/lrhtom/aIELTS_backend"
                           target="_blank"
                           rel="noreferrer noopener"
                           className="font-medium transition-colors hover:text-foreground"
@@ -217,7 +196,6 @@ const AppShell = View.component<ViewProps>(function AppShell(__input) {
                         ) : null}
                       </footer>
                     </div>
-                  )}
                 </>
               )}
             </>

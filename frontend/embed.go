@@ -1,4 +1,4 @@
-// Package frontend carries the embedding of the frontend Svelte SPA production build artifacts.
+// Package frontend carries the embedding of the frontend React SPA production build artifacts.
 package frontend
 
 import (

@@ -2,12 +2,6 @@ import * as View from '../../react/view';
 import type { Component } from '../../react/view';
 import {
   House,
-  CirclePlay,
-  ChartColumn,
-  Layers,
-  Image,
-  Upload,
-  SlidersHorizontal,
   Shield,
   Settings,
   PanelLeftClose,
@@ -20,14 +14,12 @@ import { authStore } from '../../auth';
 import { cn } from '../ui/utils';
 import AppLogo from './AppLogo';
 import UserMenu from './UserMenu';
-import { sidebarDecks } from './sidebar';
+import { homeFor } from '../../auth/portal';
 
 /**
  * App main navigation (sidebar). On desktop it is persistent on the left and can collapse into an icon-only rail; on mobile it goes into a drawer,
  * with AppShell deciding where it goes; this component only provides the content.
  *
- * Navigation items are grouped by purpose (study / content), and under the deck group the few decks with the most due cards are listed directly:
- * switching decks takes a single click without going back to the deck list first.
  */
 interface Props {
   collapsed?: boolean;
@@ -54,47 +46,8 @@ const AppSidebar = View.component<ViewProps>(function AppSidebar(__input) {
 
   const path = View.computed(() => routeStore.value.path);
   const isAdmin = View.computed(() => authStore.value.user?.role === 'admin');
-  const decks = View.computed(() => sidebarDecks.value.decks);
-  const totalDue = View.computed(() => sidebarDecks.value.totalDue);
-
-  // Current deck: /decks/:id and its subpages (settings, sharing, note editing) all count as this deck.
-  const currentDeckId = View.computed(() => {
-    const m = /^\/decks\/([^/]+)/.exec(path.value);
-    return m ? decodeURIComponent(m[1] ?? '') : null;
-  });
-  const currentDeckListed = View.computed(
-    () => currentDeckId.value !== null && decks.value.some((d) => d.id === currentDeckId.value),
-  );
-
   const studyItems = View.computed<NavItem[]>(() => [
-    { href: '/today', label: t.value('nav.today'), icon: House, active: path.value === '/today' },
-    {
-      href: '/review',
-      label: t.value('nav.review'),
-      icon: CirclePlay,
-      count: totalDue.value,
-      active: path.value.startsWith('/review'),
-    },
-    { href: '/stats', label: t.value('nav.stats'), icon: ChartColumn, active: path.value.startsWith('/stats') },
-  ]);
-
-  // "Decks" itself is highlighted only on the deck list page, or when the current deck is not listed below, so parent and child are never highlighted together.
-  const decksItem = View.computed<NavItem>(() => ({
-    href: '/decks',
-    label: t.value('nav.decks'),
-    icon: Layers,
-    active: path.value === '/decks' || (path.value.startsWith('/decks/') && !currentDeckListed.value),
-  }));
-
-  const libraryItems = View.computed<NavItem[]>(() => [
-    { href: '/media', label: t.value('nav.media'), icon: Image, active: path.value.startsWith('/media') },
-    { href: '/import', label: t.value('sidebar.import'), icon: Upload, active: path.value.startsWith('/import') },
-    {
-      href: '/presets',
-      label: t.value('nav.presets'),
-      icon: SlidersHorizontal,
-      active: path.value.startsWith('/presets'),
-    },
+    { href: homeFor(authStore.value.user), label: 'aIELTS', icon: House, active: false },
   ]);
 
   // The admin entry is only for admins (consistent with the server's admin authorization rule), so normal users do not walk into a 403.
@@ -183,53 +136,6 @@ const AppSidebar = View.component<ViewProps>(function AppSidebar(__input) {
           </div>
           {groupLabel(t.value('sidebar.group.study'))}
           {View.items(studyItems.value).map((item, __index) => (
-            <View.Fragment key={View.keyFor(item.href)}>{<>{navLink(item)}</>}</View.Fragment>
-          ))}
-          {groupLabel(t.value('sidebar.group.library'))}
-          {navLink(decksItem.value)}
-          {!collapsed.value && decks.value.length > 0 ? (
-            <div
-              data-testid="sidebar-decks"
-              className="ml-[1.0625rem] flex flex-col gap-0.5 border-l border-sidebar-border pl-2"
-            >
-              {View.items(decks.value).map((deck, __index) => (
-                <View.Fragment key={View.keyFor(deck.id)}>
-                  {(() => {
-                    const active = currentDeckId.value === deck.id;
-                    return (
-                      <a
-                        href={['/decks/', encodeURIComponent(deck.id)].join('')}
-                        aria-current={active ? 'page' : undefined}
-                        className={cn(
-                          'flex h-8 items-center gap-2 rounded-md px-2.5 text-[13px] transition-colors',
-                          active
-                            ? 'bg-selected font-medium text-foreground'
-                            : 'text-foreground/70 hover:bg-muted hover:text-foreground',
-                        )}
-                      >
-                        <span className="truncate">{deck.name}</span>
-                        {deck.due ? (
-                          <>
-                            <span aria-hidden="true" className="ml-auto text-xs tabular-nums text-muted-foreground">
-                              {deck.due}
-                            </span>
-                            <span className="sr-only">{t.value('sidebar.due_count', { count: deck.due })}</span>
-                          </>
-                        ) : null}
-                      </a>
-                    );
-                  })()}
-                </View.Fragment>
-              ))}
-              <a
-                href="/decks"
-                className="flex h-8 items-center rounded-md px-2.5 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-              >
-                {t.value('sidebar.all_decks')}
-              </a>
-            </div>
-          ) : null}
-          {View.items(libraryItems.value).map((item, __index) => (
             <View.Fragment key={View.keyFor(item.href)}>{<>{navLink(item)}</>}</View.Fragment>
           ))}
           <div className="min-h-6 flex-1" />

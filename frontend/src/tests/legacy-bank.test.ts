@@ -102,7 +102,7 @@ describe('migrated catalog', () => {
     const words = await loadBook();
     expect(new Set(words.map((word) => word.word.toLowerCase())).size).toBe(3629);
     expect(words.every((word) => word.meaningZh.trim())).toBe(true);
-    expect(STORE_PRODUCTS.map((p) => p.priceAmount)).toEqual([1, 9, 85, 800, 10000]);
+    expect(STORE_PRODUCTS.map((p) => p.priceAmount)).toEqual([1, 9, 85, 800, 10000, 50000]);
   });
 
   it('pairs each Part 2 cue with the corresponding Part 3 questions', async () => {

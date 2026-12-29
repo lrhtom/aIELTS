@@ -1,3 +1,7 @@
+import { writingFlow as f, writingLabel } from '../../../i18n/writingFlow';
+import { submissionPath, targetCount } from '../../../site/writingFlow';
+import WritingModel from './WritingModel';
+import { authStore } from '../../../auth';
 import * as View from '../../../react/view';
 import './WritingPortalFlow.css';
 import { onDestroy, tick } from '../../../react/view';
@@ -22,7 +26,6 @@ import { runAssessWorkflow } from '../../../site/workflows';
 import { writingText as w } from '../../../i18n/writing';
 import { writingPath } from '../../../site/bank';
 import {
-  assessEssay,
   createWritingDraft,
   generateDrill,
   reviewChat,
@@ -73,7 +76,7 @@ const WritingPortalFlow = View.component<ViewProps>(function WritingPortalFlow(_
   const wfMeta = View.state<WorkflowRunMeta | null>(null);
   const busy = View.state(false);
   const errorMsg = View.state('');
-  const controller = new AbortController();
+  let controller = new AbortController();
 
   onDestroy(() => controller.abort());
 
@@ -86,29 +89,16 @@ const WritingPortalFlow = View.component<ViewProps>(function WritingPortalFlow(_
     };
   }
 
-  const t1Cards = View.computed<{ id: WritingTask1Type; label: string; desc: string }[]>(() => [
-    { id: 'line', label: 'Line Chart', desc: 'Trends over time' },
-    { id: 'bar', label: 'Bar Chart', desc: 'Category comparisons' },
-    { id: 'pie', label: 'Pie Chart', desc: 'Proportions & shares' },
-    { id: 'horizontal', label: 'Horizontal Bar', desc: 'Ranked comparisons' },
-    { id: 'table', label: 'Table', desc: 'Numeric summary table' },
-    { id: 'mixed', label: w.value.mixed, desc: w.value.mixedHint },
-    { id: 'map', label: 'Map', desc: 'Before / after layout' },
-    { id: 'flowchart', label: 'Flowchart', desc: 'Process stages' },
-    { id: 'random', label: 'Random', desc: 'Draw one Task 1 type' },
-  ]);
-  const t2Main: { id: WritingTask2Type; label: string; desc: string }[] = [
-    { id: 'opinion', label: 'Opinion Essay', desc: 'Agree, discuss, or advantages' },
-    { id: 'report', label: 'Two-part / Report', desc: 'Causes & solutions' },
-    { id: 'mixed', label: 'Mixed Essay', desc: 'Opinion + explanation' },
-    { id: 'innovation', label: 'Innovation', desc: 'Open scenario prompt' },
-    { id: 'random', label: 'Random', desc: 'Draw one Task 2 type' },
-  ];
-  const opinionSubs: { id: WritingTask2Type; label: string }[] = [
-    { id: 'opinion_agree', label: 'Agree or Disagree' },
-    { id: 'opinion_discuss', label: 'Discuss Both Views' },
-    { id: 'opinion_advantages', label: 'Advantages vs Disadvantages' },
-  ];
+  const t1Cards = View.computed(() => (['line', 'bar', 'pie', 'horizontal', 'table', 'mixed', 'map', 'flowchart', 'random'] as const)
+    .map((id) => ({ id, label: writingLabel(id), desc: id === 'mixed' ? w.value.mixedHint : id === 'random' ? s.value.tabTask1 : id.toUpperCase() })));
+  const t2Main = View.computed(() => (['opinion', 'report', 'mixed', 'innovation', 'random'] as const)
+    .map((id) => ({ id, label: writingLabel(id === 'mixed' ? 'mixedEssay' : id), desc: id === 'random' ? s.value.tabTask2 : id.toUpperCase() })));
+  const opinionSubs = View.computed(() => [
+    { id: 'opinion_agree', label: f.value.opinion_agree, desc: f.value.agree, hint: 'Agree or disagree' },
+    { id: 'opinion_discuss', label: f.value.opinion_discuss, desc: f.value.discuss, hint: 'Discuss both views' },
+    { id: 'opinion_advantages', label: f.value.opinion_advantages, desc: f.value.advantages, hint: 'Advantages and disadvantages' },
+    { id: 'opinion', label: f.value.random, desc: f.value.draw, hint: 'Random opinion question' },
+  ] as const);
 
   const activeDraft = View.computed(() => {
     const id = query.value.bankId ?? query.value.id;
@@ -156,13 +146,12 @@ const WritingPortalFlow = View.component<ViewProps>(function WritingPortalFlow(_
     navigate('/writing/chat?id=' + id);
   }
 
-  const words = View.computed(() => {
-    if (!chat.value) return [];
-    const body = chat.value.response.toLowerCase();
-    return (chat.value.chatVocabulary ?? [])
-      .filter((word) => word.toLowerCase().includes(wordSearch.value.trim().toLowerCase()))
-      .map((word) => ({ word, count: body.split(word.toLowerCase()).length - 1 }));
-  });
+  const wordUsage = View.computed(() => (chat.value?.chatVocabulary ?? []).map((word) => ({
+    word, count: targetCount(chat.value?.response ?? '', word),
+  })));
+  const words = View.computed(() => wordUsage.value.filter(({ word }) =>
+    word.toLowerCase().includes(wordSearch.value.trim().toLowerCase()),
+  ));
 
   async function reviewPoint(summarize = false) {
     const current = chat.value;
@@ -173,6 +162,7 @@ const WritingPortalFlow = View.component<ViewProps>(function WritingPortalFlow(_
       chatInput.value = '';
       chatImage.value = '';
       current.chatSummary = '';
+      current.submittedAt = null;
       current.response = turns
         .filter((t) => t.role === 'user')
         .map((t) => t.text)
@@ -187,7 +177,10 @@ const WritingPortalFlow = View.component<ViewProps>(function WritingPortalFlow(_
       const result = await reviewChat(current, summarize, settings());
       if (controller.signal.aborted || current !== chat.value) return;
       if (result.ok && result.data) {
-        if (summarize) current.chatSummary = result.data;
+        if (summarize) {
+          current.chatSummary = result.data;
+          current.submittedAt = Date.now();
+        }
         else turns.push({ role: 'tutor', text: result.data });
         current.updatedAt = Date.now();
       } else {
@@ -203,6 +196,7 @@ const WritingPortalFlow = View.component<ViewProps>(function WritingPortalFlow(_
   async function startTask(task: Parameters<typeof createWritingDraft>[0]) {
     if (busy.value) return;
     const origin = path.value;
+    controller = new AbortController();
     busy.value = true;
     wfMeta.value = null;
     errorMsg.value = '';
@@ -232,13 +226,41 @@ const WritingPortalFlow = View.component<ViewProps>(function WritingPortalFlow(_
   const drill = View.computed(() => (activeDraft.value?.taskKind === 'opinion_drill' ? activeDraft.value : null));
   const drillAnswers = View.computed(() => drill.value?.drillAnswers ?? []);
   const drillStep = View.computed(() => drillAnswers.value.length);
+  const drillKey = 'aielts:writing:drill:' + (authStore.value.user?.id ?? 'guest');
+  const recoverable = View.state(false);
+  function recoverDrill(apply: boolean) {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(drillKey) ?? 'null');
+      if (!saved || !Number.isInteger(saved.count) || saved.count < 1 || saved.count > 10
+        || typeof saved.instructions !== 'string' || !Array.isArray(saved.topics)
+        || !saved.topics.every((entry: unknown) => typeof entry === 'string' && topics.includes(entry))) return;
+      recoverable.value = true;
+      if (!apply) return;
+      questionCount.value = saved.count;
+      categories.value = saved.topics;
+      sample.value = !!saved.sample;
+      instructions.value = saved.instructions;
+    } catch {
+      recoverable.value = false;
+    }
+  }
+  View.onMount(() => recoverDrill(node.value === 'drill_generating'));
 
   async function startDrill() {
     if (busy.value || !Number.isInteger(questionCount.value) || questionCount.value < 1 || questionCount.value > 10)
       return;
     const id = crypto.randomUUID();
     const origin = path.value;
+    controller = new AbortController();
     const topic = categories.value.join(', ') || 'all';
+    try {
+      sessionStorage.setItem(drillKey, JSON.stringify({
+        count: questionCount.value, topics: categories.value, instructions: instructions.value, sample: sample.value,
+      }));
+      recoverable.value = true;
+    } catch {
+      // The workflow can still run when tab storage is disabled.
+    }
     busy.value = true;
     errorMsg.value = '';
     wfMeta.value = null;
@@ -256,7 +278,7 @@ const WritingPortalFlow = View.component<ViewProps>(function WritingPortalFlow(_
         taskKind: 'opinion_drill',
         subType: 'opinion_drill',
         topic,
-        prompt: 'Opinion Drill · ' + topic,
+        prompt: f.value.drill + ' · ' + (categories.value.map(writingLabel).join(', ') || f.value.all),
         drillQuestions: questions,
         drillAnswers: [],
         response: '',
@@ -266,7 +288,11 @@ const WritingPortalFlow = View.component<ViewProps>(function WritingPortalFlow(_
         source: sample.value ? 'local' : 'workflow',
       });
       await tick();
-      if (!controller.signal.aborted) navigate('/writing/task2/opinion-drill/doing?id=' + id);
+      if (!controller.signal.aborted) {
+        try { sessionStorage.removeItem(drillKey); } catch { /* Storage may be unavailable. */ }
+        recoverable.value = false;
+        navigate('/writing/task2/opinion-drill/doing?id=' + id);
+      }
     } catch {
       if (!controller.signal.aborted) errorMsg.value = w.value.error;
     } finally {
@@ -316,24 +342,14 @@ const WritingPortalFlow = View.component<ViewProps>(function WritingPortalFlow(_
     return navigate(node.value === 'chart_doing' ? '/writing/task1' : '/writing/task2');
   }
 
-  async function submitToCorrection() {
+  async function submitEssay() {
     const draft = activeDraft.value;
     if (!draft || !draft.response.trim() || busy.value || processing.value) return;
-    busy.value = true;
-    errorMsg.value = '';
-    try {
-      const res = await assessEssay(draft, settings());
-      if (controller.signal.aborted || draft !== activeDraft.value) return;
-      if (!res.ok || !res.data) throw new Error('Assessment unavailable');
-      draft.feedback = res.data;
-      draft.submittedAt = Date.now();
-      await tick();
-      if (!controller.signal.aborted) navigate(correctionLink.value);
-    } catch {
-      if (!controller.signal.aborted) errorMsg.value = w.value.error;
-    } finally {
-      busy.value = false;
-    }
+    draft.submittedAt = Date.now();
+    draft.updatedAt = draft.submittedAt;
+    const next = submissionPath(draft, !!query.value.bankId, query.value.mockId);
+    await tick();
+    if (draft === activeDraft.value) navigate(next);
   }
 
   async function reviewDrill() {
@@ -411,7 +427,9 @@ const WritingPortalFlow = View.component<ViewProps>(function WritingPortalFlow(_
               instructions.value = __next;
             }}
           />
+          {!sample.value && <WritingModel ext={ext.value} />}
           <WorkflowPipelineBar meta={wfMeta.value} />
+          {busy.value && <button className="site-btn sm" onClick={() => controller.abort()}>{f.value.cancel}</button>}
           {errorMsg.value ? (
             <p role="alert" className={View.classes('site-alert error', 'view-writingportalflow')}>
               {errorMsg.value}
@@ -446,33 +464,33 @@ const WritingPortalFlow = View.component<ViewProps>(function WritingPortalFlow(_
               <div className={View.classes('site-grid-3', 'view-writingportalflow')}>
                 <a href="/writing/task1" className={View.classes('entry-card', 'view-writingportalflow')}>
                   <BarChart3 size={20} className="blue-ic" />
-                  <strong className="view-writingportalflow">{'Task 1 · Visuals'}</strong>
-                  <small className="view-writingportalflow">{'Charts, maps, flowcharts & tables'}</small>
+                  <strong className="view-writingportalflow">{s.value.tabTask1}</strong>
+                  <small className="view-writingportalflow">{f.value.task1}</small>
                 </a>
                 <a href="/writing/task2" className={View.classes('entry-card', 'view-writingportalflow')}>
                   <PenLine size={20} className="blue-ic" />
-                  <strong className="view-writingportalflow">{'Task 2 · Essays'}</strong>
-                  <small className="view-writingportalflow">{'Opinion, report, mixed & innovation'}</small>
+                  <strong className="view-writingportalflow">{s.value.tabTask2}</strong>
+                  <small className="view-writingportalflow">{f.value.task2}</small>
                 </a>
                 <a href="/writing/full" className={View.classes('entry-card', 'view-writingportalflow')}>
                   <BookOpen size={20} className="blue-ic" />
                   <strong className="view-writingportalflow">{s.value.tabFullSet}</strong>
-                  <small className="view-writingportalflow">{'Task 1 + Task 2 paired hub'}</small>
+                  <small className="view-writingportalflow">{f.value.fullDesc}</small>
                 </a>
                 <a href="/writing/task2/opinion-drill" className={View.classes('entry-card', 'view-writingportalflow')}>
                   <Lightbulb size={20} className="blue-ic" />
-                  <strong className="view-writingportalflow">{'Opinion Drill'}</strong>
-                  <small className="view-writingportalflow">{'Step-by-step argument practice'}</small>
+                  <strong className="view-writingportalflow">{f.value.drill}</strong>
+                  <small className="view-writingportalflow">{f.value.drillDesc}</small>
                 </a>
                 <a href="/writing/chat-config" className={View.classes('entry-card', 'view-writingportalflow')}>
                   <MessageSquare size={20} className="blue-ic" />
                   <strong className="view-writingportalflow">{s.value.tabChat}</strong>
-                  <small className="view-writingportalflow">{'Interactive argument drafting'}</small>
+                  <small className="view-writingportalflow">{f.value.chatDesc}</small>
                 </a>
                 <a href="/writing/ai-teachers" className={View.classes('entry-card', 'view-writingportalflow')}>
                   <Bot size={20} className="blue-ic" />
                   <strong className="view-writingportalflow">{s.value.tabLessons}</strong>
-                  <small className="view-writingportalflow">{'Correction, lessons & records'}</small>
+                  <small className="view-writingportalflow">{f.value.teacherDesc}</small>
                 </a>
               </div>
             </>
@@ -547,7 +565,7 @@ const WritingPortalFlow = View.component<ViewProps>(function WritingPortalFlow(_
                         className={View.classes('site-grid-3', 'view-writingportalflow')}
                         style={View.style('margin-bottom:14px;')}
                       >
-                        {View.items(t2Main).map((c, __index) => (
+                        {View.items(t2Main.value).map((c, __index) => (
                           <View.Fragment key={View.keyFor(__index)}>
                             {
                               <button
@@ -582,7 +600,7 @@ const WritingPortalFlow = View.component<ViewProps>(function WritingPortalFlow(_
                                   'view-writingportalflow',
                                 )}
                               >
-                                {tp}
+                                {writingLabel(tp)}
                               </button>
                             }
                           </View.Fragment>
@@ -621,7 +639,7 @@ const WritingPortalFlow = View.component<ViewProps>(function WritingPortalFlow(_
                           </div>
                           {generation()}
                           <div className={View.classes('site-grid-3', 'view-writingportalflow')}>
-                            {View.items(opinionSubs).map((sub, __index) => (
+                            {View.items(opinionSubs.value).map((sub, __index) => (
                               <View.Fragment key={View.keyFor(__index)}>
                                 {
                                   <button
@@ -631,7 +649,7 @@ const WritingPortalFlow = View.component<ViewProps>(function WritingPortalFlow(_
                                   >
                                     <strong className="view-writingportalflow">{sub.label}</strong>
                                     <small className="view-writingportalflow">
-                                      {query.value.topic ?? selectedTopic.value}
+                                      {sub.hint} · {writingLabel(query.value.topic ?? selectedTopic.value)}<br />{sub.desc}
                                     </small>
                                   </button>
                                 }
@@ -657,7 +675,7 @@ const WritingPortalFlow = View.component<ViewProps>(function WritingPortalFlow(_
                                     {node.value === 'chart_doing' ? 'Task 1' : 'Task 2'}
                                   </h1>
                                 </div>
-                                {visibleActiveDraft ? (
+                                {visibleActiveDraft?.feedback ? (
                                   <a
                                     href={correctionLink.value}
                                     className={View.classes('site-btn sm', 'view-writingportalflow')}
@@ -765,11 +783,11 @@ const WritingPortalFlow = View.component<ViewProps>(function WritingPortalFlow(_
                                       </span>
                                       <button
                                         disabled={busy.value || processing.value || !visibleActiveDraft.response.trim()}
-                                        onClick={submitToCorrection}
+                                        onClick={submitEssay}
                                         className={View.classes('site-btn primary', 'view-writingportalflow')}
                                       >
                                         <WandSparkles size={15} />
-                                        {s.value.submitToCorrection}
+                                        {f.value.submit}
                                       </button>
                                     </div>
                                   </div>
@@ -795,7 +813,7 @@ const WritingPortalFlow = View.component<ViewProps>(function WritingPortalFlow(_
                                         {s.value.writing}
                                       </a>
                                       <h1 className="view-writingportalflow">
-                                        {'Opinion Drill · '}
+                                        {f.value.drill} ·
                                         {s.value.configPanel}
                                       </h1>
                                     </div>
@@ -844,7 +862,7 @@ const WritingPortalFlow = View.component<ViewProps>(function WritingPortalFlow(_
                                                   'view-writingportalflow',
                                                 )}
                                               >
-                                                {topic}
+                                                {writingLabel(topic)}
                                               </button>
                                             }
                                           </View.Fragment>
@@ -865,6 +883,10 @@ const WritingPortalFlow = View.component<ViewProps>(function WritingPortalFlow(_
                                       {s.value.startOpinionDrill}
                                       <ArrowRight size={15} />
                                     </button>
+                                    {busy.value && <p role="status">{f.value.waiting} · {questionCount.value}</p>}
+                                    {recoverable.value && !busy.value && (
+                                      <button className="site-btn" onClick={() => recoverDrill(true)}>{f.value.retryDrill}</button>
+                                    )}
                                   </div>
                                 </>
                               ) : (
@@ -881,19 +903,16 @@ const WritingPortalFlow = View.component<ViewProps>(function WritingPortalFlow(_
                                           <div className={View.classes('site-head', 'view-writingportalflow')}>
                                             <div className="view-writingportalflow">
                                               <a
-                                                href={
-                                                  query.value.bankId
-                                                    ? '/practice/ai/bank?skill=writing'
-                                                    : '/writing/task2/opinion-drill'
-                                                }
+                                                href={query.value.from === 'records' ? '/writing/ai-teachers/records' :
+                                                  query.value.bankId ? '/practice/ai/bank?skill=writing' : '/writing/task2/opinion-drill'}
                                                 className={View.classes('site-btn sm', 'view-writingportalflow')}
                                                 style={View.style('margin-bottom:8px;')}
                                               >
                                                 <ArrowLeft size={14} />
-                                                {query.value.bankId ? s.value.backToBank : s.value.backToSetup}
+                                                {query.value.from === 'records' ? s.value.writingRecordsTitle : query.value.bankId ? s.value.backToBank : s.value.backToSetup}
                                               </a>
                                               <h1 className="view-writingportalflow">
-                                                {'Opinion Drill · '}
+                                                {f.value.drill} ·
                                                 {Math.min(drillStep.value + 1, qs.length)}
                                                 {' / '}
                                                 {qs.length}
@@ -904,6 +923,7 @@ const WritingPortalFlow = View.component<ViewProps>(function WritingPortalFlow(_
                                             className={View.classes('site-panel', 'view-writingportalflow')}
                                             style={View.style('display:grid;gap:12px;')}
                                           >
+                                            <progress max={qs.length} value={drillStep.value} aria-label={f.value.drill} style={{ width: '100%' }} />
                                             {drillStep.value < qs.length ? (
                                               <>
                                                 <p
@@ -1129,6 +1149,7 @@ const WritingPortalFlow = View.component<ViewProps>(function WritingPortalFlow(_
                                                     }}
                                                   />
                                                 </label>
+                                                <WritingModel ext={ext.value} />
                                                 <button
                                                   disabled={!chatTopic.value.trim()}
                                                   onClick={startChat}
@@ -1146,7 +1167,7 @@ const WritingPortalFlow = View.component<ViewProps>(function WritingPortalFlow(_
                                                   <div className={View.classes('site-head', 'view-writingportalflow')}>
                                                     <div className="view-writingportalflow">
                                                       <a
-                                                        href="/writing/chat-config"
+                                                        href={query.value.from === 'records' ? '/writing/ai-teachers/records' : query.value.bankId ? '/practice/ai/bank?skill=writing' : '/writing/chat-config'}
                                                         className={View.classes(
                                                           'site-btn sm',
                                                           'view-writingportalflow',
@@ -1154,7 +1175,7 @@ const WritingPortalFlow = View.component<ViewProps>(function WritingPortalFlow(_
                                                         style={View.style('margin-bottom:8px;')}
                                                       >
                                                         <ArrowLeft size={14} />
-                                                        {s.value.backToSetup}
+                                                        {query.value.from === 'records' ? s.value.writingRecordsTitle : query.value.bankId ? s.value.backToBank : s.value.backToSetup}
                                                       </a>
                                                       <h1 className="view-writingportalflow">{s.value.tabChat}</h1>
                                                     </div>
@@ -1171,6 +1192,7 @@ const WritingPortalFlow = View.component<ViewProps>(function WritingPortalFlow(_
                                                       </strong>
                                                       {visibleChat.chatVocabulary?.length ? (
                                                         <>
+                                                          <strong>{f.value.used} · {wordUsage.value.filter((entry) => entry.count > 0).length} / {wordUsage.value.length}</strong>
                                                           <label
                                                             className={View.classes(
                                                               'site-field',
@@ -1254,7 +1276,7 @@ const WritingPortalFlow = View.component<ViewProps>(function WritingPortalFlow(_
                                                               ) ? (
                                                                 <img
                                                                   src={turn.imageBase64}
-                                                                  alt={s.value.uploadRefImage}
+                                                                  alt={f.value.image}
                                                                   className="view-writingportalflow"
                                                                   style={View.style('max-width:100%;max-height:320px;')}
                                                                 />
@@ -1358,6 +1380,7 @@ const WritingPortalFlow = View.component<ViewProps>(function WritingPortalFlow(_
                                                             if (!confirm(s.value.confirmDelete)) return;
                                                             visibleChat.chatTurns = [];
                                                             visibleChat.chatSummary = '';
+                                                            visibleChat.submittedAt = null;
                                                             visibleChat.response = '';
                                                             visibleChat.updatedAt = Date.now();
                                                             wfMeta.value = null;

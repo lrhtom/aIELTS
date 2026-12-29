@@ -1,3 +1,4 @@
+import { profileImage } from '../site/ProfileControls';
 import * as View from '../../react/view';
 import './SidebarAccountBar.css';
 import { Coins, ShieldCheck } from 'lucide-react';
@@ -6,6 +7,7 @@ import { localeStore } from '../../i18n';
 type ViewProps = {
   role?: 'student' | 'teacher' | 'admin';
   displayName?: string;
+  avatar?: string;
   balance?: number;
   showBalance?: boolean;
   profileHref?: string;
@@ -13,6 +15,7 @@ type ViewProps = {
 };
 const SidebarAccountBar = View.component<ViewProps>(function SidebarAccountBar(__input) {
   const role = View.prop(__input, 'role', () => 'student' as const);
+  const avatar = View.prop(__input,'avatar');
   const displayName = View.prop(__input, 'displayName', () => '' as const);
   const balance = View.prop(__input, 'balance', () => 0);
   const showBalance = View.prop(__input, 'showBalance', () => true);
@@ -64,7 +67,7 @@ const SidebarAccountBar = View.component<ViewProps>(function SidebarAccountBar(_
             'view-sidebaraccountbar',
           )}
         >
-          {initials.value}
+          {profileImage(avatar.value) ? <img alt="" src={profileImage(avatar.value)} style={{width:'100%',height:'100%',objectFit:'cover',borderRadius:'inherit'}}/> : initials.value}
         </span>
         <span className={View.classes('user-name', 'view-sidebaraccountbar')}>{name.value}</span>
       </a>

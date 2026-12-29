@@ -8,7 +8,7 @@ import (
 //
 // These are the logged-in user's own pages, and the routes are not under /admin/*: any logged-in user can change their own
 // display name, UI language, timezone, review day cutoff and password. The SSR page layer is gone: /settings, /settings/security,
-// /settings/email and /settings/keys only serve the SPA app shell, and all reads and writes go through the /api/v1 JSON endpoints.
+// /settings/email only serve the SPA app shell, and all reads and writes go through the /api/v1 JSON endpoints.
 // Skips when the dependencies are not wired, so M0-stage tests can still construct a Server.
 func (s *Server) registerSettingsRoutes(router *gin.Engine) {
 	if s.sessions == nil || s.users == nil || s.accounts == nil {
@@ -18,8 +18,6 @@ func (s *Server) registerSettingsRoutes(router *gin.Engine) {
 	// Security: password change and two-step verification share one page; the password goes through /api/v1/settings/password, two-step verification through
 	// /api/v1/settings/totp* (totp_api.go). The page itself uses the same criterion as /settings: logged in only.
 	router.GET("/settings/security", s.settingsRoute)
-	// Per-user API key management: the routes and handlers are in keys.go.
-	router.GET("/settings/keys", s.keysRoute)
 }
 
 // settingsRoute serves GET /settings: it only serves the SPA app shell,

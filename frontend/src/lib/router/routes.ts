@@ -1,37 +1,21 @@
+import WebsiteView from '../views/WebsiteView';
+import PracticeView from '../views/PracticeView';
 import type { RouteDefinition } from './types';
-import HomeView from '../views/HomeView';
 import TeacherView from '../views/TeacherView';
 import TeacherPortalView from '../views/TeacherPortalView';
 import AdminPortalView from '../views/AdminPortalView';
-import WebsiteView from '../views/WebsiteView';
-import PracticeView from '../views/PracticeView';
 import { links, EXTRA_SITE_ALIASES, isPracticePage } from '../site/navigation';
-import DecksView from '../views/DecksView';
-import DeckDetailView from '../views/DeckDetailView';
-import DeckPreviewView from '../views/DeckPreviewView';
-import StatsView from '../views/StatsView';
-import MediaView from '../views/MediaView';
 import SettingsView from '../views/SettingsView';
-import APIKeysView from '../views/APIKeysView';
 import LoginView from '../views/LoginView';
 import TOTPLoginView from '../views/TOTPLoginView';
 import RegisterView from '../views/RegisterView';
 import SetupView from '../views/SetupView';
-import ReviewView from '../views/ReviewView';
-import NoteEditView from '../views/NoteEditView';
-import ImportView from '../views/ImportView';
-import DeckSharingView from '../views/DeckSharingView';
-import DeckSettingsView from '../views/DeckSettingsView';
-import NoteTypesView from '../views/NoteTypesView';
-import NoteTypeHelpView from '../views/NoteTypeHelpView';
 import SecurityView from '../views/SecurityView';
-import PresetsView from '../views/PresetsView';
 import AdminIndexView from '../views/admin/AdminIndexView';
 import AdminHealthView from '../views/admin/AdminHealthView';
 import AdminAuditView from '../views/admin/AdminAuditView';
 import AdminUsersView from '../views/admin/AdminUsersView';
 import AdminRegistrationView from '../views/admin/AdminRegistrationView';
-import AdminAPIKeysView from '../views/admin/AdminAPIKeysView';
 import AdminSettingsView from '../views/admin/AdminSettingsView';
 import AdminSMTPView from '../views/admin/AdminSMTPView';
 import AdminOIDCView from '../views/admin/AdminOIDCView';
@@ -72,118 +56,9 @@ export const routes: RouteDefinition[] = [
     component: AdminPortalView as unknown as RouteDefinition['component'],
   })),
   {
-    path: '/import',
-    name: 'import',
-    component: ImportView as unknown as RouteDefinition['component'],
-  },
-  {
-    path: '/today',
-    name: 'today',
-    component: HomeView as unknown as RouteDefinition['component'],
-  },
-  {
-    path: '/decks',
-    name: 'decks',
-    component: DecksView as unknown as RouteDefinition['component'],
-  },
-  {
-    path: '/decks/:id/sharing',
-    name: 'deck-sharing',
-    component: DeckSharingView as unknown as RouteDefinition['component'],
-  },
-  {
-    // Deck daily limit settings (canonical path). The server's GET /decks/:id/settings has already switched to
-    // the app shell (the owner gate is still on the server); reads and writes go through /api/v1/decks/:id/settings.
-    path: '/decks/:id/settings',
-    name: 'deck-settings',
-    component: DeckSettingsView as unknown as RouteDefinition['component'],
-  },
-  {
-    // Help for the deck's note type page: concepts, template syntax and worked examples. The content is static and lives in
-    // the translation catalog; the deck id only decides where the back link leads.
-    path: '/decks/:id/note-types/help',
-    name: 'deck-note-type-help',
-    component: NoteTypeHelpView as unknown as RouteDefinition['component'],
-  },
-  {
-    // Deck note type management. There is no dedicated server page; the server's NoRoute fallback returns the app shell.
-    path: '/decks/:id/note-types',
-    name: 'deck-note-types',
-    component: NoteTypesView as unknown as RouteDefinition['component'],
-  },
-  {
-    // Deck content preview: every card of the deck with both rendered faces. The server serves the
-    // shell after the reader-role check; the cards come from /api/v1/decks/:id/preview/cards.
-    path: '/decks/:id/preview',
-    name: 'deck-preview',
-    component: DeckPreviewView as unknown as RouteDefinition['component'],
-  },
-  {
-    path: '/decks/:id',
-    name: 'deck-detail',
-    component: DeckDetailView as unknown as RouteDefinition['component'],
-  },
-  {
-    path: '/decks/:id/notes',
-    name: 'deck-notes',
-    component: DeckDetailView as unknown as RouteDefinition['component'],
-  },
-  {
-    path: '/decks/:id/notes/:noteId/edit',
-    name: 'note-edit',
-    component: NoteEditView as unknown as RouteDefinition['component'],
-  },
-  {
-    // Canonical address for creating a card. It shares the same editor implementation as editing (NoteEditView):
-    // no noteId in the address means create mode, and on success it always navigates back to /decks/:id.
-    path: '/decks/:id/notes/new',
-    name: 'note-create',
-    component: NoteEditView as unknown as RouteDefinition['component'],
-  },
-  {
-    // Legacy SSR edit address (canonical route): the server's GET /decks/:id/notes/:nid now returns
-    // the app shell, so the client must handle this exact URL, otherwise old links and reloads land on the 404 view.
-    // The param is named noteId, matching $routeStore.params.noteId read by NoteEditView.
-    path: '/decks/:id/notes/:noteId',
-    name: 'note-edit-nid',
-    component: NoteEditView as unknown as RouteDefinition['component'],
-  },
-  {
-    // Legacy SSR create address: the server's GET /decks/:id/new-note returns the app shell; the client handles that exact URL.
-    // It likewise points at the shared editor (create mode).
-    path: '/decks/:id/new-note',
-    name: 'note-create-legacy',
-    component: NoteEditView as unknown as RouteDefinition['component'],
-  },
-  {
-    // Canonical route of the review page. The server's GET /review has switched to the SPA app shell,
-    // so the client must handle this exact URL, otherwise the home page's "start review" link and reloads land on the 404 view.
-    path: '/review',
-    name: 'review',
-    component: ReviewView as unknown as RouteDefinition['component'],
-  },
-  {
-    path: '/stats',
-    name: 'stats',
-    component: StatsView as unknown as RouteDefinition['component'],
-  },
-  {
-    // Global media browser: every medium the signed-in user may read, with deck/class/state/name filters.
-    // The server has no GET /media page route; NoRoute falls back to the app shell for it, while /media/<sha256>
-    // stays the media proxy, so this path and the media URL space do not collide.
-    path: '/media',
-    name: 'media',
-    component: MediaView as unknown as RouteDefinition['component'],
-  },
-  {
     path: '/settings',
     name: 'settings',
     component: SettingsView as unknown as RouteDefinition['component'],
-  },
-  {
-    path: '/settings/keys',
-    name: 'settings-keys',
-    component: APIKeysView as unknown as RouteDefinition['component'],
   },
   {
     // Security: password change and two-factor auth. The server's GET /settings/security returns the app shell,
@@ -218,13 +93,6 @@ export const routes: RouteDefinition[] = [
     component: SetupView as unknown as RouteDefinition['component'],
   },
   {
-    // Scheduling presets page (canonical path). The server's GET /presets has switched to the app shell,
-    // reads and writes go through the /api/v1/presets* session JSON endpoints.
-    path: '/presets',
-    name: 'presets',
-    component: PresetsView as unknown as RouteDefinition['component'],
-  },
-  {
     // Admin panel entry. The server's GET /admin has switched to the app shell (requireAdmin runs before the shell);
     // there is no overview page, so the frontend switches straight to user management.
     path: '/admin',
@@ -254,12 +122,6 @@ export const routes: RouteDefinition[] = [
     path: '/admin/registration',
     name: 'admin-registration',
     component: AdminRegistrationView as unknown as RouteDefinition['component'],
-  },
-  {
-    // API key overview. The server's GET /admin/api-keys has switched to the app shell; reads and writes go through /api/v1/admin/api-keys*.
-    path: '/admin/api-keys',
-    name: 'admin-api-keys',
-    component: AdminAPIKeysView as unknown as RouteDefinition['component'],
   },
   {
     // System settings. The server's GET /admin/settings has switched to the app shell; reads and writes go through /api/v1/admin/settings.

@@ -47,8 +47,9 @@ describe('Zero third-party runtime network dependencies', () => {
 
     const files = fs.readdirSync(assetsDir);
     for (const file of files) {
-      const content = fs.readFileSync(path.join(assetsDir, file), 'utf-8');
-      expect(content).not.toMatch(/https?:\/\/(?:cdn|cdnjs|unpkg|fonts\.googleapis|ajax\.googleapis)/i);
+      if (!/\.(?:js|mjs|css|html)$/i.test(file)) continue;
+      const content = fs.readFileSync(path.join(assetsDir, file), 'latin1');
+      expect(/https?:\/\/(?:cdn|cdnjs|unpkg|fonts\.googleapis|ajax\.googleapis)/i.test(content),file).toBe(false);
     }
-  });
+  }, 30000);
 });

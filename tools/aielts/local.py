@@ -111,6 +111,11 @@ def load_model_settings(env, path):
     for line in path.read_text(encoding="utf-8-sig").splitlines():
         name, sep, value = line.partition("=")
         name = name.strip()
+        if sep and name in ("AIELTS_BRAVE_SEARCH_KEY", "AIELTS_TUTOR_DAILY_TOKENS"):
+            value = value.strip().strip(chr(34) + chr(39))
+            if value:
+                env.setdefault(name, value)
+            continue
         if not sep or (name != "AIELTS_AGENT_STREAM" and (name not in fields or external_provider)):
             continue
         value = value.strip()

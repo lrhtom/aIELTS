@@ -4,8 +4,14 @@
   gap: 16px;
   align-items: start;
 }
-.tools.view-readingmodule {
-  margin-left: auto;
+.exam-toolbar.view-readingmodule {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+}
+.exam-toolbar.view-readingmodule > button { justify-self: end; }
+@media (max-width: 720px) {
+  .exam-toolbar.view-readingmodule { display: flex; justify-content: space-between; gap: 6px; }
+  .width-slider.view-readingmodule { display: none; }
 }
 .tools.view-readingmodule button[aria-pressed='true']:where(.view-readingmodule) {
   background: #edf4ff;
@@ -34,13 +40,13 @@
     grid-template-columns: minmax(0, var(--text-width)) minmax(0, var(--question-width));
   }
   .site-page.view-readingmodule .split-view.with-words:where(.view-readingmodule) {
-    grid-template-columns: minmax(170px, 19%) minmax(0, var(--text-width)) minmax(0, var(--question-width));
+    grid-template-columns: minmax(170px, var(--dictionary-width)) minmax(0, var(--text-width)) minmax(0, var(--question-width));
   }
   .site-page.view-readingmodule .split-view.without-questions:where(.view-readingmodule) {
     grid-template-columns: minmax(0, 1fr);
   }
   .site-page.view-readingmodule .split-view.with-words.without-questions:where(.view-readingmodule) {
-    grid-template-columns: minmax(175px, 22%) minmax(0, 1fr);
+    grid-template-columns: minmax(175px, var(--dictionary-width)) minmax(0, 1fr);
   }
 }
 .passage-pane.view-readingmodule {

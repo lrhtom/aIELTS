@@ -10,7 +10,6 @@ import { cn } from '../ui/utils';
 import { menuClasses } from '../ui/variants';
 import { switchLocale } from '../language-switch';
 import { toast } from '../ui/toast';
-import { resetSidebarDecks } from './sidebar';
 
 /**
  * Account menu at the bottom of the sidebar: shows the current user and collects theme, language and logout - all low-frequency actions,
@@ -46,7 +45,6 @@ const UserMenu = View.component<ViewProps>(function UserMenu(__input) {
   async function handleLogout(): Promise<void> {
     try {
       await logout();
-      resetSidebarDecks();
       navigate('/login');
     } catch {
       // The error is already written into authStore; the shell decides how to present it.

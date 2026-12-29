@@ -6,7 +6,7 @@
 - id: signup.code.body
   translation: "Your aIELTS registration code is {{.code}}. It expires in 10 minutes. Never share this code."
 - id: app.name
-  translation: "Engram"
+  translation: "aIELTS"
 # M2-7 card list and editor pages.
 - id: cardtype.basic
   translation: "Basic"

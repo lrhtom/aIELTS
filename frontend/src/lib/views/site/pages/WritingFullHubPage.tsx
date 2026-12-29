@@ -1,3 +1,8 @@
+import {studentData} from '../../../site/student';
+import { writingFlow as f, writingLabel } from '../../../i18n/writingFlow';
+import { fullDraft, submissionPath, type FullConfig, type FullPart } from '../../../site/writingFlow';
+import { writingPath } from '../../../site/bank';
+import WritingModel from './WritingModel';
 import * as View from '../../../react/view';
 import { onDestroy, tick } from '../../../react/view';
 import { ArrowLeft, CirclePlay, FileCheck2, Plus } from 'lucide-react';
@@ -22,73 +27,137 @@ const WritingFullHubPage = View.component<ViewProps>(function WritingFullHubPage
   const ext = View.prop(__input, 'ext');
   const setId = View.computed(() => routeStore.value.params.id ?? '');
 
-  const latest = View.computed(() => ext.value.writingDrafts.find((draft) => /^ft[12]-/.test(draft.id))?.id.slice(4));
-  const pair = View.computed(() => setId.value || latest.value);
-  const t1 = View.computed(() => ext.value.writingDrafts.find((d) => d.id === 'ft1-' + pair.value));
-  const t2 = View.computed(() => ext.value.writingDrafts.find((d) => d.id === 'ft2-' + pair.value));
-
   const name = View.state('');
   const type1 = View.state<WritingTask1Type>('random');
   const type2 = View.state<WritingTask2Type>('opinion');
   const topic = View.state('all');
   const instructions = View.state('');
   const sample = View.state(false);
-  const busy = View.state(false);
-  const failed = View.state(false);
+  const generating = View.state<FullPart | null>(null);
+  const failed = View.state<FullPart[]>([]);
   const meta = View.state<WorkflowRunMeta | null>(null);
-  const controller = new AbortController();
-
+  const localId = View.state('');
+  const currentId = View.computed(() => setId.value || localId.value);
+  const workspace=studentData()
+ const sets=View.computed(()=>ext.value.writingSets??[])
+ const saved=View.computed(()=>sets.value.find(entry=>entry.id===currentId.value))
+ const drafts = View.computed(() => ext.value.writingDrafts);
+  const first = View.computed(() => drafts.value.find((d) => d.id === 'ft1-' + currentId.value));
+  const second = View.computed(() => drafts.value.find((d) => d.id === 'ft2-' + currentId.value));
+  const recent = View.computed(() => [...new Map(drafts.value
+    .filter((draft) => /^ft[12]-/.test(draft.id) && ['full_t1', 'full_t2'].includes(draft.taskKind))
+    .map((draft) => [draft.id.slice(4), draft] as const))]);
+  const current = View.computed(() => first.value ?? second.value ?? saved.value);
+  const config = View.state<FullConfig>();
+  const busy = View.computed(() => generating.value !== null);
+  let controller = new AbortController();
   onDestroy(() => controller.abort());
 
-  async function createFullSet() {
-    if (busy.value) return;
-    const sid = crypto.randomUUID();
-    const settings = sample.value
-      ? null
-      : {
-          csrfToken: apiClient.getCsrfToken(),
-          signal: controller.signal,
-          maxRetries: ext.value.aiRetryLimit,
-          onUpdate: (value: WorkflowRunMeta) => (meta.value = value),
-        };
-    busy.value = true;
-    failed.value = false;
-    meta.value = null;
+  async function generate(parts: FullPart[]) {
+    const options = saved.value?.setConfig ?? current.value?.setConfig ?? config.value;
+    const sid = currentId.value;
+    if (!options || !sid || busy.value) return;
+    const title = current.value?.setName || name.value.trim() || s.value.fullSetTitle + ' · ' + sid.slice(0, 8);
+    controller = new AbortController();
+    const { signal } = controller;
+    const settings = options.sample ? null : {
+      csrfToken: apiClient.getCsrfToken(),
+      signal,
+      maxRetries: ext.value.aiRetryLimit,
+      onUpdate: (value: WorkflowRunMeta) => (meta.value = value),
+    };
     try {
-      const d1 = await createWritingDraft(
-        { kind: 'task1', subType: type1.value },
-        'Task 1',
-        instructions.value.trim(),
-        settings,
-      );
-      if (!d1) throw new Error('Incomplete Task 1');
-      if (controller.signal.aborted || setId.value) return;
-      const d2 = await createWritingDraft(
-        { kind: 'task2', subType: type2.value },
-        topic.value,
-        instructions.value.trim(),
-        settings,
-      );
-      if (!d2) throw new Error('Incomplete Task 2');
-      if (controller.signal.aborted || setId.value) return;
-      const setName = name.value.trim() || s.value.fullSetTitle + ' · ' + sid.slice(0, 8);
-      ext.value.writingDrafts.unshift(
-        { ...d2, id: 'ft2-' + sid, taskKind: 'full_t2', setName, topic: setName + ' · ' + d2.topic },
-        { ...d1, id: 'ft1-' + sid, taskKind: 'full_t1', setName, topic: setName + ' · Task 1' },
-      );
-      await tick();
-      if (!controller.signal.aborted) navigate('/writing/full/' + sid);
-    } catch {
-      if (!controller.signal.aborted) failed.value = true;
+      for (const part of parts) {
+        if (signal.aborted || sid !== currentId.value) return;
+        if (part === 'task1' ? first.value : second.value) continue;
+        generating.value = part;
+        meta.value = null;
+        failed.value = failed.value.filter((entry) => entry !== part);
+        const task = part === 'task1'
+          ? { kind: part, subType: options.type1 } as const
+          : { kind: part, subType: options.type2 } as const;
+        try {
+          if(settings)Object.assign(settings,{jobId:sid+'-'+part})
+const draft = await createWritingDraft(task, part === 'task1' ? 'Task 1' : options.topic, options.instructions, settings);
+          if (signal.aborted || sid !== currentId.value) return;
+          if (!draft) throw new Error('Missing writing task');
+          // Commit each part immediately so leaving during the next call keeps its sibling.
+          const row = fullDraft(draft, sid, title, options);
+          if (row.setConfig) row.setConfig.failed = failed.value[0];
+          drafts.value.unshift(row);
+if(saved.value){saved.value.errors=saved.value.errors.filter(it=>it!==part)}
+workspace.save();void workspace.flush()
+          const other = part === 'task1' ? second.value : first.value;
+          if (other?.setConfig) delete other.setConfig.failed;
+          await tick();
+        } catch {
+          if (signal.aborted || sid !== currentId.value) return;
+          failed.value = [...failed.value, part];
+ if(saved.value && !saved.value.errors.includes(part))saved.value.errors.push(part);
+          if (current.value?.setConfig) current.value.setConfig.failed = part;
+        }
+      }
+      if (!setId.value && current.value && sid === currentId.value && !signal.aborted) {
+        navigate('/writing/full/' + encodeURIComponent(sid));
+      }
     } finally {
-      busy.value = false;
+      generating.value = null;
     }
   }
 
-  function editorHref(item: WritingTaskDraft): string {
-    const base =
-      item.taskKind === 'task1' || item.taskKind === 'full_t1' ? '/writing/chart/doing' : '/writing/task2/doing';
-    return `${base}?id=${encodeURIComponent(item.id)}`;
+  function createFullSet() {
+    if (busy.value) return;
+    localId.value = crypto.randomUUID();
+    failed.value = [];
+    config.value = { type1: type1.value, type2: type2.value, sample: sample.value, topic: topic.value, instructions: instructions.value.trim() };
+    const options=config.value!
+ const choose=<T,>(items:readonly T[])=>items[Math.floor(Math.random()*items.length)]!
+ if(options.type1==='random')options.type1=choose(visuals)
+ if(options.type2==='random')options.type2=choose(essays)
+ if(options.type2==='opinion')options.type2=choose(essays.slice(0,3))
+ if(options.topic==='all')options.topic=choose(topics.slice(1))
+ ;(ext.value.writingSets??=[]).unshift({id:localId.value,setName:name.value.trim()||s.value.fullSetTitle+' · '+localId.value.slice(0,8),setConfig:{...options},errors:[]})
+ workspace.save();void workspace.flush()
+ void generate(['task1', 'task2']);
+  }
+
+  function slot(part: FullPart, item?: WritingTaskDraft) {
+    const isFirst = part === 'task1';
+    const error = saved.value?.errors.includes(part) || failed.value.includes(part) || current.value?.setConfig?.failed === part;
+    const label = isFirst ? 'Task 1 · 20 min · 150' : 'Task 2 · 40 min · 250';
+    const status = item?.feedback ? s.value.done : item?.submittedAt ? s.value.pendingGrade
+      : item?.response.trim() ? s.value.resumeAttempt : item ? f.value.ready : generating.value === part ? f.value.waiting
+      : error ? f.value.failed : f.value.paused;
+    return (
+      <article className="site-panel" style={{ display: 'grid', alignContent: 'start', gap: 12 }}>
+        <div className="site-row" style={{ justifyContent: 'space-between' }}>
+          <strong>{label} {s.value.wordCounter}</strong>
+          <span role="status" className={View.classes('site-pill', !!item && 'green')}>{status}</span>
+        </div>
+        {item ? (
+          <>
+            <p className="site-note">{item.prompt}</p>
+            <span className="site-note">{countWords(item.response)} {s.value.wordCounter}</span>
+            <div className="site-row">
+              <a href={writingPath(item, true, false)} className="site-btn primary sm">
+                <CirclePlay size={13} />{s.value.openEditor}
+              </a>
+              {item.submittedAt && <a className="site-btn sm" href={submissionPath(item)}>
+                <FileCheck2 size={13} />{f.value.more}
+              </a>}
+              {item.feedback && <a href={writingPath(item, false, false)} className="site-btn sm">{w.value.report}</a>}
+            </div>
+          </>
+        ) : (
+          <>
+            {error && generating.value !== part && <p className="site-alert error" role="alert">{w.value.error}</p>}
+            {(config.value || current.value?.setConfig) && !busy.value && (
+              <button className="site-btn" onClick={() => generate([part])}>{error ? f.value.retry : f.value.resume}</button>
+            )}
+          </>
+        )}
+      </article>
+    );
   }
   return () => (
     <section className="site-page">
@@ -102,7 +171,7 @@ const WritingFullHubPage = View.component<ViewProps>(function WritingFullHubPage
             <ArrowLeft size={14} />
             {s.value.writing}
           </button>
-          <h1>{setId.value && t1.value?.setName ? t1.value.setName : s.value.fullSetTitle}</h1>
+          <h1>{current.value?.setName || s.value.fullSetTitle}</h1>
           <p>{w.value.fullHint}</p>
         </div>
         {setId.value ? (
@@ -126,7 +195,7 @@ const WritingFullHubPage = View.component<ViewProps>(function WritingFullHubPage
                   }}
                 >
                   {View.items(['random', ...visuals]).map((item, __index) => (
-                    <View.Fragment key={View.keyFor(__index)}>{<option value={item}>{item}</option>}</View.Fragment>
+                    <View.Fragment key={View.keyFor(__index)}>{<option value={item}>{writingLabel(item)}</option>}</View.Fragment>
                   ))}
                 </select>
               </label>
@@ -141,7 +210,7 @@ const WritingFullHubPage = View.component<ViewProps>(function WritingFullHubPage
                 >
                   {View.items(['random', 'opinion', ...essays]).map((item, __index) => (
                     <View.Fragment key={View.keyFor(__index)}>
-                      {<option value={item}>{item.replaceAll('_', ' ')}</option>}
+                      {<option value={item}>{writingLabel(item === 'mixed' ? 'mixedEssay' : item)}</option>}
                     </View.Fragment>
                   ))}
                 </select>
@@ -170,11 +239,13 @@ const WritingFullHubPage = View.component<ViewProps>(function WritingFullHubPage
                   }}
                 >
                   {View.items(topics).map((item, __index) => (
-                    <View.Fragment key={View.keyFor(__index)}>{<option value={item}>{item}</option>}</View.Fragment>
+                    <View.Fragment key={View.keyFor(__index)}>{<option value={item}>{writingLabel(item)}</option>}</View.Fragment>
                   ))}
                 </select>
               </label>
             </div>
+            {!sample.value && <WritingModel ext={ext.value} />}
+            <p className="site-note">{f.value.recover}</p>
             <WritingOptions
               disabled={busy.value}
               sample={sample.value}
@@ -190,75 +261,26 @@ const WritingFullHubPage = View.component<ViewProps>(function WritingFullHubPage
               <Plus size={14} />
               {s.value.createFullSet}
             </button>
-            <WorkflowPipelineBar meta={meta.value} />
-            {failed.value ? (
-              <p role="alert" className="site-alert error">
-                {w.value.error}
-              </p>
-            ) : null}
-          </div>
-          <div className="site-list">
-            {View.items(ext.value.writingDrafts.filter((d) => d.taskKind === 'full_t1' && d.id.startsWith('ft1-'))).map(
-              (draft, __index) => (
-                <View.Fragment key={View.keyFor(__index)}>
-                  {
-                    <a href={'/writing/full/' + encodeURIComponent(draft.id.slice(4))} className="site-list-row">
-                      {draft.setName || draft.topic}
-                    </a>
-                  }
-                </View.Fragment>
-              ),
-            )}
           </div>
         </>
-      ) : (
+      ) : null}
+      <WorkflowPipelineBar meta={meta.value} />
+      {busy.value && <button className="site-btn sm" onClick={() => controller.abort()}>{f.value.cancel}</button>}
+      {currentId.value && (current.value || config.value) ? (
         <div className="site-grid-2">
-          {View.items([
-            { label: 'Task 1 (20 min · ≥150 words)', item: t1.value },
-            { label: 'Task 2 (40 min · ≥250 words)', item: t2.value },
-          ]).map((slot, __index) => (
-            <View.Fragment key={View.keyFor(__index)}>
-              {
-                <article className="site-panel" style={View.style('display:grid;gap:12px;')}>
-                  <div className="site-row" style={View.style('justify-content:space-between;')}>
-                    <strong>{slot.label}</strong>
-                    <span className={View.classes('site-pill', Boolean(slot.item?.feedback) && 'green')}>
-                      {slot.item?.feedback
-                        ? s.value.done
-                        : slot.item?.response.trim()
-                          ? s.value.resumeAttempt
-                          : s.value.pending}
-                    </span>
-                  </div>
-                  {slot.item ? (
-                    <>
-                      <p className="site-note">{slot.item.prompt}</p>
-                      <span className="site-note">
-                        {countWords(slot.item.response)} {s.value.wordCounter}
-                      </span>
-                      <div className="site-row">
-                        <button onClick={() => navigate(editorHref(slot.item!))} className="site-btn primary sm">
-                          <CirclePlay size={13} />
-                          {s.value.openEditor}
-                        </button>
-                        <button
-                          onClick={() => navigate(`/writing/correction?id=${encodeURIComponent(slot.item!.id)}`)}
-                          className="site-btn sm"
-                        >
-                          <FileCheck2 size={13} />
-                          {s.value.openCorrection}
-                        </button>
-                      </div>
-                    </>
-                  ) : (
-                    <div className="site-empty">{s.value.noData}</div>
-                  )}
-                </article>
-              }
-            </View.Fragment>
-          ))}
+          {slot('task1', first.value)}
+          {slot('task2', second.value)}
         </div>
-      )}
+      ) : setId.value ? <div className="site-empty">{s.value.noData}</div> : null}
+      {!setId.value && <div className="site-list">
+        {sets.value.filter(entry=>!recent.value.some(([id])=>id===entry.id)).map(entry=><a key={entry.id} href={'/writing/full/'+encodeURIComponent(entry.id)} className="site-list-row">{entry.setName} · {entry.errors.length?f.value.failed:f.value.paused}</a>)}
+ {recent.value.map(([sid, draft]) => (
+          <a key={sid} href={'/writing/full/' + encodeURIComponent(sid)} className="site-list-row">
+            {draft.setName || draft.topic}
+            {draft.setConfig?.failed && <span className="site-pill">{f.value.failed} · {draft.setConfig.failed}</span>}
+          </a>
+        ))}
+      </div>}
     </section>
   );
 });

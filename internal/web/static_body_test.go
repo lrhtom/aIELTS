@@ -326,69 +326,11 @@ func TestShellAssetsAreServedCompressed(t *testing.T) {
 	}
 }
 
-// TestMathJaxAndStaticTreeAreServedCompressed asserts the second large payload, the vendored MathJax bundle on its
-// stable path, is compressed too, and that the static tree answers HEAD.
-func TestMathJaxAndStaticTreeAreServedCompressed(t *testing.T) {
+func TestRetiredFrameDocumentsAreNotServed(t *testing.T) {
 	srv := newRenderServer(t, nil)
-	const target = "/static/mathjax/tex-chtml-full.js"
-	plain := []byte(srv.assets.body("js/mathjax/tex-chtml-full.js"))
-	if len(plain) < 1_000_000 {
-		t.Fatalf("embedded MathJax is %d bytes, want the measured 1.3 MB bundle", len(plain))
-	}
-
-	rec := get(t, srv, target, map[string]string{"Accept-Encoding": "gzip"})
-	if rec.Code != http.StatusOK {
-		t.Fatalf("GET %s status = %d, want 200", target, rec.Code)
-	}
-	if coding := rec.Header().Get("Content-Encoding"); coding != gzipEncoding {
-		t.Fatalf("GET %s Content-Encoding = %q, want gzip", target, coding)
-	}
-	if !bytes.Equal(gunzipBody(t, rec), plain) {
-		t.Errorf("GET %s decompressed body does not match the embedded bundle", target)
-	}
-	if rec.Body.Len()*3 >= len(plain) {
-		t.Errorf("GET %s compressed to %d bytes of %d, want about a quarter", target, rec.Body.Len(), len(plain))
-	}
-
-	headRec := request(t, srv, http.MethodHead, target, map[string]string{"Accept-Encoding": "gzip"})
-	if headRec.Code != http.StatusOK {
-		t.Fatalf("HEAD %s status = %d, want 200", target, headRec.Code)
-	}
-	if headRec.Body.Len() != 0 {
-		t.Errorf("HEAD %s body is %d bytes, want none", target, headRec.Body.Len())
-	}
-
-	// The content-hashed static route carries the same contract.
-	hashedURL := srv.assets.URL("js/pwa.js")
-	hashed := get(t, srv, hashedURL, map[string]string{"Accept-Encoding": "gzip"})
-	if coding := hashed.Header().Get("Content-Encoding"); coding != gzipEncoding {
-		t.Errorf("GET %s Content-Encoding = %q, want gzip", hashedURL, coding)
-	}
-	if headHashed := request(t, srv, http.MethodHead, hashedURL, nil); headHashed.Code != http.StatusOK {
-		t.Errorf("HEAD %s status = %d, want 200", hashedURL, headHashed.Code)
-	}
-}
-
-// TestFrameDocumentsAnswerHead asserts both sandboxed frame documents describe themselves on HEAD.
-func TestFrameDocumentsAnswerHead(t *testing.T) {
-	srv := newRenderServer(t, nil)
-	for _, target := range []string{"/card-frame/v1", "/edit-frame/v1"} {
-		getRec := get(t, srv, target, nil)
-		if getRec.Code != http.StatusOK {
-			t.Fatalf("GET %s status = %d, want 200", target, getRec.Code)
-		}
-		headRec := request(t, srv, http.MethodHead, target, nil)
-		if headRec.Code != http.StatusOK {
-			t.Fatalf("HEAD %s status = %d, want 200", target, headRec.Code)
-		}
-		if headRec.Body.Len() != 0 {
-			t.Errorf("HEAD %s body is %d bytes, want none", target, headRec.Body.Len())
-		}
-		if got, want := headRec.Header().Get("Content-Length"), getRec.Header().Get("Content-Length"); got != want {
-			t.Errorf("HEAD %s Content-Length = %q, want the GET length %q", target, got, want)
-		}
-		if got, want := headRec.Header().Get("ETag"), getRec.Header().Get("ETag"); got != want {
-			t.Errorf("HEAD %s ETag = %q, want the GET tag %q", target, got, want)
+	for _, path := range []string{"/card-frame/v1", "/edit-frame/v1", "/static/mathjax/tex-chtml-full.js"} {
+		if rec := request(t, srv, http.MethodHead, path, nil); rec.Code != http.StatusNotFound {
+			t.Errorf("HEAD %s: %d", path, rec.Code)
 		}
 	}
 }

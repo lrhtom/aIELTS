@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/netip"
+	"sort"
 	"strings"
 	"time"
 
@@ -28,6 +29,7 @@ type ModelUsage struct {
 	Tokens    int64
 	ElapsedMS int64
 	Success   bool
+	Failure   string `gorm:"size:32"`
 	CreatedAt time.Time
 }
 
@@ -57,6 +59,7 @@ type Survey struct {
 	CreatedAt    int64          `gorm:"autoCreateTime:milli" json:"createdAt"`
 }
 type PlatformCommand struct {
+	LoginAt                                                   int64
 	Amount                                                    int64
 	Title, PrepDuration, TargetBand, MostUseful, Improvements string
 	Ratings                                                   map[string]int
@@ -115,16 +118,39 @@ func ChangePlatform(ctx context.Context, db *gorm.DB, codec *SecretCodec, u *Use
 			if err != nil || ip.Unmap().IsLoopback() || ip.Zone() != "" || !ip.IsGlobalUnicast() {
 				return ErrPlatformInput
 			}
-			if err := tx.Create(&IPBan{ID: uuid.NewString(), IP: ip.Unmap().String(), Reason: cmd.Reason}).Error; err != nil {
+			if cmd.Reason == "" {
+				return ErrPlatformInput
+			}
+			if cmd.ID != "" {
+				current, err := PlatformAddress(ctx, tx, u, cmd.ID)
+				if err != nil {
+					return err
+				}
+				if current.IP != ip.Unmap().String() || current.LoginAt != cmd.LoginAt {
+					return ErrVersionConflict
+				}
+			}
+			ban := IPBan{ID: uuid.NewString(), IP: ip.Unmap().String(), Reason: cmd.Reason}
+			if err := tx.Create(&ban).Error; err != nil {
 				return err
 			}
+			cmd.ID = ban.ID
 		case "unban":
-			if err := tx.Where("id = ?", cmd.ID).Delete(&IPBan{}).Error; err != nil {
-				return err
+			res := tx.Where("id = ?", cmd.ID).Delete(&IPBan{})
+			if res.Error != nil {
+				return res.Error
 			}
-		case "resolve":
-			if err := tx.Model(&Feedback{}).Where("id = ?", cmd.ID).Update("status", "resolved").Error; err != nil {
-				return err
+			if res.RowsAffected != 1 {
+				return ErrPlatformInput
+			}
+		case "resolve", "reopen", "review":
+			status := map[string]string{"resolve": "resolved", "reopen": "open", "review": "reviewing"}[cmd.Action]
+			res := tx.Model(&Feedback{}).Where("id = ? AND status <> ?", cmd.ID, status).Update("status", status)
+			if res.Error != nil {
+				return res.Error
+			}
+			if res.RowsAffected != 1 {
+				return ErrPlatformInput
 			}
 		case "delete_feedback", "delete_survey":
 			if _, err := uuid.Parse(cmd.ID); err != nil {
@@ -182,6 +208,14 @@ func ChangePlatform(ctx context.Context, db *gorm.DB, codec *SecretCodec, u *Use
 		default:
 			return ErrPlatformInput
 		}
+		if cmd.Action != "credit" {
+			detail, err := json.Marshal(map[string]string{"record": cmd.ID})
+			if err != nil {
+				return err
+			}
+			value := string(detail)
+			audit.DetailJSON = &value
+		}
 		return tx.Create(&audit).Error
 	})
 }
@@ -217,6 +251,7 @@ func ReadPlatform(ctx context.Context, db *gorm.DB, codec *SecretCodec, u *User,
 		return out, err
 	}
 	out.Surveys = append(out.Surveys, history...)
+	sort.SliceStable(out.Surveys, func(i, j int) bool { return out.Surveys[i].CreatedAt > out.Surveys[j].CreatedAt })
 	if !admin {
 		return out, nil
 	}

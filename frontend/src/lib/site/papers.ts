@@ -9,6 +9,14 @@ export const papers = data as {
   listening: { title: string; parts: ListeningSectionData[] };
 };
 
+// Labels follow the Westbrook orientation transcript. Do not include solutions.
+const [survey,campus]=papers.listening.parts
+if(survey && !survey.formRows) survey.formRows=survey.questions.map((item,index)=>{
+ const [label,...blank]=item.prompt.split(':')
+ return {label:label!,value:blank.join(':').trim().replace(/_+/,'[Q'+(item.number??index+1)+']')}
+})
+if(campus && !campus.mapLabels)campus.mapLabels=Array.from('ABCDEFGHIJ',(key,index)=>({key,label:key,x:10+20*(index%5),y:index<5?25:75}))
+
 export function startPaper(state: ExtendedSiteState, skill: PaperSkill) {
   const paperId = crypto.randomUUID();
   const createdAt = Date.now();

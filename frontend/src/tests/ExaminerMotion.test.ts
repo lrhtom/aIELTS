@@ -5,9 +5,25 @@ import type { ExaminerRig } from '../lib/examiner/rig';
 function sampleRig(): ExaminerRig {
   const manual: ExaminerRig['manual'] = {};
   return {
-    supports: { yaw: true, nod: true, gaze: true, blink: true, open: true, round: true, brows: true, smile: true },
-    manual, demo: vi.fn(), closeup: vi.fn(), boundary: vi.fn(), talk: vi.fn(), dispose: vi.fn(),
-    reset: vi.fn(() => { for (const key of Object.keys(manual)) Reflect.deleteProperty(manual, key); }),
+    supports: {
+      yaw: true,
+      nod: true,
+      gaze: true,
+      blink: true,
+      open: true,
+      round: true,
+      brows: true,
+      smile: true,
+    },
+    manual,
+    demo: vi.fn(),
+    closeup: vi.fn(),
+    boundary: vi.fn(),
+    talk: vi.fn(),
+    dispose: vi.fn(),
+    reset: vi.fn(() => {
+      for (const key of Object.keys(manual)) Reflect.deleteProperty(manual, key);
+    }),
   };
 }
 

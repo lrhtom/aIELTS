@@ -6,7 +6,7 @@ import type { LocaleCatalog } from '../types';
  * count-driven message carries the plural variants this language's own rule selects.
  */
 export const zhTW: LocaleCatalog = {
-  'app.name': 'Engram',
+  'app.name': 'aIELTS',
   'nav.today': '今日',
   'nav.decks': '牌組',
   'nav.stats': '統計',
@@ -141,7 +141,7 @@ export const zhTW: LocaleCatalog = {
   'error.invalid_credentials': '使用者名稱或密碼錯誤',
   'error.user_disabled': '該帳號已被停用',
   'error.totp_required': '需要兩步驟驗證',
-  'auth.login.heading': '登入 Engram',
+  'auth.login.heading': '登入 aIELTS',
   'auth.login.submit': '登入',
   'auth.login.to_register': '還沒有帳號？立即註冊',
   'auth.field.username': '使用者名稱',
@@ -529,7 +529,7 @@ export const zhTW: LocaleCatalog = {
   'auth.register.submit': '建立帳號',
   'auth.register.to_login': '已有帳號？前往登入',
   'auth.setup.heading': '建立第一位管理員',
-  'auth.setup.intro': '建立第一位管理員帳號後即可開始使用 Engram。',
+  'auth.setup.intro': '建立第一位管理員帳號後即可開始使用 aIELTS。',
   'auth.setup.submit': '建立管理員',
   'auth.setup.unavailable': '初始化已完成，請直接登入。',
   'auth.error.username_required': '請輸入使用者名稱。',

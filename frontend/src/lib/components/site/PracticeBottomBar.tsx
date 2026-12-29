@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import * as View from '../../react/view';
 import './PracticeBottomBar.css';
 import { onMount } from '../../react/view';
@@ -13,6 +14,7 @@ export interface BottomPartItem {
 }
 type ViewProps = {
   parts: BottomPartItem[];
+  clockTarget?: HTMLElement;
   answeredMap: Record<string, string>;
   resultMap?: Record<string, boolean>;
   onSelectPart: (index: number) => void;
@@ -23,6 +25,7 @@ type ViewProps = {
   exitLabel?: string;
 };
 const PracticeBottomBar = View.component<ViewProps>(function PracticeBottomBar(__input) {
+  const clockTarget = View.prop(__input, 'clockTarget');
   const parts = View.prop(__input, 'parts');
   const answeredMap = View.prop(__input, 'answeredMap');
   const resultMap = View.prop(__input, 'resultMap', () => undefined);
@@ -150,11 +153,9 @@ const PracticeBottomBar = View.component<ViewProps>(function PracticeBottomBar(_
       </div>
       {onSubmit.value || onExit.value ? (
         <div className={View.classes('action-row', 'view-practicebottombar')}>
-          <span className={View.classes('clock', 'view-practicebottombar')}>
-            {e.value.elapsed}
-            {' · '}
-            {elapsedTime(total.value + pending.value)}
-          </span>
+          {clockTarget.value
+            ? createPortal(<strong aria-label={e.value.elapsed}>{elapsedTime(total.value + pending.value)}</strong>, clockTarget.value)
+            : !resultMap.value && <span className="clock view-practicebottombar">{e.value.elapsed} · {elapsedTime(total.value + pending.value)}</span>}
           {onExit.value ? (
             <button
               type="button"

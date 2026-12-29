@@ -480,6 +480,28 @@ html:has(.teacher-app) {
   & .model-popover button svg {
     flex: none;
   }
+  & .toolbar .tutor-permissions {
+    display: inline-flex;
+    align-items: center;
+    position: relative;
+    flex: none;
+    cursor: pointer;
+  }
+  & .tutor-permissions:is(:hover, :focus-within) { background: #eff4fc; }
+  & .tutor-permissions:focus-within { outline: 2px solid var(--blue); }
+  & .tutor-permissions select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+  }
+  @media (max-width: 530px) {
+    & .toolbar .tutor-permissions span { display: none; }
+    & .toolbar .tutor-permissions:has(option[value=yes]:checked) { color: var(--blue); }
+    & .toolbar { gap: 2px; }
+  }
   & .model-popover {
     z-index: 5;
   }
@@ -754,3 +776,37 @@ html:has(.teacher-app) {
     }
   }
 }
+
+.private-rows{max-height:22rem;overflow:auto;overflow-wrap:anywhere}
+.private-rows p{white-space:pre-wrap;padding:10px 0;font-size:14px}
+.private-rows p+p{border-top:1px solid #e4e9ef}
+.study-source{display:block;color:#245bc0;margin:.4rem 0}
+
+.teacher-app .tutor-activity {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--sub);
+  min-height: 28px;
+  font-size: 14px;
+}
+.teacher-app .activity-ring {
+  width: 14px;
+  height: 14px;
+  border: 2px solid #d9e5fc;
+  border-top-color: var(--blue);
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .teacher-app .activity-ring { animation: tutor-rotate 0.85s linear infinite; }
+}
+@keyframes tutor-rotate { to { transform: rotate(360deg); } }
+.teacher-app .edit-preview {
+  max-height: min(40dvh, 360px);
+  overflow-y: auto;
+  padding: 0 12px 0 26px;
+  list-style: decimal;
+  margin: 0 0 14px;
+}
+.teacher-app .edit-preview li + li { margin-top: 12px; }
+.teacher-app .edit-preview p { white-space: pre-wrap; overflow-wrap: anywhere; }

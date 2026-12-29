@@ -34,6 +34,8 @@ const ExamSpeech = View.component<ViewProps>(function ExamSpeech(__input) {
   const warning = View.state('');
   let current: SpeechSynthesisUtterance | undefined;
 
+  let cancelVoiceWait: (() => void) | undefined;
+
   function selectVoice(value: string) {
     stop();
     // Never initiate a paid request automatically or silently switch back to autoplay.
@@ -45,6 +47,8 @@ const ExamSpeech = View.component<ViewProps>(function ExamSpeech(__input) {
   }
 
   function stop() {
+    cancelVoiceWait?.();
+    cancelVoiceWait = undefined;
     motion.value?.talk(false);
     if (current) {
       current.onstart = null;
@@ -68,12 +72,31 @@ const ExamSpeech = View.component<ViewProps>(function ExamSpeech(__input) {
       return;
     }
     warning.value = '';
+    const synth = window.speechSynthesis;
+    const examiner = motion.value;
+    const preferred = examiner?.preferredVoice(synth.getVoices());
+    if (examiner && !preferred) {
+      // On a cold page getVoices can initially be empty. Do not let the OS
+      // choose a non-English voice just because the first question arrived early.
+      const retry = () => {
+        if (examiner.preferredVoice(synth.getVoices())) start();
+      };
+      const timeout = window.setTimeout(() => {
+        stop();
+        warning.value = examinerText(localeStore.value).noVoice;
+      }, 2500);
+      synth.addEventListener('voiceschanged', retry);
+      cancelVoiceWait = () => {
+        window.clearTimeout(timeout);
+        synth.removeEventListener('voiceschanged', retry);
+      };
+      return;
+    }
     const utterance = new SpeechSynthesisUtterance(text);
     current = utterance;
-    utterance.lang = 'en-GB';
+    utterance.lang = preferred?.lang.replace('_', '-') ?? 'en-GB';
     utterance.rate = rate.value;
     if (motion.value) {
-      const preferred = motion.value.preferredVoice(window.speechSynthesis.getVoices());
       if (preferred) utterance.voice = preferred;
       motion.value.lastPrompt = transcript.value;
       utterance.onstart = utterance.onresume = () => {

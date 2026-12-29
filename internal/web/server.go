@@ -19,13 +19,11 @@ import (
 	"github.com/redis/go-redis/v9"
 	"gorm.io/gorm"
 
-	"git.nite07.com/nite/engram/internal/api"
 	"git.nite07.com/nite/engram/internal/auth"
 	"git.nite07.com/nite/engram/internal/i18n"
 	"git.nite07.com/nite/engram/internal/ielts"
 	"git.nite07.com/nite/engram/internal/jobs"
 	"git.nite07.com/nite/engram/internal/mail"
-	"git.nite07.com/nite/engram/internal/mcp"
 	"git.nite07.com/nite/engram/internal/media"
 	"git.nite07.com/nite/engram/internal/store"
 	"git.nite07.com/nite/engram/internal/worker"
@@ -74,10 +72,6 @@ type Deps struct {
 	TOTP *auth.TOTPService
 	// BootstrapAdminEmail is the fallback email for the first admin in containerized deployments, prefilled into the /setup form.
 	BootstrapAdminEmail string
-	// API is the set of api/v1 handlers; mounted at /api/v1 when non-empty.
-	API *api.API
-	// MCP is the built-in MCP server; mounts streamable HTTP at /mcp when non-empty.
-	MCP *mcp.Server
 	// Media is the local media store; when non-empty it mounts uploads and the /media/<sha256> proxy.
 	Media *media.Store
 	// Secrets is the AES-GCM codec for sensitive settings; when non-empty the admin panel can write
@@ -140,8 +134,6 @@ type Server struct {
 	// totp is the second-factor service for local accounts; when empty, login has no second step.
 	totp           *auth.TOTPService
 	bootstrapEmail string
-	api            *api.API
-	mcp            *mcp.Server
 	media          *media.Store
 	// secrets lets the admin panel write sensitive settings; when empty, writes are refused and only the status is shown.
 	secrets       *store.SecretCodec
@@ -222,10 +214,6 @@ func New(addr string, deps Deps) (*Server, error) {
 	if shell == nil {
 		return nil, errors.New("web: the embedded SPA is required")
 	}
-	// Injects the content-hashed URL of the self-hosted MathJax into the SPA entry, for the frontend loader to bring in as a same-origin external script
-	// (CSP script-src 'self' already allows it, no inline script needed). When the resource is missing the
-	// URL is empty, nothing is injected, and the frontend loader skips loading it.
-	shell.SetMathJaxURL(assets.URL("js/mathjax/tex-chtml-full.js"))
 	// PWA shell: manifest, theme-color, icons, registration script and theme bootstrap are all injected into the
 	// SPA entry <head>. Icons use content-hashed URLs; the theme bootstrap uses the compile-time constant themeBootstrap, the same source as the CSP's
 	// script-src hash allowlist, so changing it requires changing the policy in step. The manifest and /pwa.js are stable URLs
@@ -270,8 +258,6 @@ func New(addr string, deps Deps) (*Server, error) {
 		anonLimiter:    deps.AnonLimiter,
 		totp:           deps.TOTP,
 		bootstrapEmail: deps.BootstrapAdminEmail,
-		api:            deps.API,
-		mcp:            deps.MCP,
 		media:          deps.Media,
 		secrets:        deps.Secrets,
 		ieltsAccounts:  deps.DB.Dialector.Name() == "mysql",
@@ -289,17 +275,6 @@ func New(addr string, deps Deps) (*Server, error) {
 	s.fingerprints = store.NewLoginFingerprintStore(deps.DB)
 	s.mailTemplates = store.NewMailTemplateStore(deps.DB)
 	s.setMailOutbox(deps.Mail, deps.BaseURL)
-	s.shareInvites = store.NewDeckShareInviteStore(deps.DB)
-	s.sharePolicy = store.NewSharePolicyStore(deps.DB)
-	// The grant store can be built from the DB on demand; the decision engine is only wired when the deck store is complete too.
-	s.grants = deps.Grants
-	if s.grants == nil {
-		s.grants = store.NewGrantStore(deps.DB)
-	}
-	if deps.Decks != nil {
-		s.access = auth.NewDeckAccess(deps.Decks, s.grants)
-	}
-
 	// OIDC wiring: the protocol client is always present; the linking service needs the account and user stores to be complete.
 	s.oidc = auth.NewOIDCClient(nil)
 	s.baseURL = strings.TrimRight(strings.TrimSpace(deps.BaseURL), "/")
@@ -356,39 +331,15 @@ func New(addr string, deps Deps) (*Server, error) {
 		router.Use(s.sessions.Middleware())
 	}
 	router.Use(s.localeMiddleware())
-	// REST and MCP authenticate both bearer credentials and sessions on their own.
-	// Register them before the cookie-only browser guard.
-	if s.api != nil {
-		s.api.Register(router)
-	}
-	if s.mcp != nil && s.api != nil {
-		// MCP reuses the same authentication; once it passes, the identity is injected into the request context and handed to the streamable handler.
-		g := router.Group("")
-		g.Use(s.api.AuthMiddleware())
-		g.POST("/mcp", s.mcpEndpoint)
-		g.GET("/mcp", s.mcpEndpoint)
-		g.DELETE("/mcp", s.mcpEndpoint)
-	}
 	router.Use(s.browserAccess)
 	router.GET("/healthz", s.healthz)
 	router.GET("/", s.homeRoute)
 	router.GET(staticPathPrefix+":hash/*filepath", s.assets.Serve)
 	router.HEAD(staticPathPrefix+":hash/*filepath", s.assets.Serve)
-	// MathJax loads its CHTML web fonts by a path relative to the script URL; the fonts cannot carry one shared content
-	// hash, so the whole MathJax tree is also served at this stable path (configured as MathJax's fontURL).
-	router.GET("/static/mathjax/*filepath", s.assets.ServeTree("js/mathjax/"))
-	router.HEAD("/static/mathjax/*filepath", s.assets.ServeTree("js/mathjax/"))
 	// The asset library is an application page. Only its child paths serve bundles.
 	router.GET("/assets", s.shell.ServeIndex)
 	router.GET("/assets/*filepath", s.shell.ServeAsset)
 	router.HEAD("/assets/*filepath", s.shell.ServeAsset)
-	// The review iframe page: a separate, minimal document owned by the frame runtime, not the SPA shell. Its version segment only
-	// busts the iframe cache; see registerCardFrameRoutes.
-	s.registerCardFrameRoutes(router)
-	// The rich-text editing iframe page: a second sandboxed document with the same isolation, serving the note editor's fields.
-	s.registerEditFrameRoutes(router)
-	// Frame media: the sandboxed frame has no session, so it loads media through HMAC-signed /fm/<token>/<name> URLs.
-	s.registerFrameMediaRoutes(router)
 	if deps.Sessions != nil && deps.Users != nil {
 		// The SPA profile API is only registered when the session dependencies are complete, and writes stay protected by the session CSRF middleware.
 		profile := router.Group("/api/v1")
@@ -397,7 +348,10 @@ func New(addr string, deps Deps) (*Server, error) {
 		profile.GET("/writing/history/:id", s.writingHistory)
 		profile.GET("/practice/history", s.writingHistory)
 		profile.GET("/practice/history/:id", s.writingHistory)
+		profile.GET("/speech/:file", s.speechAsset)
 		profile.GET("/study", s.studyGet)
+		profile.GET("/practice/templates", s.practiceTemplates)
+		profile.PUT("/practice/templates", deps.Sessions.CSRFMiddleware(), s.practiceTemplates)
 		profile.GET("/prompts", s.prompts)
 		profile.POST("/prompts", deps.Sessions.CSRFMiddleware(), s.prompts)
 		profile.GET("/models", s.models)
@@ -408,8 +362,11 @@ func New(addr string, deps Deps) (*Server, error) {
 		}
 		profile.POST("/wallet", deps.Sessions.CSRFMiddleware(), s.changeWallet)
 		profile.PUT("/study", deps.Sessions.CSRFMiddleware(), s.studyPut)
+		profile.GET("/workflows/jobs/:key", s.workflowPoll)
 		profile.POST("/workflows/:operation", deps.Sessions.CSRFMiddleware(), s.runWorkflow)
 		profile.GET("/agent/ws", s.agentSocket)
+		profile.GET("/agent/tasks", s.tutorTasks)
+		profile.POST("/agent/tasks", deps.Sessions.CSRFMiddleware(), s.tutorTasks)
 		profile.GET("/classes", s.classes)
 		profile.GET("/classes/events", s.classEvents)
 		profile.POST("/classes", deps.Sessions.CSRFMiddleware(), s.classes)
@@ -420,59 +377,29 @@ func New(addr string, deps Deps) (*Server, error) {
 		profile.POST("/settings/identities/bind", deps.Sessions.CSRFMiddleware(), s.identityBindStart)
 		profile.DELETE("/settings/identities/:id", deps.Sessions.CSRFMiddleware(), s.identityUnlink)
 		if deps.Accounts != nil {
+			profile.POST("/account/rename", deps.Sessions.CSRFMiddleware(), s.accountAction)
+			profile.DELETE("/account", deps.Sessions.CSRFMiddleware(), s.accountAction)
 			profile.PATCH("/settings/password", deps.Sessions.CSRFMiddleware(), s.passwordPatch)
 		}
 	}
 	// PWA shell: the manifest and the service worker are public stable routes that must be fetchable before login too.
 	s.registerPWARoutes(router)
 	s.registerAuthRoutes(router)
-	s.registerDeckRoutes(router)
-	s.registerDeckQueueCountRoute(router)
-	s.registerDeckSettingsRoutes(router)
-	s.registerDeckSettingsAPIRoutes(router)
 	// Two-step verification management: the page is /settings/security (app shell), reads and writes go through /api/v1/settings/totp*.
 	s.registerTOTPAPIRoutes(router)
 	// Email notification preferences: the page is /settings/email (app shell), reads and writes go through /api/v1/settings/notifications.
 	s.registerMailPrefsAPIRoutes(router)
 	// Active sessions: the security page lists and revokes the caller's own browser sessions.
 	s.registerSessionAPIRoutes(router)
-	s.registerPackageWebRoutes(router)
-	s.registerNoteRoutes(router)
-	s.registerSharingRoutes(router)
-	s.registerCloneRoutes(router)
-	s.registerMediaRoutes(router)
-	s.registerReviewRoutes(router)
-	s.registerPreviewRoutes(router)
-	s.registerPresetRoutes(router)
 	s.registerSettingsRoutes(router)
 	// Class A transactional security mail: the pages and trigger points for password reset, email verification and email change confirmation.
 	s.registerSecurityMailRoutes(router)
 	// One-click unsubscribe (RFC 8058): a login-free one-click unsubscribe endpoint (for optional types only).
 	s.registerUnsubscribeRoutes(router)
-	s.registerStatsRoutes(router)
 	s.registerAdminRoutes(router)
 	// Unknown path fallback: every request that matches no route lands on the designed 404 page (not_found.go).
 	s.registerNotFoundRoute(router)
 
-	if s.api != nil {
-		// SPA answering only accepts the session cookie, and explicitly validates the session-bound CSRF outside the API group.
-		if s.sessions != nil {
-			router.POST("/api/v1/review/answer", s.sessions.CSRFMiddleware(), s.reviewAnswer)
-			// Answer types go through the grading entry point: the server grades and writes grade_source=typed.
-			router.POST("/api/v1/review/grade", s.sessions.CSRFMiddleware(), s.reviewGrade)
-			// Bury and card render: write only the caller's own progress / read the card face; still web endpoints protected by session + CSRF,
-			// with bury's scheduling logic reusing internal/schedule.
-			router.POST("/api/v1/review/bury", s.sessions.CSRFMiddleware(), s.reviewBury)
-			router.POST("/api/v1/review/suspend", s.sessions.CSRFMiddleware(), s.reviewSuspend)
-			// Undo the grade just submitted: restore card_states and delete the undone reviews row (schedule.Rollback),
-			// and the response explicitly carries undone_card_id, from which the frontend returns to the card just undone.
-			router.POST("/api/v1/review/undo", s.sessions.CSRFMiddleware(), s.reviewUndo)
-			// Open a review session in one round trip: the queue plus the first card already rendered, so the page does not
-			// spend a second round trip on the card it is about to show.
-			router.GET("/api/v1/review/start", s.reviewStart)
-			router.POST("/api/v1/review/render", s.sessions.CSRFMiddleware(), s.reviewRender)
-		}
-	}
 	s.router = router
 	return s, nil
 }
@@ -550,6 +477,16 @@ func (s *Server) Run(ctx context.Context) error {
 		defer stop()
 		go ielts.Deliver(workerCtx, s.db, endpoint, s.logger)
 	}
+	queueCtx, stopQueue := context.WithCancel(ctx)
+	queueStopped := make(chan struct{})
+	go func() { defer close(queueStopped); s.watchTutorQueue(queueCtx) }()
+	defer func() {
+		stopQueue()
+		select {
+		case <-queueStopped:
+		case <-time.After(3 * time.Second):
+		}
+	}()
 	srv := newHTTPServer(s.addr, s.router)
 	errCh := make(chan error, 1)
 	go func() {
@@ -611,16 +548,6 @@ func (s *Server) healthz(c *gin.Context) {
 	c.JSON(code, healthResponse{Status: status, Database: database, SchemaVersion: version})
 }
 
-// mcpEndpoint injects the authenticated user and API key into the request context, then hands it to MCP's
-// streamable HTTP handler; scope filtering and call re-checks happen inside the mcp package under that identity.
-func (s *Server) mcpEndpoint(c *gin.Context) {
-	u, _ := api.CurrentUser(c)
-	k, _ := api.CurrentAPIKey(c)
-	ctx := mcp.WithIdentity(c.Request.Context(), u, k)
-	s.mcp.ServeHTTP(c.Writer, c.Request.WithContext(ctx))
-}
-
-// requestLogger logs every request with slog; logs are always in English (AGENTS.md §2.1).
 func requestLogger(logger *slog.Logger) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		start := time.Now()

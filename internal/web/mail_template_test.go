@@ -105,7 +105,7 @@ func TestBrokenTemplateFallsBackToBuiltinBody(t *testing.T) {
 	if !strings.Contains(row.HTMLBody, "Reset your password") {
 		t.Errorf("html body = %q, want the built-in body after a rejected template", row.HTMLBody)
 	}
-	if row.Subject != "Reset your Engram password" {
+	if row.Subject != "Reset your aIELTS password" {
 		t.Errorf("subject = %q, want the built-in subject after a rejected template", row.Subject)
 	}
 }

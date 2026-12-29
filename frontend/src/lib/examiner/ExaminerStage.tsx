@@ -56,7 +56,10 @@ export default function ExaminerStage({ motion, locale }: Props) {
         const { loadRig } = await import('./rig.js');
         signal.throwIfAborted();
         const rig = await loadRig(element, avatar, signal);
-        if (signal.aborted) { rig.dispose(); return; }
+        if (signal.aborted) {
+          rig.dispose();
+          return;
+        }
         current = rig;
         motion.attach(rig, () => setValues({}));
         setSupported(controls.filter((control) => rig.supports[control]));
@@ -83,57 +86,93 @@ export default function ExaminerStage({ motion, locale }: Props) {
     <section className="examiner-stage" aria-label={t.title}>
       <header>
         <strong>{t.title}</strong>
-        <button type="button" onClick={() => setVisible(!visible)}>{visible ? t.hide : t.show}</button>
+        <button type="button" onClick={() => setVisible(!visible)}>
+          {visible ? t.hide : t.show}
+        </button>
       </header>
-      {visible && <>
-        <div className="examiner-options">
-          {(['female', 'male'] as const).map((option) => (
-            <button key={option} type="button" aria-pressed={avatar === option} onClick={() => choose(option)}>
-              {t[option]}
-            </button>
-          ))}
-        </div>
-        <div className="examiner-frame" data-state={state}>
-          <canvas ref={canvas} key={avatar + revision} aria-label={t[avatar]} />
-          {state === 'ready' ? (
-            <button className="examiner-camera" type="button" aria-pressed={closeup}
-              onClick={() => { setCloseup(!closeup); motion.closeup(!closeup); }}>
-              {closeup ? t.half : t.close}
-            </button>
-          ) : (
-            <div role="status">
-              {state === 'failed' ? t.unavailable : t.pending}
-              {state === 'failed' && <button type="button" onClick={() => reload(revision + 1)}>{t.retry}</button>}
-            </div>
-          )}
-        </div>
-        <small className="examiner-credit">
-          <a href={source.href} rel="noreferrer" target="_blank">{source.name}</a>
-          {' · '}<a href="https://creativecommons.org/licenses/by/4.0/" rel="noreferrer" target="_blank">CC BY 4.0</a>
-          <span>{t.adapted}</span>
-        </small>
-        {state === 'ready' && (
-          <details>
-            <summary>{t.expression}</summary>
-            <p>{t.speech}</p>
-            {supported.map((key) => (
-              <label key={key}>
-                {t[key]}
-                <input type="range" min={['yaw', 'nod', 'gaze', 'brows'].includes(key) ? -100 : 0}
-                  max={100} value={values[key] ?? 0} onChange={(event) => {
-                    const next = event.currentTarget.valueAsNumber;
-                    motion.pose(key, next);
-                    setValues((previous) => ({ ...previous, [key]: next }));
-                  }} />
-              </label>
+      {visible && (
+        <>
+          <div className="examiner-options">
+            {(['female', 'male'] as const).map((option) => (
+              <button
+                key={option}
+                type="button"
+                aria-pressed={avatar === option}
+                onClick={() => choose(option)}
+              >
+                {t[option]}
+              </button>
             ))}
-            <div className="examiner-options">
-              <button type="button" onClick={() => motion.reset()}>{t.reset}</button>
-              {supported.includes('open') && <button type="button" onClick={() => motion.demo()}>{t.demo}</button>}
-            </div>
-          </details>
-        )}
-      </>}
+          </div>
+          <div className="examiner-frame" data-state={state}>
+            <canvas ref={canvas} key={avatar + revision} aria-label={t[avatar]} />
+            {state === 'ready' ? (
+              <button
+                className="examiner-camera"
+                type="button"
+                aria-pressed={closeup}
+                onClick={() => {
+                  setCloseup(!closeup);
+                  motion.closeup(!closeup);
+                }}
+              >
+                {closeup ? t.half : t.close}
+              </button>
+            ) : (
+              <div role="status">
+                {state === 'failed' ? t.unavailable : t.pending}
+                {state === 'failed' && (
+                  <button type="button" onClick={() => reload(revision + 1)}>
+                    {t.retry}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+          <small className="examiner-credit">
+            <a href={source.href} rel="noreferrer" target="_blank">
+              {source.name}
+            </a>
+            {' · '}
+            <a href="https://creativecommons.org/licenses/by/4.0/" rel="noreferrer" target="_blank">
+              CC BY 4.0
+            </a>
+            <span>{t.adapted}</span>
+          </small>
+          {state === 'ready' && (
+            <details>
+              <summary>{t.expression}</summary>
+              <p>{t.speech}</p>
+              {supported.map((key) => (
+                <label key={key}>
+                  {t[key]}
+                  <input
+                    type="range"
+                    min={['yaw', 'nod', 'gaze', 'brows'].includes(key) ? -100 : 0}
+                    max={100}
+                    value={values[key] ?? 0}
+                    onChange={(event) => {
+                      const next = event.currentTarget.valueAsNumber;
+                      motion.pose(key, next);
+                      setValues((previous) => ({ ...previous, [key]: next }));
+                    }}
+                  />
+                </label>
+              ))}
+              <div className="examiner-options">
+                <button type="button" onClick={() => motion.reset()}>
+                  {t.reset}
+                </button>
+                {supported.includes('open') && (
+                  <button type="button" onClick={() => motion.demo()}>
+                    {t.demo}
+                  </button>
+                )}
+              </div>
+            </details>
+          )}
+        </>
+      )}
     </section>
   );
 }

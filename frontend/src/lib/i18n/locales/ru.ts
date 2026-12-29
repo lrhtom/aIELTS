@@ -6,7 +6,7 @@ import type { LocaleCatalog } from '../types';
  * count-driven message carries the plural variants this language's own rule selects.
  */
 export const ru: LocaleCatalog = {
-  'app.name': 'Engram',
+  'app.name': 'aIELTS',
   'nav.today': 'Сегодня',
   'nav.decks': 'Колоды',
   'nav.stats': 'Статистика',
@@ -143,7 +143,7 @@ export const ru: LocaleCatalog = {
   'error.invalid_credentials': 'Неверное имя пользователя или пароль',
   'error.user_disabled': 'Этот аккаунт отключён',
   'error.totp_required': 'Требуется двухфакторная аутентификация',
-  'auth.login.heading': 'Вход в Engram',
+  'auth.login.heading': 'Вход в aIELTS',
   'auth.login.submit': 'Войти',
   'auth.login.to_register': 'Нет аккаунта? Зарегистрируйтесь',
   'auth.field.username': 'Имя пользователя',
@@ -538,7 +538,7 @@ export const ru: LocaleCatalog = {
   'auth.register.submit': 'Создать аккаунт',
   'auth.register.to_login': 'Уже есть аккаунт? Войдите',
   'auth.setup.heading': 'Создайте первого администратора',
-  'auth.setup.intro': 'Настройте первый аккаунт администратора, чтобы начать пользоваться Engram.',
+  'auth.setup.intro': 'Настройте первый аккаунт администратора, чтобы начать пользоваться aIELTS.',
   'auth.setup.submit': 'Создать администратора',
   'auth.setup.unavailable': 'Настройка уже завершена. Войдите.',
   'auth.error.username_required': 'Введите имя пользователя.',

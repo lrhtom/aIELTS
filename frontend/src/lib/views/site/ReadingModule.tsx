@@ -1,23 +1,33 @@
+import {localeStore as language} from '../../i18n'
 import * as View from '../../react/view';
 import './ReadingModule.css';
-import { tick, onDestroy } from '../../react/view';
-import { practiceParts, practicePath, resetPractice } from '../../site/bank';
-import { ArrowLeft, Check, Highlighter, RotateCcw, Trash2, WandSparkles } from 'lucide-react';
-import { apiClient } from '../../api';
+import { tick, onMount } from '../../react/view';
+import { practiceParts, practicePath } from '../../site/bank';
+import { ArrowLeft, Highlighter, Trash2, WandSparkles } from 'lucide-react';
+import { jobText } from '../../i18n/paperJobs';
+import { activeRun, addPaperJob, canGenerate, failureMessage, runPaperJob, type PaperJob } from '../../site/paperJobs';
 import { siteText as s } from '../../i18n/site';
 import { navigate, routeStore } from '../../router';
+import { paperLabel, questionHint, readingTopics as topics } from '../../i18n/paperLabels';
 import { examText as e } from '../../i18n/exam';
-import { generatePaper, validWordRange, readingGroups } from '../../site/paperWorkflow';
-import { confirmSubmission, itemPath, matchesAnswer, samplePractice } from '../../site/examReview';
+import { validWordRange, readingGroups } from '../../site/paperWorkflow';
+import { confirmSubmission, matchesAnswer, samplePractice } from '../../site/examReview';
 import ExamVocabularyConfig from '../../components/site/ExamVocabularyConfig';
 import WorkflowPipelineBar from '../../components/site/WorkflowPipelineBar';
+import { ExamDivider, ExamUnderline } from '../../components/site/ExamTools';
 import PracticeBottomBar from '../../components/site/PracticeBottomBar';
-import ExamMarkedText from '../../components/site/ExamMarkedText';
+import ExamMarkedText, { targetWords } from '../../components/site/ExamMarkedText';
 import MatchingLetterGrid from '../../components/site/MatchingLetterGrid';
-import type { DifficultyBand, ExtendedSiteState, ReadingQuestionType, WorkflowRunMeta } from '../../site/types';
-type ViewProps = { ext: ExtendedSiteState; initialTab?: 'practice' | 'config' };
+import type { DifficultyBand, ExtendedSiteState, ReadingQuestionType } from '../../site/types';
+type ViewProps = { paperJobs?: PaperJob[]; ext: ExtendedSiteState; initialTab?: 'practice' | 'config' };
 const ReadingModule = View.component<ViewProps>(function ReadingModule(__input) {
   const ext = View.prop(__input, 'ext');
+  const paperJobs = View.prop(__input, 'paperJobs', () => []);
+  const pending = View.computed(() => paperJobs.value.find((job) =>
+    'questionType' in job.config && activeRun(job.id),
+  ));
+  const currentRun = View.computed(() => pending.value && activeRun(pending.value.id));
+  const busy = View.computed(() => Boolean(currentRun.value));
   const initialTab = View.prop(__input, 'initialTab', () => 'config' as const);
 
   const difficulties: DifficultyBand[] = ['6.0', '6.5', '7.0', '7.5', '8.0', '8.5'];
@@ -38,7 +48,6 @@ const ReadingModule = View.component<ViewProps>(function ReadingModule(__input) 
       : [...types, type];
   }
 
-  const topics = ['random', 'environment', 'education', 'technology', 'history', 'science', 'society', 'urbanization'];
 
   const isPractice = View.computed(() => initialTab.value === 'practice');
   const query = View.computed(() => routeStore.value.query);
@@ -47,13 +56,17 @@ const ReadingModule = View.component<ViewProps>(function ReadingModule(__input) 
 
   const activePassageIdx = View.state(0);
   const passage = View.computed(() => parts.value[activePassageIdx.value] ?? parts.value[0]);
+  const clockTarget = View.state<HTMLSpanElement>();
   const timer = View.state<{ flushTimer(): void }>();
   const article = View.state<HTMLElement>();
+  const showTargets = View.state(true);
+  const targets = View.computed(() => targetWords(passage.value?.targetVocab, passage.value?.paragraphs ?? []));
   const showWords = View.state(false);
   const showQuestions = View.state(true);
   const hideMeaning = View.state(false);
   const searchTerm = View.state('');
   const width = View.state(52);
+  const dictionaryWidth = View.state(19);
   const selection = View.state('');
   const vocabulary = View.computed(() => {
     if (!showWords.value) return [];
@@ -62,6 +75,7 @@ const ReadingModule = View.component<ViewProps>(function ReadingModule(__input) 
       const [term, ...details] = row.trim().split(/\s+-\s+/);
       if (term) words.set(term, details.join(' - '));
     }
+    for (const word of targets.value) if (!words.has(word)) words.set(word, '');
     for (const plan of ext.value.plans) for (const word of plan.words) words.set(word.word, word.meaning);
     for (const book of ext.value.notebooks) for (const word of book.entries) words.set(word.word, word.customMeaning);
     const query = searchTerm.value.trim().toLowerCase();
@@ -85,18 +99,11 @@ const ReadingModule = View.component<ViewProps>(function ReadingModule(__input) 
       article.value?.parentElement?.querySelector('.questions-pane')?.scrollTo(0, 0);
     });
   }
-  const controller = new AbortController();
-
-  onDestroy(() => controller.abort());
-
-  async function checkPart() {
-    if (!passage.value || !confirmSubmission([passage.value], ext.value.readingAnswers, e.value.confirm)) return;
-    timer.value?.flushTimer();
-    passage.value.submitted = true;
-    const target = itemPath(practicePath('/reading/analysis', query.value), passage.value.questions[0]?.id);
-    await tick();
-    navigate(target);
-  }
+  let mounted = false;
+  onMount(() => {
+    mounted = true;
+    return () => { mounted = false; };
+  });
 
   async function submitPaper() {
     if (!confirmSubmission(parts.value, ext.value.readingAnswers, e.value.confirm)) return;
@@ -106,8 +113,6 @@ const ReadingModule = View.component<ViewProps>(function ReadingModule(__input) 
   }
 
   const lastAutoType = View.state('');
-  const wfMeta = View.state<WorkflowRunMeta | null>(null);
-  const busy = View.state(false);
   const errorMsg = View.state('');
 
   // Auto-locate the passage containing the requested questionType when arriving from config
@@ -145,13 +150,6 @@ const ReadingModule = View.component<ViewProps>(function ReadingModule(__input) 
     })),
   );
 
-  const score = View.computed(() => {
-    if (!passage.value) return { right: 0, total: 0 };
-    const checkable = passage.value.questions.filter((q) => q.answer);
-    const right = checkable.filter((q) => matchesAnswer(q, ext.value.readingAnswers[q.id])).length;
-    return { right, total: checkable.length };
-  });
-
   function hasInlineBlank(prompt: string): boolean {
     return /_{3,}/.test(prompt);
   }
@@ -185,7 +183,17 @@ const ReadingModule = View.component<ViewProps>(function ReadingModule(__input) 
     return idx >= 0 ? String.fromCharCode(65 + idx) : '';
   }
 
-  function addHighlight() {
+  const underlines=View.computed(()=>ext.value.readingUnderlines?.[passage.value?.id??'']??[])
+ const zhReading=View.computed(()=>language.value.startsWith('zh'))
+ function underline(){
+ if(!passage.value||!selection.value)return
+ const key=passage.value.id
+ const text=selection.value.slice(0,180)
+ const list=underlines.value
+ ;(ext.value.readingUnderlines??={})[key]=list.includes(text)?list.filter(item=>item!==text):[...list,text]
+ selection.value='';window.getSelection()?.removeAllRanges()
+ }
+ function addHighlight() {
     if (!passage.value || typeof window === 'undefined') return;
     const text = selection.value;
     if (!text) return;
@@ -200,6 +208,7 @@ const ReadingModule = View.component<ViewProps>(function ReadingModule(__input) 
   function clearHighlights() {
     if (!passage.value) return;
     ext.value.readingHighlights[passage.value.id] = [];
+ if(ext.value.readingUnderlines)delete ext.value.readingUnderlines[passage.value.id]
   }
 
   function removeHighlight(snippet: string) {
@@ -221,32 +230,16 @@ const ReadingModule = View.component<ViewProps>(function ReadingModule(__input) 
 
   async function generateViaWorkflow() {
     if (busy.value || !validWordRange(ext.value.readingConfig)) return;
-    busy.value = true;
+    if (!canGenerate()) return;
     errorMsg.value = '';
-    try {
-      const config = View.snapshot(ext.value.readingConfig);
-      if (config.mode !== 'full' || config.fullScope !== 'single') delete config.questionTypes;
-      const result = await generatePaper(
-        config,
-        apiClient.getCsrfToken(),
-        controller.signal,
-        (meta) => (wfMeta.value = meta),
-        ext.value.aiRetryLimit,
-      );
-      if (controller.signal.aborted) return;
-      const paperId = result.data?.[0]?.paperId;
-      if (!result.ok || !result.data || !paperId) {
-        errorMsg.value = s.value.wfUnavailable;
-        return;
-      }
-      ext.value.readingPassages.unshift(...result.data);
-      await tick();
-      navigate('/reading?bankId=' + paperId);
-    } catch {
-      if (!controller.signal.aborted) errorMsg.value = s.value.wfUnavailable;
-    } finally {
-      busy.value = false;
-    }
+    const config = View.snapshot(ext.value.readingConfig);
+    if (config.mode !== 'full' || config.fullScope !== 'single') delete config.questionTypes;
+    const jobs = paperJobs.value;
+    const job = addPaperJob(jobs, config);
+    const id = await runPaperJob(jobs, job, ext.value);
+    if (!mounted) return;
+    if (id) navigate('/reading?bankId=' + encodeURIComponent(id));
+    else errorMsg.value = failureMessage(job);
   }
   return () => {
     const visiblePassage = passage.value;
@@ -254,48 +247,38 @@ const ReadingModule = View.component<ViewProps>(function ReadingModule(__input) 
       <>
         <View.Listener target="document" event="selectionchange" handler={captureSelection} />
         <section className={View.classes('site-page', 'view-readingmodule')}>
-          <div className={View.classes('site-head', 'view-readingmodule')}>
-            <div className="view-readingmodule">
-              {isPractice.value ? (
-                <button
-                  onClick={async () => {
-                    timer.value?.flushTimer();
-                    await tick();
-                    navigate(backTarget.value.href);
-                  }}
-                  className={View.classes('site-btn sm', 'view-readingmodule')}
-                  style={View.style('margin-bottom:8px;')}
-                >
-                  <ArrowLeft size={14} />
-                  {backTarget.value.label}
-                </button>
-              ) : (
-                <a href="/practice/ai" className={View.classes('site-btn sm', 'view-readingmodule')}>
-                  <ArrowLeft size={14} />
-                  {s.value.hub}
-                </a>
-              )}
-              <h1 className="view-readingmodule">{s.value.reading}</h1>
-              {!isPractice.value ? <p className="view-readingmodule">{s.value.readingSubtitle}</p> : null}
+          {!isPractice.value || !visiblePassage ? (
+          <div className="site-head view-readingmodule">
+            <div>
+              <a href={isPractice.value ? backTarget.value.href : '/practice/ai'} className="site-btn sm">
+                <ArrowLeft size={14} />
+                {isPractice.value ? backTarget.value.label : s.value.hub}
+              </a>
+              <h1>{s.value.reading}</h1>
+              {!isPractice.value && <p>{s.value.readingSubtitle}</p>}
             </div>
-            {isPractice.value ? (
-              <span className={View.classes('site-pill blue', 'view-readingmodule')}>
-                {parts.value.reduce((sum, item) => sum + item.questions.length, 0)} {s.value.questionCount}
-              </span>
-            ) : (
-              <span className={View.classes('site-pill blue', 'view-readingmodule')}>
-                {s.value.workflowTag}
-                {' · '}
-                {ext.value.readingConfig.difficulty}
-              </span>
+            {!isPractice.value && (
+              <span className="site-pill blue">{s.value.workflowTag} · {ext.value.readingConfig.difficulty}</span>
             )}
           </div>
-          {errorMsg.value ? (
+        ) : null}
+        {errorMsg.value ? (
             <div role="alert" className={View.classes('site-alert error', 'view-readingmodule')}>
               {errorMsg.value}
             </div>
           ) : null}
-          <WorkflowPipelineBar meta={wfMeta.value} />
+          {!isPractice.value && currentRun.value && (
+            <>
+              <WorkflowPipelineBar meta={currentRun.value.meta} />
+              <div className="site-row" role="status">
+                <span className="site-note">{jobText.value.working}</span>
+                <a className="site-btn sm" href="/practice/ai/bank?skill=reading">{s.value.backToBank}</a>
+                <button className="site-btn sm" onClick={() => currentRun.value?.controller.abort()}>
+                  {jobText.value.cancel}
+                </button>
+              </div>
+            </>
+          )}
           {!isPractice.value ? (
             <div
               className={View.classes('site-panel', 'view-readingmodule')}
@@ -427,7 +410,7 @@ const ReadingModule = View.component<ViewProps>(function ReadingModule(__input) 
                       <View.Fragment key={View.keyFor(__index)}>
                         {
                           <option value={tp} className="view-readingmodule">
-                            {tp}
+                            {paperLabel(tp)}
                           </option>
                         }
                       </View.Fragment>
@@ -507,6 +490,10 @@ const ReadingModule = View.component<ViewProps>(function ReadingModule(__input) 
                                           (ext.value.readingConfig.questionTypes?.length ?? 0) >= 3 &&
                                           !ext.value.readingConfig.questionTypes?.includes(qt)
                                         }
+                                        title={questionHint(qt)}
+                                        aria-pressed={customMix.value
+                                          ? Boolean(ext.value.readingConfig.questionTypes?.includes(qt))
+                                          : ext.value.readingConfig.questionType === qt}
                                         onClick={() => selectType(qt)}
                                         className={View.classes(
                                           'site-btn sm',
@@ -516,7 +503,7 @@ const ReadingModule = View.component<ViewProps>(function ReadingModule(__input) 
                                           'view-readingmodule',
                                         )}
                                       >
-                                        {qt.replaceAll('_', ' ')}
+                                        {paperLabel(qt)}
                                       </button>
                                     }
                                   </View.Fragment>
@@ -533,6 +520,11 @@ const ReadingModule = View.component<ViewProps>(function ReadingModule(__input) 
                   ) : null}
                 </>
               ) : null}
+              {ext.value.readingConfig.mode === 'single' && (
+                <p className="site-note" aria-live="polite">
+                  <strong>{paperLabel(ext.value.readingConfig.questionType)}</strong> · {questionHint(ext.value.readingConfig.questionType)}
+                </p>
+              )}
               <ExamVocabularyConfig plans={ext.value.plans} config={ext.value.readingConfig} />
               <label className={View.classes('site-field', 'view-readingmodule')}>
                 <span className="view-readingmodule">{s.value.customPrompt}</span>
@@ -567,59 +559,24 @@ const ReadingModule = View.component<ViewProps>(function ReadingModule(__input) 
             <>
               {visiblePassage ? (
                 <>
-                  <div
-                    className={View.classes('site-row', 'view-readingmodule')}
-                    style={View.style('margin-bottom:12px;')}
-                  >
-                    {View.items(parts.value).map((p, idx) => (
-                      <View.Fragment key={View.keyFor(p.id)}>
-                        {
-                          <button
-                            onClick={() => switchPassage(idx)}
-                            className={View.classes(
-                              'site-btn sm',
-                              activePassageIdx.value === idx && 'primary',
-                              'view-readingmodule',
-                            )}
-                          >
-                            {p.label}
-                          </button>
-                        }
-                      </View.Fragment>
-                    ))}
-                    <div className={View.classes('site-row tools', 'view-readingmodule')}>
-                      <button
-                        aria-pressed={showWords.value}
-                        onClick={() => {
-                          showWords.value = !showWords.value;
-                        }}
-                        className={View.classes('site-btn sm', 'view-readingmodule')}
-                      >
-                        {e.value.words}
-                      </button>
-                      <button
-                        aria-pressed={showQuestions.value}
-                        onClick={() => {
-                          showQuestions.value = !showQuestions.value;
-                        }}
-                        className={View.classes('site-btn sm', 'view-readingmodule')}
-                      >
-                        {e.value.questions}
-                      </button>
-                      {showQuestions.value ? (
-                        <input
-                          type="range"
-                          min="35"
-                          max="68"
-                          aria-label={e.value.width}
-                          className={View.classes('width-slider', 'view-readingmodule')}
-                          value={width.value ?? ''}
-                          onInput={(__event) => {
-                            width.value = View.inputValue(__event.currentTarget, width.value);
-                          }}
-                        />
-                      ) : null}
+                  <ExamUnderline key={visiblePassage.id} selector=".split-view.view-readingmodule" />
+                  <div className="exam-toolbar view-readingmodule">
+                    <div className="site-row tools view-readingmodule">
+                      <button className="site-btn sm view-readingmodule" aria-pressed={showWords.value}
+                        onClick={() => { showWords.value = !showWords.value; }}>{e.value.words}</button>
+                      <button className="site-btn sm view-readingmodule" aria-pressed={showQuestions.value}
+                        onClick={() => { showQuestions.value = !showQuestions.value; }}>{e.value.questions}</button>
+                      {showQuestions.value && (
+                        <input type="range" min="35" max="68" aria-label={e.value.width}
+                          className="width-slider view-readingmodule" value={width.value}
+                          onChange={(event) => { width.value = event.currentTarget.valueAsNumber; }} />
+                      )}
                     </div>
+                    <span className="exam-time" ref={View.refFor(__input, 'clockTarget', (node) => { clockTarget.value = node; })} />
+                    <button className="site-btn sm" aria-pressed={showTargets.value}
+                      onClick={() => { showTargets.value = !showTargets.value; }}>
+                      {showTargets.value ? e.value.hideTargets : e.value.showTargets}
+                    </button>
                   </div>
                   <div
                     className={View.classes(
@@ -628,8 +585,17 @@ const ReadingModule = View.component<ViewProps>(function ReadingModule(__input) 
                       !showQuestions.value && 'without-questions',
                       'view-readingmodule',
                     )}
-                    style={{ '--text-width': width.value + 'fr', '--question-width': 100 - width.value + 'fr' }}
+                    style={{ '--text-width': width.value + 'fr', '--question-width': 100 - width.value + 'fr',
+                      '--dictionary-width': dictionaryWidth.value + '%' }}
                   >
+                    {showWords.value && (
+                      <ExamDivider label={e.value.words} column={1} value={dictionaryWidth.value}
+                        min={15} max={31} onChange={(next) => { dictionaryWidth.value = next; }} />
+                    )}
+                    {showQuestions.value && (
+                      <ExamDivider label={e.value.width} column={showWords.value ? 2 : 1} value={width.value}
+                        min={35} max={68} onChange={(next) => { width.value = next; }} />
+                    )}
                     {showWords.value ? (
                       <aside className={View.classes('site-panel vocabulary', 'view-readingmodule')}>
                         <h2 className="view-readingmodule">{e.value.words}</h2>
@@ -708,7 +674,8 @@ const ReadingModule = View.component<ViewProps>(function ReadingModule(__input) 
                             <Highlighter size={13} />
                             {s.value.highlightSelected}
                           </button>
-                          {highlights.value.length ? (
+                          <button className="site-btn sm" disabled={!selection.value} onMouseDown={e=>e.preventDefault()} onClick={underline}><u>{zhReading.value?'划线 / 取消':'Underline / remove'}</u></button>
+ {highlights.value.length || underlines.value.length ? (
                             <button
                               aria-label={s.value.clearHighlights}
                               onClick={clearHighlights}
@@ -733,7 +700,7 @@ const ReadingModule = View.component<ViewProps>(function ReadingModule(__input) 
                                 {para.key}
                                 {'.'}
                               </strong>{' '}
-                              <ExamMarkedText text={para.text} highlights={highlights.value} />
+                              <ExamMarkedText text={para.text} highlights={highlights.value} underlines={underlines.value} targets={showTargets.value ? targets.value : []} />
                             </p>
                           }
                         </View.Fragment>
@@ -785,8 +752,9 @@ const ReadingModule = View.component<ViewProps>(function ReadingModule(__input) 
                                       {'Q'}
                                       {q.number ?? idx + 1}
                                       {' · '}
-                                      {q.type.replaceAll('_', ' ')}
-                                    </span>
+                                      {paperLabel(q.type)}
+ </span>
+ <details><summary>{zhReading.value?'题型讲解':'How to answer'}</summary><p className="site-note">{questionHint(q.type)}</p></details>
                                     {visiblePassage.submitted && q.answer ? (
                                       <span
                                         className={View.classes(
@@ -963,40 +931,6 @@ const ReadingModule = View.component<ViewProps>(function ReadingModule(__input) 
                             })()}
                           </View.Fragment>
                         ))}
-                        <div className={View.classes('site-row', 'view-readingmodule')}>
-                          {!visiblePassage.submitted ? (
-                            <button
-                              onClick={checkPart}
-                              className={View.classes('site-btn primary', 'view-readingmodule')}
-                            >
-                              <Check size={15} />
-                              {s.value.checkAnswers}
-                            </button>
-                          ) : (
-                            <>
-                              <span className={View.classes('site-pill', 'view-readingmodule')}>
-                                {score.value.total
-                                  ? `${s.value.scoreLabel} · ${score.value.right} / ${score.value.total}`
-                                  : s.value.pendingGrade}
-                              </span>
-                              <a
-                                href={report.value}
-                                className={View.classes('site-btn primary sm', 'view-readingmodule')}
-                              >
-                                {s.value.viewAttempt}
-                              </a>
-                              <button
-                                onClick={() => {
-                                  resetPractice(visiblePassage, ext.value);
-                                }}
-                                className={View.classes('site-btn', 'view-readingmodule')}
-                              >
-                                <RotateCcw size={14} />
-                                {s.value.resetAttempt}
-                              </button>
-                            </>
-                          )}
-                        </div>
                       </div>
                     ) : null}
                   </div>
@@ -1006,8 +940,9 @@ const ReadingModule = View.component<ViewProps>(function ReadingModule(__input) 
                     onSelectPart={switchPassage}
                     onJump={jumpToQuestion}
                     onExit={() => navigate(backTarget.value.href)}
-                    onSubmit={submitPaper}
-                    submitLabel={s.value.submitAndReport}
+                    clockTarget={clockTarget.value}
+                    onSubmit={parts.value.every((part) => part.submitted) ? () => navigate(report.value) : submitPaper}
+                    submitLabel={parts.value.every((part) => part.submitted) ? s.value.viewAttempt : s.value.submitAndReport}
                     exitLabel={backTarget.value.label}
                     ref={View.refFor(__input, 'timer', (__node) => {
                       timer.value = __node;

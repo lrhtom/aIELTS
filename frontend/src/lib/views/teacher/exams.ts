@@ -76,7 +76,12 @@ export function finishPart(exam: Exam, action: 'submit' | 'forfeit' | 'tick', no
   if (!part || part.state !== 'running') return;
   const expired = part.deadline !== null && now >= part.deadline;
   if (!expired && action === 'tick') return;
-  if (expired) part.state = 'expired';
+  if (expired) {
+    const answered = part.tasks.filter(task => task.response.trim()).length;
+    const complete = answered > 0 && answered === part.tasks.length;
+    if (action === 'tick' && !complete && now <= part.deadline! + 60000) return;
+    part.state = answered ? 'submitted' : 'expired';
+  }
   else part.state = action === 'forfeit' ? 'forfeited' : 'submitted';
   for (const task of part.tasks) {
     if (part.state === 'forfeited' || !task.response.trim()) continue;

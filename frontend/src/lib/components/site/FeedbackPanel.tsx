@@ -1,10 +1,12 @@
 import * as View from '../../react/view';
 import './FeedbackPanel.css';
+import { platformText as t } from '../../i18n/platform';
 import { onMount } from '../../react/view';
 import { authStore } from '../../auth';
 import { siteText as s } from '../../i18n/site';
 import { siteRequest } from '../../site/backend';
 import FeedbackRecords, {
+  SurveyPreview,
   basicRatings,
   categories,
   feedbackError,
@@ -32,6 +34,7 @@ const FeedbackPanel = View.component<ViewProps>(function FeedbackPanel(__input) 
   const mostUseful = View.state('');
   const improvements = View.state('');
   const comment = View.state('');
+  const editing = View.state(false);
   const expanded = View.state(false);
   const controller = new AbortController();
   const canSubmitFeedback = View.computed(
@@ -50,7 +53,11 @@ const FeedbackPanel = View.component<ViewProps>(function FeedbackPanel(__input) 
   function reuse() {
     const record = data.value?.surveys?.[0];
     if (!record) return;
-    scores.value = { overall: record.overall, ease: record.ease, accuracy: record.accuracy };
+    scores.value = {
+      overall: record.overall,
+      ease: record.ease,
+      accuracy: record.accuracy,
+    };
     prepDuration.value = record.prepDuration ?? '';
     targetBand.value = record.targetBand ?? '';
     ratings.value = { ...record.ratings };
@@ -84,12 +91,24 @@ const FeedbackPanel = View.component<ViewProps>(function FeedbackPanel(__input) 
         const body = action ? { action, ...(action === 'survey' ? survey : feedback) } : undefined;
         const result = await siteRequest<FeedbackData>('feedback', body, 'POST', controller.signal);
         if (!ready.value || controller.signal.aborted) return;
-        data.value = { feedbacks: result.feedbacks ?? [], surveys: result.surveys ?? [] };
+        data.value = {
+          feedbacks: result.feedbacks ?? [],
+          surveys: result.surveys ?? [],
+        };
       } else if (demo.value) {
         if (action === 'feedback') {
-          demo.value.feedbacks.unshift({ ...feedback, id: crypto.randomUUID(), status: 'open', createdAt: Date.now() });
+          demo.value.feedbacks.unshift({
+            ...feedback,
+            id: crypto.randomUUID(),
+            status: 'open',
+            createdAt: Date.now(),
+          });
         } else if (action === 'survey') {
-          demo.value.surveys.unshift({ ...survey, id: crypto.randomUUID(), createdAt: Date.now() });
+          demo.value.surveys.unshift({
+            ...survey,
+            id: crypto.randomUUID(),
+            createdAt: Date.now(),
+          });
         }
         data.value = demo.value;
       }
@@ -99,7 +118,7 @@ const FeedbackPanel = View.component<ViewProps>(function FeedbackPanel(__input) 
         scores.value = { overall: 4, ease: 4, accuracy: 4 };
         ratings.value = {};
         prepDuration.value = targetBand.value = mostUseful.value = improvements.value = comment.value = '';
-        expanded.value = false;
+        expanded.value = editing.value = false;
       }
     } catch (failure) {
       const key = feedbackError(failure);
@@ -217,120 +236,47 @@ const FeedbackPanel = View.component<ViewProps>(function FeedbackPanel(__input) 
                 </button>
               </fieldset>
             </form>
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                void request('survey');
-              }}
-              className={View.classes('site-panel', 'view-feedbackpanel')}
-            >
-              <fieldset disabled={busy.value} className="view-feedbackpanel">
-                <legend className="view-feedbackpanel">{s.value.surveyTab}</legend>
-                <div className={View.classes('site-row', 'view-feedbackpanel')}>
-                  <span className={View.classes('site-note', 'view-feedbackpanel')}>{text.value.rating}</span>
-                  {data.value.surveys?.length ? (
-                    <button type="button" onClick={reuse} className={View.classes('site-btn sm', 'view-feedbackpanel')}>
-                      {text.value.reuse}
-                    </button>
-                  ) : null}
-                </div>
-                {View.items(basicRatings).map((key, __index) => (
-                  <View.Fragment key={View.keyFor(__index)}>
-                    {
-                      <label className={View.classes('score', 'view-feedbackpanel')}>
-                        <span className="view-feedbackpanel">{text.value[key]}</span>
-                        <select
-                          className="view-feedbackpanel"
-                          value={scores.value[key] ?? ''}
-                          onChange={(__event) => {
-                            scores.value[key] = View.inputValue(__event.currentTarget, scores.value[key]);
-                          }}
-                        >
-                          {View.items([1, 2, 3, 4, 5]).map((value, __index) => (
-                            <View.Fragment key={View.keyFor(__index)}>
-                              {
-                                <option value={value} className="view-feedbackpanel">
-                                  {value}
-                                  {' / 5'}
-                                </option>
-                              }
-                            </View.Fragment>
-                          ))}
-                        </select>
-                      </label>
-                    }
-                  </View.Fragment>
-                ))}
-                <details
-                  className="view-feedbackpanel"
-                  open={expanded.value}
-                  onToggle={(__event) => {
-                    expanded.value = __event.currentTarget.open;
-                  }}
-                >
-                  <summary className="view-feedbackpanel">{text.value.extended}</summary>
-                  <label className={View.classes('score', 'view-feedbackpanel')}>
-                    <span className="view-feedbackpanel">{text.value.prepDuration}</span>
-                    <select
-                      className="view-feedbackpanel"
-                      value={prepDuration.value ?? ''}
-                      onChange={(__event) => {
-                        prepDuration.value = View.inputValue(__event.currentTarget, prepDuration.value);
-                      }}
-                    >
-                      <option value="" className="view-feedbackpanel">
-                        {'—'}
-                      </option>
-                      {View.items(prepOptions).map((key, __index) => (
-                        <View.Fragment key={View.keyFor(__index)}>
-                          {
-                            <option value={key} className="view-feedbackpanel">
-                              {text.value[key]}
-                            </option>
-                          }
-                        </View.Fragment>
-                      ))}
-                    </select>
-                  </label>
-                  <label className={View.classes('score', 'view-feedbackpanel')}>
-                    <span className="view-feedbackpanel">{text.value.targetBand}</span>
-                    <select
-                      className="view-feedbackpanel"
-                      value={targetBand.value ?? ''}
-                      onChange={(__event) => {
-                        targetBand.value = View.inputValue(__event.currentTarget, targetBand.value);
-                      }}
-                    >
-                      <option value="" className="view-feedbackpanel">
-                        {'—'}
-                      </option>
-                      {View.items(['5.5-6.0', '6.5', '7.0', '7.5+']).map((value, __index) => (
-                        <View.Fragment key={View.keyFor(__index)}>
-                          {
-                            <option value={value} className="view-feedbackpanel">
-                              {value}
-                            </option>
-                          }
-                        </View.Fragment>
-                      ))}
-                    </select>
-                  </label>
-                  {View.items(ratingKeys).map((key, __index) => (
+            {data.value.surveys[0] && !editing.value ? (
+              <div>
+                <SurveyPreview row={data.value.surveys[0]} />
+                <button type="button" className="site-btn sm" onClick={() => (editing.value = true)}>
+                  {t.value.again}
+                </button>
+              </div>
+            ) : (
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void request('survey');
+                }}
+                className={View.classes('site-panel', 'view-feedbackpanel')}
+              >
+                <fieldset disabled={busy.value} className="view-feedbackpanel">
+                  <legend className="view-feedbackpanel">{s.value.surveyTab}</legend>
+                  <div className={View.classes('site-row', 'view-feedbackpanel')}>
+                    <span className={View.classes('site-note', 'view-feedbackpanel')}>{text.value.rating}</span>
+                    {data.value.surveys?.length ? (
+                      <button
+                        type="button"
+                        onClick={reuse}
+                        className={View.classes('site-btn sm', 'view-feedbackpanel')}
+                      >
+                        {text.value.reuse}
+                      </button>
+                    ) : null}
+                  </div>
+                  {View.items(basicRatings).map((key, __index) => (
                     <View.Fragment key={View.keyFor(__index)}>
                       {
                         <label className={View.classes('score', 'view-feedbackpanel')}>
                           <span className="view-feedbackpanel">{text.value[key]}</span>
                           <select
-                            value={ratings.value[key] ?? ''}
-                            onChange={(event) => {
-                              if (event.currentTarget.value) ratings.value[key] = Number(event.currentTarget.value);
-                              else delete ratings.value[key];
-                            }}
                             className="view-feedbackpanel"
+                            value={scores.value[key] ?? ''}
+                            onChange={(__event) => {
+                              scores.value[key] = View.inputValue(__event.currentTarget, scores.value[key]);
+                            }}
                           >
-                            <option value="" className="view-feedbackpanel">
-                              {'—'}
-                            </option>
                             {View.items([1, 2, 3, 4, 5]).map((value, __index) => (
                               <View.Fragment key={View.keyFor(__index)}>
                                 {
@@ -346,73 +292,159 @@ const FeedbackPanel = View.component<ViewProps>(function FeedbackPanel(__input) 
                       }
                     </View.Fragment>
                   ))}
-                  <label className={View.classes('site-field', 'view-feedbackpanel')}>
-                    <span className="view-feedbackpanel">
-                      {text.value.mostUseful}
-                      {' · '}
-                      {size(mostUseful.value)}
-                      {'/2000 '}
-                      {text.value.byte}
-                    </span>
-                    <textarea
-                      rows={2}
-                      maxLength={2000}
-                      className="view-feedbackpanel"
-                      value={mostUseful.value ?? ''}
-                      onInput={(__event) => {
-                        mostUseful.value = View.inputValue(__event.currentTarget, mostUseful.value);
-                      }}
-                    />
-                  </label>
-                  <label className={View.classes('site-field', 'view-feedbackpanel')}>
-                    <span className="view-feedbackpanel">
-                      {text.value.improvements}
-                      {' · '}
-                      {size(improvements.value)}
-                      {'/2000 '}
-                      {text.value.byte}
-                    </span>
-                    <textarea
-                      rows={2}
-                      maxLength={2000}
-                      className="view-feedbackpanel"
-                      value={improvements.value ?? ''}
-                      onInput={(__event) => {
-                        improvements.value = View.inputValue(__event.currentTarget, improvements.value);
-                      }}
-                    />
-                  </label>
-                </details>
-                <label className={View.classes('site-field', 'view-feedbackpanel')}>
-                  <span className="view-feedbackpanel">
-                    {s.value.surveyComment}
-                    {' · '}
-                    {size(comment.value)}
-                    {'/8000 '}
-                    {text.value.byte}
-                  </span>
-                  <textarea
-                    rows={2}
-                    maxLength={8000}
+                  <details
                     className="view-feedbackpanel"
-                    value={comment.value ?? ''}
-                    onInput={(__event) => {
-                      comment.value = View.inputValue(__event.currentTarget, comment.value);
+                    open={expanded.value}
+                    onToggle={(__event) => {
+                      expanded.value = __event.currentTarget.open;
                     }}
-                  />
-                </label>
-                {!canSubmitSurvey.value ? (
-                  <p className={View.classes('site-alert error', 'view-feedbackpanel')}>{text.value.invalid}</p>
-                ) : null}
-                <button
-                  type="submit"
-                  disabled={!canSubmitSurvey.value}
-                  className={View.classes('site-btn primary sm', 'view-feedbackpanel')}
-                >
-                  {s.value.submit}
-                </button>
-              </fieldset>
-            </form>
+                  >
+                    <summary className="view-feedbackpanel">{text.value.extended}</summary>
+                    <label className={View.classes('score', 'view-feedbackpanel')}>
+                      <span className="view-feedbackpanel">{text.value.prepDuration}</span>
+                      <select
+                        className="view-feedbackpanel"
+                        value={prepDuration.value ?? ''}
+                        onChange={(__event) => {
+                          prepDuration.value = View.inputValue(__event.currentTarget, prepDuration.value);
+                        }}
+                      >
+                        <option value="" className="view-feedbackpanel">
+                          {'—'}
+                        </option>
+                        {View.items(prepOptions).map((key, __index) => (
+                          <View.Fragment key={View.keyFor(__index)}>
+                            {
+                              <option value={key} className="view-feedbackpanel">
+                                {text.value[key]}
+                              </option>
+                            }
+                          </View.Fragment>
+                        ))}
+                      </select>
+                    </label>
+                    <label className={View.classes('score', 'view-feedbackpanel')}>
+                      <span className="view-feedbackpanel">{text.value.targetBand}</span>
+                      <select
+                        className="view-feedbackpanel"
+                        value={targetBand.value ?? ''}
+                        onChange={(__event) => {
+                          targetBand.value = View.inputValue(__event.currentTarget, targetBand.value);
+                        }}
+                      >
+                        <option value="" className="view-feedbackpanel">
+                          {'—'}
+                        </option>
+                        {View.items(['5.5-6.0', '6.5', '7.0', '7.5+']).map((value, __index) => (
+                          <View.Fragment key={View.keyFor(__index)}>
+                            {
+                              <option value={value} className="view-feedbackpanel">
+                                {value}
+                              </option>
+                            }
+                          </View.Fragment>
+                        ))}
+                      </select>
+                    </label>
+                    {View.items(ratingKeys).map((key, __index) => (
+                      <View.Fragment key={View.keyFor(__index)}>
+                        {
+                          <label className={View.classes('score', 'view-feedbackpanel')}>
+                            <span className="view-feedbackpanel">{text.value[key]}</span>
+                            <select
+                              value={ratings.value[key] ?? ''}
+                              onChange={(event) => {
+                                if (event.currentTarget.value) ratings.value[key] = Number(event.currentTarget.value);
+                                else delete ratings.value[key];
+                              }}
+                              className="view-feedbackpanel"
+                            >
+                              <option value="" className="view-feedbackpanel">
+                                {'—'}
+                              </option>
+                              {View.items([1, 2, 3, 4, 5]).map((value, __index) => (
+                                <View.Fragment key={View.keyFor(__index)}>
+                                  {
+                                    <option value={value} className="view-feedbackpanel">
+                                      {value}
+                                      {' / 5'}
+                                    </option>
+                                  }
+                                </View.Fragment>
+                              ))}
+                            </select>
+                          </label>
+                        }
+                      </View.Fragment>
+                    ))}
+                    <label className={View.classes('site-field', 'view-feedbackpanel')}>
+                      <span className="view-feedbackpanel">
+                        {text.value.mostUseful}
+                        {' · '}
+                        {size(mostUseful.value)}
+                        {'/2000 '}
+                        {text.value.byte}
+                      </span>
+                      <textarea
+                        rows={2}
+                        maxLength={2000}
+                        className="view-feedbackpanel"
+                        value={mostUseful.value ?? ''}
+                        onInput={(__event) => {
+                          mostUseful.value = View.inputValue(__event.currentTarget, mostUseful.value);
+                        }}
+                      />
+                    </label>
+                    <label className={View.classes('site-field', 'view-feedbackpanel')}>
+                      <span className="view-feedbackpanel">
+                        {text.value.improvements}
+                        {' · '}
+                        {size(improvements.value)}
+                        {'/2000 '}
+                        {text.value.byte}
+                      </span>
+                      <textarea
+                        rows={2}
+                        maxLength={2000}
+                        className="view-feedbackpanel"
+                        value={improvements.value ?? ''}
+                        onInput={(__event) => {
+                          improvements.value = View.inputValue(__event.currentTarget, improvements.value);
+                        }}
+                      />
+                    </label>
+                  </details>
+                  <label className={View.classes('site-field', 'view-feedbackpanel')}>
+                    <span className="view-feedbackpanel">
+                      {s.value.surveyComment}
+                      {' · '}
+                      {size(comment.value)}
+                      {'/8000 '}
+                      {text.value.byte}
+                    </span>
+                    <textarea
+                      rows={2}
+                      maxLength={8000}
+                      className="view-feedbackpanel"
+                      value={comment.value ?? ''}
+                      onInput={(__event) => {
+                        comment.value = View.inputValue(__event.currentTarget, comment.value);
+                      }}
+                    />
+                  </label>
+                  {!canSubmitSurvey.value ? (
+                    <p className={View.classes('site-alert error', 'view-feedbackpanel')}>{text.value.invalid}</p>
+                  ) : null}
+                  <button
+                    type="submit"
+                    disabled={!canSubmitSurvey.value}
+                    className={View.classes('site-btn primary sm', 'view-feedbackpanel')}
+                  >
+                    {s.value.submit}
+                  </button>
+                </fieldset>
+              </form>
+            )}
           </div>
           <h2 className={View.classes('records', 'view-feedbackpanel')}>
             {s.value.mineRecords}

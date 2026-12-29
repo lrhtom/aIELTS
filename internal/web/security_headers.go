@@ -3,6 +3,7 @@ package web
 import (
 	"crypto/sha256"
 	"encoding/base64"
+	"strings"
 
 	"github.com/gin-gonic/gin"
 )
@@ -22,7 +23,7 @@ const (
 	// permissionsPolicy turns off browser capabilities this site never uses, keeping the minimal set. Autoplay is allowed for the
 	// same origin only: the review iframe declares allow="autoplay" so audio on a card face may start with the user's review action,
 	// and the site-wide policy must not switch that capability back off in the embedding document.
-	permissionsPolicy = "accelerometer=(), autoplay=(self), camera=(), display-capture=(), encrypted-media=(), fullscreen=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), publickey-credentials-get=(), screen-wake-lock=(), serial=(), usb=(), xr-spatial-tracking=()"
+	permissionsPolicy = "accelerometer=(), autoplay=(self), camera=(self), display-capture=(), encrypted-media=(), fullscreen=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(self), midi=(), payment=(), picture-in-picture=(), publickey-credentials-get=(), screen-wake-lock=(), serial=(), usb=(), xr-spatial-tracking=()"
 )
 
 // cspScriptHash is the SHA-256 allowlist token of the inline theme bootstrap script (themeBootstrapJS, a compile-time constant).
@@ -46,11 +47,11 @@ var cspScriptHash = func() string {
 //     asserts exactly that for our own static scripts and /sw.js, turning red on a hit.
 //   - style-src 'self' 'unsafe-inline': the stylesheet is the bundled /assets/index-*.css (same origin).
 //     'unsafe-inline' is needed because the SPA renders inline style attributes: the bar widths on the stats page
-//     (StatsView.svelte) and the placeholder widths of the skeleton screens (Skeleton.svelte) are both written in that attribute, and CSP's
+//     (StatsView.tsx) and the placeholder widths of the skeleton screens (Skeleton.tsx) are both written in that attribute, and CSP's
 //     hash/nonce cannot cover style attributes, so 'unsafe-inline' is the only workable value.
 //   - img-src 'self' https:: card faces may reference this site's media (self) and external https images, which the
 //     frame contract permits; blocking https would remove images the content is allowed to carry.
-//   - connect-src 'self': the SPA's XHR/fetch (API, uploads, service worker registration) are all same-origin.
+//   - connect-src 'self': application requests stay same-origin. Local avatar textures and audio previews use object URLs.
 //   - object-src 'none' / frame-src 'self': no <object> or <embed> appears in the shipped pages, and the only <iframe>
 //     is the same-origin card frame (/card-frame/<version>) that renders card faces in a sandbox. A third-party frame
 //     is still refused, and the frame document's own CSP carries the sandbox.
@@ -61,8 +62,8 @@ var cspScriptHash = func() string {
 var cspPolicy = "default-src 'self'; " +
 	"script-src 'self' " + cspScriptHash + "; " +
 	"style-src 'self' 'unsafe-inline'; " +
-	"img-src 'self' https:; " +
-	"connect-src 'self'; " +
+	"img-src 'self' https: blob: data:; " +
+	"connect-src 'self' blob:; media-src 'self' blob:; " +
 	"object-src 'none'; " +
 	"frame-src 'self'; " +
 	"base-uri 'self'; " +
@@ -75,7 +76,12 @@ var cspPolicy = "default-src 'self'; " +
 func securityHeaders() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		h := c.Writer.Header()
-		h.Set(cspHeader, cspPolicy)
+		policy := cspPolicy
+		// Only this dedicated worker compiles the local inference engine.
+		if strings.HasPrefix(c.Request.URL.Path, "/assets/pronunciation.worker-") && strings.HasSuffix(c.Request.URL.Path, ".js") {
+			policy = strings.Replace(policy, "script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'", 1)
+		}
+		h.Set(cspHeader, policy)
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", referrerPolicy)
 		h.Set("X-Frame-Options", "DENY")

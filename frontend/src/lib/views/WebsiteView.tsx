@@ -1,3 +1,4 @@
+import { profileImage,profileBackground } from '../components/site/ProfileControls';
 import * as View from '../react/view';
 import {
   BookMarked,
@@ -212,31 +213,11 @@ const WebsiteView = View.component<ViewProps>(function WebsiteView(__input) {
                     }
                   </View.Fragment>
                 ))}
-                {authStore.value.authenticated ? (
-                  <>
-                    <h3>{s.value.engramCards}</h3>
-                    <a href="/today" className="rail-item">
-                      <House />
-                      <span>{translate.value('nav.today')}</span>
-                    </a>
-                    <a href="/review" className="rail-item">
-                      <CirclePlay />
-                      <span>{translate.value('nav.review')}</span>
-                    </a>
-                    <a href="/decks" className="rail-item">
-                      <Layers />
-                      <span>{translate.value('nav.decks')}</span>
-                    </a>
-                    <a href="/stats" className="rail-item">
-                      <ChartNoAxesColumn />
-                      <span>{translate.value('nav.stats')}</span>
-                    </a>
-                  </>
-                ) : null}
               </nav>
               <SidebarAccountBar
                 role={authStore.value.user?.role === 'admin' ? 'admin' : 'student'}
                 displayName={ext.goals.displayName}
+                avatar={ext.goals.avatar}
                 balance={ext.atBalance}
               />
               <ModeSwitch />
@@ -244,15 +225,16 @@ const WebsiteView = View.component<ViewProps>(function WebsiteView(__input) {
             <main
               className="desk"
               style={{
-                ...View.style(
-                  ext.goals.backgroundStyle === 'warm'
-                    ? 'background:#fdfbf7;'
-                    : ext.goals.backgroundStyle === 'slate'
-                      ? 'background:#f6f8fb;'
-                      : '',
-                ),
+                isolation: 'isolate',
+                position: 'relative',
+                background:profileBackground(ext.goals.backgroundStyle),
               }}
             >
+              {profileImage(ext.goals.background) ? <img
+                alt="" src={profileImage(ext.goals.background)}
+                style={{position:'absolute',inset:0,width:'100%',height:'100%',objectFit:'cover',opacity:0.26,
+                  pointerEvents:'none',zIndex:-1,filter:'blur(' + Math.min(16, Math.max(0, Number(ext.goals.blur ?? 3))) + 'px)'}}
+              /> : null}
               <header className="desk-top">
                 <button aria-label={t.value.menu} onClick={toggleMenu} className="icon open-menu">
                   <PanelLeft />
@@ -345,11 +327,11 @@ const WebsiteView = View.component<ViewProps>(function WebsiteView(__input) {
                             ) : (
                               <>
                                 {page.value === 'reading' ? (
-                                  <ReadingModule ext={ext} />
+                                  <ReadingModule ext={ext} paperJobs={data.study.paperJobs} />
                                 ) : (
                                   <>
                                     {page.value === 'listening' ? (
-                                      <ListeningModule ext={ext} />
+                                      <ListeningModule ext={ext} paperJobs={data.study.paperJobs} />
                                     ) : (
                                       <>
                                         {page.value === 'speaking' ? (

@@ -592,7 +592,7 @@ export interface CreateNotesResponse {
 }
 
 /**
- * POST /api/v1/notes/bulk request body (the authoritative schema is schema/note-bulk.schema.json).
+ * POST /api/v1/notes/bulk request body.
  * The set of action values matches the Go-side bulkAction* constants item by item; note_ids is deduplicated to 1..500;
  * tags is needed only for tag actions (1..20), and delete must not carry tags.
  */

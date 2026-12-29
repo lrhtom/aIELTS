@@ -74,7 +74,7 @@ func LoadLegacyWriting(ctx context.Context, db *gorm.DB, codec *SecretCodec, use
 			item.Task = "task1"
 		case "task2_teacher":
 			item.Task = "task2"
-		case "correction":
+		case "correction", "opinion_drill", "typing_chat":
 			item.Task = content.Task
 		default:
 			return nil, errors.New("unknown historical writing service")

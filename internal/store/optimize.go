@@ -144,7 +144,7 @@ func (r OptimizeResult) Improved() bool { return r.FitAfter.LogLoss < r.FitBefor
 
 // Available reports whether this fit really covered at least one predictable item.
 // With no predictable item at all (e.g. the review log is all first reviews of each card, or nothing can be replayed),
-// CompareFit returns the zero value; predicted probabilities are clamped inside the open interval (0,1), so LogLoss is always positive and the zero value means "no metric".
+// the metric is absent; predicted probabilities are clamped inside the open interval (0,1), so LogLoss is always positive and the zero value means "no metric".
 // The preset page uses this to avoid the misleading conclusion "not improved" when there is no metric (acceptance 5).
 func (m FitMetrics) Available() bool { return m.LogLoss > 0 }
 

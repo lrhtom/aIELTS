@@ -13,6 +13,7 @@ import type { Attempt } from '../../teacher/study';
 import WorkflowPipelineBar from '../../../components/site/WorkflowPipelineBar';
 import MockPaperView from './MockPaperView';
 import SpeakingFeedback from './SpeakingFeedback';
+import { SpeakingScoresView, TurnPronunciation } from './SpeakingScoresView';
 import { assessOral, assessmentInput } from './SpeakingSession';
 import WritingReport from './WritingReport';
 import WritingVisual from './WritingVisual';
@@ -117,7 +118,9 @@ const MockAnalysisPage = View.component<ViewProps>(function MockAnalysisPage(__i
                       <>
                         <WorkflowPipelineBar meta={wfMeta.value} />
                         {visibleSection.skill === 'speaking' ? (
-                          <p className={View.classes('site-note', 'view-mockanalysispage')}>{m.value.textReview}</p>
+                            visibleSection.oral
+                              ? <SpeakingScoresView turns={visibleSection.oral.turns.filter((turn) => turn.role === 'candidate')} audioOnly />
+                              : <p className={View.classes('site-note', 'view-mockanalysispage')}>{m.value.textReview}</p>
                         ) : null}
                         {visibleSection.oral ? (
                           <article className={View.classes('site-panel', 'view-mockanalysispage')}>
@@ -162,6 +165,8 @@ const MockAnalysisPage = View.component<ViewProps>(function MockAnalysisPage(__i
                                   <strong className="view-mockanalysispage">
                                     {visibleSection.skill === 'writing' ? m.value.task : m.value.question} {index + 1}
                                   </strong>
+                                  {visibleSection.oral?.turns.filter((turn) => turn.role === 'candidate' && turn.promptIndex === index)
+                                    .map((turn, i) => <TurnPronunciation key={i} turn={turn} />)}
                                   {draft && task.feedback ? (
                                     <WritingReport
                                       draft={{ ...draft, response: task.response, feedback: task.feedback }}

@@ -13,7 +13,6 @@ const AdminNav = View.component<ViewProps>(function AdminNav(__input) {
     { href: '/admin/jobs', key: 'admin.nav.jobs' },
     { href: '/admin/audit', key: 'admin.nav.audit' },
     { href: '/admin/health', key: 'admin.nav.health' },
-    { href: '/admin/api-keys', key: 'admin.nav.api_keys' },
     { href: '/admin/i18n', key: 'admin.nav.i18n' },
   ];
   return () => (

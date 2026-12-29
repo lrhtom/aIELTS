@@ -1,0 +1,33 @@
+.gaze-practice { display: grid; gap: 14px; grid-template-columns: minmax(0,1fr); font-size: 14px; }
+.gaze-card { display: grid; justify-items: center; align-content: center; min-height: 340px; gap: 18px; padding: 24px; text-align: center; background: white; border: 1px solid #e3e9f2; border-radius: 18px; }
+.gaze-word, .gaze-ratings { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; max-width: 100%; }
+.gaze-word span, .gaze-ratings button {
+  position: relative; border-radius: 12px; background: linear-gradient(90deg, #e5efff var(--dwell,0%), #f6f8fa var(--dwell,0%)); }
+.gaze-word span { min-width: 44px; padding: 10px; color: #182339; }
+.gaze-word, .gaze-term { font-size: clamp(24px,4vw,42px); font-weight: 650; overflow-wrap: anywhere; }
+.gaze-word span.scanned { background: #dbf7ed; color: #047352; }
+.gaze-ratings button { flex-direction: column; min-height: 80px; min-width: 95px; flex-grow: 1; }
+.gaze-ratings small { color: #546381; }
+.gaze-overlay { position: fixed; inset: 0; z-index: 9999; display: grid; place-items: center; background: white; color: #1c2d44; padding: 20px; overflow: auto; }
+.gaze-camera-hidden { position: fixed !important; width: 1px !important; height: 1px !important; overflow: hidden; opacity: 0; pointer-events: none; inset: 0; }
+.gaze-setup { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px; width: min(540px,100%); text-align: center; }
+.gaze-setup strong, .gaze-setup p { flex-basis: 100%; }
+.gaze-setup p { font-size: 14px; line-height: 1.55; }
+.gaze-setup button { cursor: pointer; border: 1px solid #dbe1ee; padding: 9px 14px; border-radius: 10px; background: white; font-size: 14px; }
+.gaze-setup button:disabled { opacity: .45; cursor: default; }
+.gaze-setup .gaze-preview { position: relative; width: 100%; padding: 0; overflow: hidden; border: 0; cursor: crosshair; }
+.gaze-preview video { display: block; transform: scaleX(-1); width: 100%; }
+.gaze-preview span, .gaze-marker { display: block; width: 16px; height: 16px; border-radius: 50%; position: absolute; margin: -8px; box-sizing: border-box; border: 2px solid #3973df; background: #fff9; pointer-events: none; }
+.gaze-marker { position: fixed; left: 0; top: 0; z-index: 10000; }
+.gaze-marker[hidden] { display: none; }
+.gaze-setup .gaze-dot { position: fixed; transform: translate(-50%,-50%); padding: 0; border-radius: 50%; width: 34px; height: 34px; background: #155ed6; color: white; box-shadow: 0 0 0 8px #2563d925; }
+.gaze-setup .gaze-dot:disabled { background: #dce3ef; box-shadow: none; }
+.gaze-setup .gaze-dot.done { background: #037959; opacity: 1; }
+.gaze-setup .gaze-instructions { position: fixed; top: 21%; max-width: min(90vw,540px); }
+.gaze-instructions ~ .gaze-close { position: fixed; bottom: 20%; }
+@media(max-width: 560px) {
+  .gaze-card { padding: 12px; }
+  .gaze-word span { min-width: 30px; padding: 6px; }
+  .gaze-ratings button { flex: 1 1 40%; }
+  .gaze-setup .gaze-instructions { font-size: 12px; }
+}

@@ -5,7 +5,7 @@ import type { LocaleCatalog } from '../types';
  * Keys are always lowercase English, dot-separated. The key set must be exactly the same as en.ts's.
  */
 export const zhCN: LocaleCatalog = {
-  'app.name': 'Engram',
+  'app.name': 'aIELTS',
   'nav.today': '今日',
   'nav.decks': '卡组',
   'nav.stats': '统计',
@@ -140,7 +140,7 @@ export const zhCN: LocaleCatalog = {
   'error.invalid_credentials': '用户名或密码错误',
   'error.user_disabled': '该账号已被禁用',
   'error.totp_required': '需要两步验证',
-  'auth.login.heading': '登录 Engram',
+  'auth.login.heading': '登录 aIELTS',
   'auth.login.submit': '登录',
   'auth.login.to_register': '还没有账号？立即注册',
   'auth.field.username': '用户名',
@@ -528,7 +528,7 @@ export const zhCN: LocaleCatalog = {
   'auth.register.submit': '创建账号',
   'auth.register.to_login': '已有账号？去登录',
   'auth.setup.heading': '创建首个管理员',
-  'auth.setup.intro': '创建首个管理员账号后即可开始使用 Engram。',
+  'auth.setup.intro': '创建首个管理员账号后即可开始使用 aIELTS。',
   'auth.setup.submit': '创建管理员',
   'auth.setup.unavailable': '初始化已完成，请直接登录。',
   'auth.error.username_required': '请输入用户名。',

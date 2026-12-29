@@ -39,6 +39,7 @@ export function loadExtendedState(key: string, onError?: () => void): ExtendedSi
       listeningSections: Array.isArray(saved.listeningSections) && saved.listeningSections.length
         ? saved.listeningSections
         : base.listeningSections,
+      writingSets:Array.isArray(saved.writingSets)?saved.writingSets:[],
       writingDrafts: Array.isArray(saved.writingDrafts) ? saved.writingDrafts : base.writingDrafts,
       writingLessons: Array.isArray(saved.writingLessons) ? saved.writingLessons : base.writingLessons,
       speakingSessions: Array.isArray(saved.speakingSessions) ? saved.speakingSessions : base.speakingSessions,
@@ -66,9 +67,9 @@ export function loadExtendedState(key: string, onError?: () => void): ExtendedSi
 
 // Both stores are scoped to the same account by the caller. Keep edits and deletions
 // in the newer library even when the original tutor history is still present.
-export function importTutorLibrary(state: ExtendedSiteState, study: Study, title: string) {
+export function importTutorLibrary(state: ExtendedSiteState, study: Study, title: string,admin=false) {
   const imported = new Set(state.importedLibrary?.words);
-  const existing = new Set(state.notebooks.flatMap((book) => book.entries.map((e) => e.word.toLowerCase())));
+  const existing = new Set(state.notebooks.flatMap((book) => book.entries.map((e) => e.word.trim().toLowerCase())));
   for (const { term, meaning } of study.words) {
     const word = term.trim();
     const key = word.toLowerCase();
@@ -76,7 +77,7 @@ export function importTutorLibrary(state: ExtendedSiteState, study: Study, title
     if (!existing.has(key)) {
       let target = state.notebooks.find((book) => !book.isPublic);
       if (!target) {
-        if (state.notebooks.length >= 10) continue;
+        if (!admin && state.notebooks.length >= 10) continue;
         target = {
           id: crypto.randomUUID(), title, description: '', color: 'blue',
           isPublic: false, createdAt: Date.now(), entries: [],

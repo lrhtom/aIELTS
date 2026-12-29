@@ -1,5 +1,7 @@
 import * as View from '../../react/view';
 import './PlatformConsole.css';
+import PlatformInspection from './PlatformInspection';
+import { platformText as t } from '../../i18n/platform';
 import { onMount } from '../../react/view';
 import { apiClient, type AdminUsersResponse, type AdminHealth } from '../../api';
 import { authStore, timeZoneStore } from '../../auth';
@@ -34,11 +36,27 @@ type Platform = FeedbackData & {
 
 type Command =
   | {
-      action: 'grant' | 'revoke' | 'enable' | 'disable' | 'resolve' | 'unban' | 'delete_feedback' | 'delete_survey';
+      action:
+        | 'grant'
+        | 'revoke'
+        | 'enable'
+        | 'disable'
+        | 'resolve'
+        | 'review'
+        | 'reopen'
+        | 'unban'
+        | 'delete_feedback'
+        | 'delete_survey';
       id: string;
     }
   | { action: 'ban'; ip: string; reason: string }
-  | { action: 'credit'; id: string; reason: string; key: string; amount: number };
+  | {
+      action: 'credit';
+      id: string;
+      reason: string;
+      key: string;
+      amount: number;
+    };
 type ViewProps = { section: Section; owner: string | null };
 const PlatformConsole = View.component<ViewProps>(function PlatformConsole(__input) {
   const section = View.prop(__input, 'section');
@@ -150,7 +168,11 @@ const PlatformConsole = View.component<ViewProps>(function PlatformConsole(__inp
         : !authStore.value.authenticated && !authStore.value.user && !authStore.value.error),
   );
   const controller = new AbortController();
-  const routes = Object.entries({ ...links, teacherPortal: '/teacher-portal/*', adminPortal: '/admin-portal/*' });
+  const routes = Object.entries({
+    ...links,
+    teacherPortal: '/teacher-portal/*',
+    adminPortal: '/admin-portal/*',
+  });
 
   const demo = View.state<ExtendedSiteState>();
   const platform = View.state<Platform>();
@@ -165,7 +187,13 @@ const PlatformConsole = View.component<ViewProps>(function PlatformConsole(__inp
   const page = View.state(1);
   const banIp = View.state('');
   const reason = View.state('');
-  const credit = View.state<{ id: string; name: string; key: string; reason: string; amount: number }>();
+  const credit = View.state<{
+    id: string;
+    name: string;
+    key: string;
+    reason: string;
+    amount: number;
+  }>();
 
   const users = View.computed(() => {
     if (!owner.value)
@@ -226,16 +254,22 @@ const PlatformConsole = View.component<ViewProps>(function PlatformConsole(__inp
         error.value = labels.value.duplicate;
         return;
       }
-      state.bannedIps.unshift({ id: crypto.randomUUID(), ip: action.ip, reason: action.reason, createdAt: Date.now() });
+      state.bannedIps.unshift({
+        id: crypto.randomUUID(),
+        ip: action.ip,
+        reason: action.reason,
+        createdAt: Date.now(),
+      });
     } else if (action.action === 'unban') {
       state.bannedIps = state.bannedIps.filter((row) => row.id !== action.id);
     } else if (action.action === 'delete_feedback') {
       state.feedbacks = state.feedbacks.filter((row) => row.id !== action.id);
     } else if (action.action === 'delete_survey') {
       state.surveys = state.surveys.filter((row) => row.id !== action.id);
-    } else if (action.action === 'resolve') {
+    } else if (action.action === 'resolve' || action.action === 'reopen' || action.action === 'review') {
       const item = state.feedbacks.find((row) => row.id === action.id);
-      if (item) item.status = 'resolved';
+      if (item)
+        item.status = action.action === 'review' ? 'reviewing' : action.action === 'reopen' ? 'open' : 'resolved';
     } else {
       const user = state.adminUsers.find((row) => row.id === action.id);
       if (!user) return;
@@ -274,7 +308,12 @@ const PlatformConsole = View.component<ViewProps>(function PlatformConsole(__inp
         }
         const [info, list, checks] = await Promise.all([
           response ?? siteRequest<Platform>('platform', undefined, 'GET', signal),
-          section.value === 'users' ? apiClient.getAdminUsers({ page: requestedPage, q: requestedQuery }) : undefined,
+          section.value === 'users'
+            ? apiClient.getAdminUsers({
+                page: requestedPage,
+                q: requestedQuery,
+              })
+            : undefined,
           section.value === 'health' ? apiClient.getAdminHealth() : undefined,
         ]);
         if (!authorized.value || signal.aborted) return;
@@ -310,7 +349,11 @@ const PlatformConsole = View.component<ViewProps>(function PlatformConsole(__inp
       error.value = shared.value.invalid;
       return;
     }
-    void load({ action: 'ban', ip, reason: reason.value.trim() });
+    ask(t.value.warning, ip, {
+      action: 'ban',
+      ip,
+      reason: reason.value.trim(),
+    });
   }
 
   function adjust() {
@@ -335,6 +378,14 @@ const PlatformConsole = View.component<ViewProps>(function PlatformConsole(__inp
   });
   return () => (
     <>
+      {owner.value && authorized.value && platform.value && !['feedback', 'users'].includes(section.value) ? (
+        <PlatformInspection
+          key={section.value}
+          section={section.value}
+          busy={busy.value}
+          ban={(cmd) => void load(cmd)}
+        />
+      ) : null}
       {!owner.value ? (
         <div className={View.classes('site-alert info', 'view-platformconsole')}>{shared.value.demo}</div>
       ) : null}
@@ -535,7 +586,10 @@ const PlatformConsole = View.component<ViewProps>(function PlatformConsole(__inp
                                         ask(
                                           user.role === 'teacher' ? labels.value.revoke : labels.value.grant,
                                           user.username,
-                                          { action: user.role === 'teacher' ? 'revoke' : 'grant', id: user.id },
+                                          {
+                                            action: user.role === 'teacher' ? 'revoke' : 'grant',
+                                            id: user.id,
+                                          },
                                         )
                                       }
                                       className={View.classes('site-btn sm', 'view-platformconsole')}
@@ -686,7 +740,12 @@ const PlatformConsole = View.component<ViewProps>(function PlatformConsole(__inp
                               </div>
                               <button
                                 disabled={busy.value}
-                                onClick={() => ask(labels.value.unban, entry.ip, { action: 'unban', id: entry.id })}
+                                onClick={() =>
+                                  ask(labels.value.unban, entry.ip, {
+                                    action: 'unban',
+                                    id: entry.id,
+                                  })
+                                }
                                 className={View.classes('site-btn sm', 'view-platformconsole')}
                               >
                                 {labels.value.unban}
@@ -706,7 +765,7 @@ const PlatformConsole = View.component<ViewProps>(function PlatformConsole(__inp
                     <FeedbackRecords
                       data={records.value}
                       busy={busy.value}
-                      resolve={(id) => void load({ action: 'resolve', id })}
+                      resolve={(id, action = 'resolve') => void load({ action, id })}
                       remove={(action, id, title) => ask(s.value.delete, title, { action, id })}
                     />
                   ) : (
@@ -806,7 +865,7 @@ const PlatformConsole = View.component<ViewProps>(function PlatformConsole(__inp
                           {section.value === 'routes' ? (
                             <>
                               <h2 className="view-platformconsole">
-                                {labels.value.route}
+                                {t.value.pages}
                                 {' · '}
                                 {routes.length}
                               </h2>

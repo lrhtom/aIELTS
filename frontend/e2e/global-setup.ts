@@ -16,10 +16,7 @@ import type { FullConfig } from '@playwright/test';
  *   - `go run ./cmd/engram serve` is spawned from the repository root and polled through the public `/healthz`;
  *   - the server's process group is stopped and the directory removed when the run ends, including on failure.
  *
- * `BASE_URL` is set explicitly to the test origin. The frame CSP is built from the configured base URL, and the built-in
- * default (`http://localhost:8080`) does not match a server bound to a random `127.0.0.1` port, so leaving it unset would
- * make the frame block its own runtime bundle. `SESSION_SECRET` and `ENCRYPTION_KEY` are required at startup; the latter
- * must be base64 of 32 bytes, so a fresh placeholder key is generated for each run.
+ * The browser and server use the same loopback origin for API and WebSocket requests.
  */
 
 const HEALTH_TIMEOUT_MS = 120_000;
@@ -95,6 +92,7 @@ export default async function globalSetup(config: FullConfig): Promise<() => Pro
 
   const build = spawnSync(process.platform === 'win32' ? 'npm.cmd' : 'npm', ['run', 'build'], {
     cwd: frontendDir,
+    shell: process.platform === 'win32',
     env: process.env,
     stdio: 'inherit',
   });

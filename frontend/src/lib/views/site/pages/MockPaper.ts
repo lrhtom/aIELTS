@@ -5,11 +5,14 @@ import { oralReport } from './SpeakingSession';
 import { generatePaper } from '../../../site/paperWorkflow';
 import { papers } from '../../../site/papers';
 import type { DifficultyBand, ExtendedSiteState, WritingTask1Type, WritingTask2Type } from '../../../site/types';
-import { createWritingDraft } from '../../../site/writingWorkflow';
-import { createExam, type ExamPart } from '../../teacher/exams';
+import {createWritingDraft,essays,visuals,topics as writingTopics} from '../../../site/writingWorkflow';
+import { runSteps, type GenerationTask, type GenerationStep } from '../../../site/paperJobs';
+import { createExam, type Exam, type ExamPart } from '../../teacher/exams';
 import { attempt } from '../../teacher/study';
 
 type Config = {
+ readingOptions?:ExtendedSiteState['readingConfig']
+ listeningOptions?:ExtendedSiteState['listeningConfig']
   difficulty: DifficultyBand;
   absurdMode: boolean;
   scenarios: Record<1 | 2 | 3 | 4, string>;
@@ -23,52 +26,131 @@ type Config = {
 
 type Settings = Parameters<typeof createWritingDraft>[3];
 
-// Keep generated materials inside the exam. The practice bank must not reveal answers mid-exam.
-export async function makeExam(name: string, ext: ExtendedSiteState, config: Config, settings: Settings) {
+export const mockSlots = ['listening', 'reading', 'task1', 'task2', 'speaking'] as const;
+export type MockSlot = typeof mockSlots[number];
+export type PreparedExam = Exam & {
+  generation?: {
+    config: Config;
+    workflow: boolean;
+    tasks: Record<MockSlot, GenerationTask>;
+  };
+};
+
+export function createMockRecord(name: string, config: Config, workflow: boolean): PreparedExam {
   const exam = createExam(name);
-  const topics = await loadTopics();
-  const prompts = selectPrompts(topics, 'full', config.topicId);
-  if (!prompts.length) throw new Error('No speaking topics');
+ const pick=<T>(items:readonly T[])=>items[Math.floor(Math.random()*items.length)]!
+ config={...config}
+ if(config.task1Type==='random')config.task1Type=pick(visuals)
+ if(config.task2Type==='random')config.task2Type=pick(essays)
+ if(config.task2Type==='opinion')config.task2Type=pick(essays.slice(0,3))
+ if(config.task2Topic==='all')config.task2Topic=pick(writingTopics.slice(1))
+ 
+  // Never show the short exercise fixtures while the actual paper is being assembled.
+  for (const part of exam.parts) part.tasks = [];
+  return {
+    ...exam,
+    generation: {
+      config, workflow,
+      tasks: {
+        listening: { status: 'waiting' }, reading: { status: 'waiting' },
+        task1: { status: 'waiting' }, task2: { status: 'waiting' }, speaking: { status: 'waiting' },
+      },
+    },
+  };
+}
+
+export function readySkills(exam: PreparedExam) {
+  const tasks = exam.generation?.tasks;
+  if (!tasks) return 4;
+  return [
+    tasks.listening.status === 'ready',
+    tasks.reading.status === 'ready',
+    tasks.task1.status === 'ready' && tasks.task2.status === 'ready',
+    tasks.speaking.status === 'ready',
+  ].filter(Boolean).length;
+}
+
+// Each task returns a single commit. Cancellation and account checks run before the workspace is changed.
+function prepareSlot(exam: PreparedExam, ext: ExtendedSiteState, slot: MockSlot): GenerationStep {
+  const { config, tasks, workflow } = exam.generation!;
   const { difficulty, absurdMode, scenarios, readingTopic, task1Type, task2Type, task2Topic } = config;
-  for (const part of exam.parts) {
-    settings?.signal.throwIfAborted();
-    if (part.skill === 'listening' || part.skill === 'reading') {
-      if (settings) {
-        const paperConfig = part.skill === 'listening' ? {
-          ...ext.listeningConfig, scenario: 'random', scenarioS1: scenarios[1], scenarioS2: scenarios[2],
-          scenarioS3: scenarios[3], scenarioS4: scenarios[4],
-        } : { ...ext.readingConfig, topic: readingTopic };
-        const result = await generatePaper({
-          ...paperConfig, mode: 'full', fullScope: 'all', difficulty, absurdMode,
-          customPrompt: '', customVocab: '', wordCountMin: 1, wordCountMax: 3,
-        }, settings.csrfToken, settings.signal, settings.onUpdate, settings.maxRetries);
-        if (!result.ok || !result.data?.[0]?.paperId) throw new Error('No complete exam paper');
-        part.paper = result.data;
-      } else {
-        part.paper = structuredClone(papers[part.skill].parts);
+  const skill = slot === 'task1' || slot === 'task2' ? 'writing' : slot;
+  const part = exam.parts.find((item) => item.skill === skill)!;
+  return {
+    task: tasks[slot],
+    remote: workflow && slot !== 'speaking',
+    async prepare(settings) {
+ if(settings)settings.jobId=exam.id+'-'+slot;
+      if (slot === 'listening' || slot === 'reading') {
+        let paper: NonNullable<ExamPart['paper']>;
+        if (settings) {
+          const paperConfig = slot === 'listening' ? {
+            ...(config.listeningOptions??ext.listeningConfig), scenario: 'random', scenarioS1: scenarios[1], scenarioS2: scenarios[2],
+            scenarioS3: scenarios[3], scenarioS4: scenarios[4],
+          } : { ...(config.readingOptions??ext.readingConfig), topic: readingTopic, questionTypes: undefined };
+          const result = await generatePaper({
+            ...paperConfig, mode: 'full', fullScope: 'all', difficulty, absurdMode, customName: '',
+            customPrompt: '', customVocab: '', wordCountMin: 1, wordCountMax: 3,
+          }, settings.csrfToken, settings.signal, settings.onUpdate, settings.maxRetries,settings.jobId);
+          if (!result.ok || !result.data?.[0]?.paperId) throw new Error('No complete exam paper');
+          paper = result.data;
+        } else {
+          paper = structuredClone(papers[slot].parts);
+        }
+        return () => {
+          part.paper = paper;
+          part.tasks = paper.flatMap((material) => material.questions.map((q) => ({
+            ...attempt({ prompt: q.prompt }), id: q.id, generated: Boolean(settings),
+          })));
+        };
       }
-      part.tasks = part.paper.flatMap((material) => material.questions.map((q) => ({
-        ...attempt({ prompt: q.prompt }), id: q.id, generated: Boolean(settings),
-      })));
-    } else if (part.skill === 'writing') {
-      const instructions = 'IELTS Academic, target band ' + difficulty;
-      const first = await createWritingDraft({ kind: 'task1', subType: task1Type }, '', instructions, settings);
-      if (!first) throw new Error('Missing Task 1');
-      const second = await createWritingDraft({ kind: 'task2', subType: task2Type }, task2Topic, instructions, settings);
-      if (!second) throw new Error('Missing Task 2');
-      part.drafts = [first, second];
-      part.tasks = part.drafts.map((draft) => ({
-        ...attempt({ prompt: draft.prompt, table: draft.table }), id: draft.id, generated: Boolean(settings),
-      }));
-    } else {
-      part.oral = {
-        id: crypto.randomUUID(), mode: 'exam', part: 'full', scenario: '', prompts, modifiers: {},
-        voiceOnly: false, showSubtitles: config.showSubtitles, transcriptNotes: '', feedback: '',
-        turns: [{ role: 'examiner', text: prompts[0]!, at: Date.now(), promptIndex: 0 }],
-        source: 'local', createdAt: Date.now(),
+      if (slot === 'task1' || slot === 'task2') {
+        const instructions = 'IELTS Academic, target band ' + difficulty;
+        const draft = slot === 'task1'
+          ? await createWritingDraft({ kind: slot, subType: task1Type }, '', instructions, settings)
+          : await createWritingDraft({ kind: slot, subType: task2Type }, task2Topic, instructions, settings);
+        if (!draft) throw new Error('Missing writing draft');
+        return () => {
+          const retained = (part.drafts ?? []).filter((item) => item.taskKind !== slot);
+          part.drafts = slot === 'task1' ? [draft, ...retained] : [...retained, draft];
+          part.tasks = part.drafts.map((item) => ({
+            ...attempt({ prompt: item.prompt, table: item.table }), id: item.id, generated: Boolean(settings),
+          }));
+        };
+      }
+      const prompts = selectPrompts(await loadTopics(), 'full', config.topicId);
+      if (!prompts.length) throw new Error('No speaking topics');
+      return () => {
+        part.oral = {
+          id: crypto.randomUUID(), mode: 'exam', part: 'full', scenario: '', prompts, modifiers: {},
+          voiceOnly: false, showSubtitles: config.showSubtitles, transcriptNotes: '', feedback: '',
+          turns: [{ role: 'examiner', text: prompts[0]!, at: Date.now(), promptIndex: 0 }],
+          source: 'local', createdAt: Date.now(),
+        };
+        part.tasks = prompts.map((prompt) => attempt({ prompt }));
       };
-      part.tasks = prompts.map((prompt) => attempt({ prompt }));
-    }
+    },
+  };
+}
+
+export async function prepareMock(exam: PreparedExam, ext: ExtendedSiteState, retry?: MockSlot) {
+  if (!exam.generation || exam.parts.some((part) => part.state !== 'ready')) return;
+  const slots = retry ? [retry] : mockSlots;
+  const steps = slots.filter((slot) => exam.generation!.tasks[slot].status !== 'ready')
+    .map((slot) => prepareSlot(exam, ext, slot));
+  await runSteps(exam.id, steps, ext.aiRetryLimit);
+}
+
+// Standalone callers can also request a complete exam without attaching it to a workspace.
+export async function makeExam(name: string, ext: ExtendedSiteState, config: Config, settings: Settings) {
+  const exam = createMockRecord(name, config, Boolean(settings));
+  for (const slot of mockSlots) {
+    const step = prepareSlot(exam, ext, slot);
+    settings?.signal.throwIfAborted();
+    const commit = await step.prepare(step.remote ? settings : null);
+    settings?.signal.throwIfAborted();
+    commit();
+    step.task.status = 'ready';
   }
   return exam;
 }
@@ -100,12 +182,12 @@ export function sectionBand(part: ExamPart) {
   if (part.skill === 'writing') {
     const first = readReport(part.tasks[0]?.feedback ?? '', true).overall;
     const second = readReport(part.tasks[1]?.feedback ?? '', false).overall;
-    if (!first || !second) return null;
-    const weighted = (Number(first) + 2 * Number(second)) / 3;
+    if ((!first && part.tasks[0]?.response.trim()) || (!second && part.tasks[1]?.response.trim())) return null;
+    const weighted = (Number(first||0) + 2 * Number(second||0)) / 3;
     return Math.round(weighted * 10) / 10;
   }
   const answered = part.tasks.filter((task) => task.response.trim());
-  if (!answered.length) return null;
+  if (!answered.length) return 0;
   if (part.oral?.feedback) {
     const whole = oralReport(part.oral.feedback);
     if (whole.band !== null) return whole.band;

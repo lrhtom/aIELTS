@@ -122,14 +122,16 @@ describe('site migration core logic', () => {
     const fresh = createNewFsrsState('c-1', fixedNow);
     expect(isDueToday(fresh, fixedNow)).toBe(true);
     const again = scheduleLocalFsrs(fresh, 1, fixedNow);
-    expect(again.lapses).toBe(1);
-    expect(again.dueAt).toBe(fixedNow + 5 * 60_000);
+    expect(again.lapses).toBe(0);
+    expect(again.dueAt).toBe(Date.UTC(2026, 11, 29));
     const easy = scheduleLocalFsrs(fresh, 4, fixedNow);
     expect(easy.state).toBe(2);
     expect(isDueToday(easy, fixedNow)).toBe(false);
     const iv = previewIntervals(fresh, fixedNow);
-    expect(iv[1]).toBe('5m');
-    expect(iv[4]).toBe('4d');
+    expect(iv[1]).toBe('16h');
+    expect(iv[4]).toBe('15d');
+    expect(easy.dueAt).toBe(Date.UTC(2027, 0, 12));
+    expect(scheduleLocalFsrs(easy,1,easy.dueAt)).toMatchObject({lapses:1,state:3,dueAt:easy.dueAt + 300000});
   });
 
   it('computes check-in streaks, milestone bonuses, and idempotency keys', () => {

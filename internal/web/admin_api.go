@@ -115,8 +115,6 @@ func (s *Server) registerAdminAPIRoutes(router *gin.Engine) {
 	g.POST("/invites/:id/revoke", s.sessions.CSRFMiddleware(), s.adminInviteRevoke)
 
 	// API Key overview (read + revoke).
-	g.GET("/api-keys", s.adminAPIKeys)
-	g.POST("/api-keys/:id/revoke", s.sessions.CSRFMiddleware(), s.adminAPIKeyRevoke)
 
 	// System settings (read + write; sensitive keys are encrypted before being stored).
 	g.GET("/settings", s.adminSettings)

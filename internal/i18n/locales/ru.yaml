@@ -6,7 +6,7 @@
 - id: signup.code.body
   translation: "Ваш код регистрации {{.code}}. Он действует 10 минут. Никому его не сообщайте."
 - id: app.name
-  translation: "Engram"
+  translation: "aIELTS"
 - id: cardtype.basic
   translation: "Базовый"
 - id: cardtype.basic_both

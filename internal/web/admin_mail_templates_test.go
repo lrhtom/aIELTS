@@ -237,7 +237,7 @@ func TestAdminMailTemplatePreviewRendersAndWritesNothing(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
 		t.Fatalf("decode preview: %v", err)
 	}
-	if out.Subject != "Reset for Engram" {
+	if out.Subject != "Reset for aIELTS" {
 		t.Errorf("subject = %q, want the sample site substituted", out.Subject)
 	}
 	if strings.TrimSpace(out.HTML) == "" {

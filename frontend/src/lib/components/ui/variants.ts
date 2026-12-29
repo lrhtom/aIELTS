@@ -77,7 +77,3 @@ export const listClasses = {
     "min-w-0 truncate font-medium text-foreground outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:rounded-md focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-ring",
   rowAction: 'relative z-10',
 } as const;
-
-/** Button inside SelectionBar: a light-text button on the dark bar. */
-export const selectionBarButton =
-  'inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-[13px] font-medium text-primary-foreground transition-colors hover:bg-primary-foreground/10 disabled:opacity-50 cursor-pointer [&_svg]:size-4';

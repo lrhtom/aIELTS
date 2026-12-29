@@ -1,7 +1,10 @@
 import * as View from '../../react/view';
 import './VocabSystemPage.css';
-import { BookMarked, Layers, Plus, RotateCcw, Star, Trash2, Volume2, WandSparkles } from 'lucide-react';
+import GazePractice from './pages/GazePractice';
+import { gazeText } from '../../i18n/Gaze';
+import { BookMarked, Plus, RotateCcw, Star, Trash2, Volume2, WandSparkles } from 'lucide-react';
 import { apiClient } from '../../api';
+import { authStore } from '../../auth';
 import { localeStore } from '../../i18n';
 import { siteText as s } from '../../i18n/site';
 import {
@@ -9,11 +12,15 @@ import {
   createNewFsrsState,
   isDueToday,
   previewIntervals,
-  scheduleLocalFsrs,
   type Rating,
 } from '../../site/fsrs';
 import { onMount } from '../../react/view';
 import { navigate, routeStore } from '../../router';
+import { rateWord, undoWord, answerGoal } from '../../site/planPractice';
+import { deckQuota } from '../../site/vocabSessions';
+import { wordKey, includesWord, parseCardBatch, makeCards, toggleFavorite, favoriteFirst, sortedWords,
+  selectWords, transferWords, type SourceWord } from '../../site/vocabulary';
+import type { NotebookEntry } from '../../site/types';
 import { planText as planLabels } from '../../i18n/planPractice';
 import { planPath, practiceWords, sessionWords, studiedIds } from '../../site/planPractice';
 import PlanPracticePage from './pages/PlanPracticePage';
@@ -22,7 +29,9 @@ import type { VocabBook, VocabBookWord } from '../../site/types';
 import { VOCAB_BOOKS } from '../../site/seed';
 import { todayIsoDate } from '../../site/storage';
 import { runVocabParseWorkflow } from '../../site/workflows';
-import { buildClozeSentence } from '../../site/contracts';
+import { TrainingDoing, TrainingSetup } from './pages/VocabularyTraining';
+import CustomDeckResultPage, { DeckStudy, deckResumeLink, startDeck } from './pages/CustomDeckResultPage';
+import { vocabSessionText as sessionText } from '../../i18n/vocabSessions';
 import WorkflowPipelineBar from '../../components/site/WorkflowPipelineBar';
 import type {
   CustomDeck,
@@ -43,7 +52,6 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
   const initialTab = View.prop(__input, 'initialTab', () => 'plans' as const);
   const study = View.prop(__input, 'study');
   const ext = View.prop(__input, 'ext');
-  const authenticated = View.prop(__input, 'authenticated', () => false);
 
   const tab = View.state<'books' | 'plans' | 'notebooks' | 'decks' | 'training'>(initialTab.value);
 
@@ -99,12 +107,7 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
     return () => window.clearInterval(timer);
   });
 
-  // Standalone training mode state (choice / dictation / cloze)
-  const trainingMode = View.state<'choice' | 'dictation' | 'cloze'>('choice');
-  const trainingIdx = View.state(0);
-  const trainingInput = View.state('');
-  const trainingResult = View.state<'idle' | 'ok' | 'bad'>('idle');
-  const trainingScore = View.state({ right: 0, total: 0 });
+
   const trainingPool = View.computed(() => {
     const fromPlans = ext.value.plans.flatMap((p) =>
       p.words.map((w) => ({ word: w.word, meaning: w.meaning, example: w.example })),
@@ -123,42 +126,6 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
     }
     return out;
   });
-  const currentTrain = View.computed(
-    () => trainingPool.value[trainingIdx.value % Math.max(1, trainingPool.value.length)] ?? null,
-  );
-  const trainingChoices = View.computed(() => {
-    if (!currentTrain.value) return [];
-    const distractors = trainingPool.value
-      .filter((x) => x.word !== currentTrain.value?.word)
-      .slice(0, 3)
-      .map((x) => x.meaning);
-    return [...new Set([currentTrain.value.meaning, ...distractors])].sort((a, b) => a.localeCompare(b));
-  });
-  const trainingCloze = View.computed(() =>
-    currentTrain.value
-      ? buildClozeSentence(currentTrain.value.word, currentTrain.value.example)
-      : { masked: '', hasBlank: false },
-  );
-
-  function answerTrainingChoice(meaning: string) {
-    if (!currentTrain.value || trainingResult.value !== 'idle') return;
-    const ok = meaning === currentTrain.value.meaning;
-    trainingResult.value = ok ? 'ok' : 'bad';
-    trainingScore.value = { right: trainingScore.value.right + (ok ? 1 : 0), total: trainingScore.value.total + 1 };
-  }
-
-  function submitTrainingText() {
-    if (!currentTrain.value || !trainingInput.value.trim() || trainingResult.value !== 'idle') return;
-    const ok = trainingInput.value.trim().toLowerCase() === currentTrain.value.word.trim().toLowerCase();
-    trainingResult.value = ok ? 'ok' : 'bad';
-    trainingScore.value = { right: trainingScore.value.right + (ok ? 1 : 0), total: trainingScore.value.total + 1 };
-  }
-
-  function nextTrainingWord() {
-    trainingIdx.value += 1;
-    trainingInput.value = '';
-    trainingResult.value = 'idle';
-  }
 
   const statusMsg = View.state('');
   const errorMsg = View.state('');
@@ -187,6 +154,10 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
   const reviewOnly = View.computed(() => !!studyingPlanId.value && routeStore.value.query.review === '1');
   const reviewIndex = View.state(0);
   const planSearch = View.state('');
+  const sortBy = View.state('');
+  const descending = View.state(false);
+  const admin = View.computed(() => authStore.value.user?.role === 'admin');
+  const quick = View.state(false);
   const favoritesOnly = View.state(false);
   const planPage = View.state(0);
   const choice = View.state('');
@@ -210,19 +181,33 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
   // Notebook state
   const newNbTitle = View.state('');
   const newNbDesc = View.state('');
-  const selectedNbId = View.state('');
+  const notebookId = View.computed(() => routeStore.value.path.startsWith('/vocabulary/notebook/') ? routeStore.value.params.id : undefined);
+  const notebookLink = (id: string) => '/vocabulary/notebook/' + encodeURIComponent(id);
   const nbWord = View.state('');
   const nbPhonetic = View.state('');
   const nbMeaning = View.state('');
   const nbTags = View.state('');
   const nbNotes = View.state('');
   const nbSearch = View.state('');
+const nbTag = View.state('');
+const nbGrammar = View.state('');
+const nbExample = View.state('');
+const editing = View.state('');
+const selectedNotebook = View.state('');
+const importMode = View.state('all');
+const first = View.state(1);
+const last = View.state(1);
+const checked = View.rawState<SourceWord[]>([]);
+const batch = View.state('');
+const append = View.state('');
+const newCards = View.computed(() => parseCardBatch(batch.value));
+const extraCards = View.computed(() => parseCardBatch(append.value));
 
   // Custom Deck state
   const newDeckTitle = View.state('');
   const newDeckDesc = View.state('');
   const selectedDeckId = View.state('');
-  const studyingDeckId = View.state('');
+
   const cardFront = View.state('');
   const cardBack = View.state('');
   const cardHint = View.state('');
@@ -237,17 +222,20 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
   const studyMode = View.computed(() => activePlan.value?.studyMode ?? 'flashcard');
   const filteredWords = View.computed(
     () =>
-      activePlan.value?.words.filter((entry) => {
+      sortedWords(activePlan.value?.words.filter((entry) => {
         if (favoritesOnly.value && !activePlan.value?.favoriteWordIds?.includes(entry.id)) return false;
         const needle = planSearch.value.trim().toLowerCase();
         return !needle || entry.word.toLowerCase().includes(needle) || entry.meaning.toLowerCase().includes(needle);
-      }) ?? [],
+      }) ?? [], sortBy.value, descending.value, activePlan.value?.favoriteWordIds),
   );
   const pageCount = View.computed(() => Math.max(1, Math.ceil(filteredWords.value.length / pageSize)));
   const currentPage = View.computed(() => Math.min(planPage.value, pageCount.value - 1));
 
   View.watch(() => {
     void planId.value;
+    void studyingPlanId.value;
+    void reviewOnly.value;
+    quick.value = false;
     reviewIndex.value = 0;
     choice.value = '';
     revealed.value = false;
@@ -263,12 +251,32 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
     statusMsg.value = '';
     wfMeta.value = null;
   });
-  const activeNb = View.computed(
-    () => ext.value.notebooks.find((n) => n.id === selectedNbId.value) ?? ext.value.notebooks[0] ?? null,
+  const activeNb = View.computed(() =>
+    notebookId.value !== undefined
+      ? ext.value.notebooks.find((book) => book.id === notebookId.value) ?? null
+      : tab.value === 'books' && selectedNotebook.value
+        ? ext.value.notebooks.find((nb) => nb.id === selectedNotebook.value) ?? null
+        : ext.value.notebooks[0] ?? null,
   );
+  View.watch(() => {
+    void notebookId.value;
+    void bookId.value;
+    bookSearch.value = '';
+    bookPage.value = 0;
+    first.value = last.value = 1;
+    checked.value = [];
+    importMode.value = 'all';
+    editing.value = nbTag.value = nbGrammar.value = nbExample.value = '';
+    nbWord.value = '';
+    nbMeaning.value = '';
+    nbPhonetic.value = '';
+    nbTags.value = '';
+    nbNotes.value = '';
+    nbSearch.value = '';
+  });
   const activeDeck = View.computed(
     () =>
-      ext.value.customDecks.find((d) => d.id === (studyingDeckId.value || selectedDeckId.value)) ??
+      ext.value.customDecks.find((d) => d.id === selectedDeckId.value) ??
       ext.value.customDecks[0] ??
       null,
   );
@@ -281,10 +289,7 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
         : sessionWords(activePlan.value, today.value),
   );
   const currentPlanWord = View.computed(() => planDueWords.value[0] ?? null);
-  const deckDueCards = View.computed(() =>
-    activeDeck.value ? activeDeck.value.cards.filter((c) => isDueToday(c.fsrs)) : [],
-  );
-  const currentDeckCard = View.computed(() => deckDueCards.value[0] ?? null);
+
 
   function speak(text: string) {
     if (typeof window === 'undefined' || !window.speechSynthesis) return;
@@ -300,12 +305,12 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
   }
 
   // ---------- Books ----------
-  function importBookToPlan(bookId: string) {
+  function importBookToPlan(bookId: string, entries?: SourceWord[]) {
     const book = books.value.find((b) => b.id === bookId);
     if (!book) return;
     let target = activePlan.value;
     if (!target) {
-      if (ext.value.plans.length >= 3) {
+      if (!admin.value && ext.value.plans.length >= 3) {
         errorMsg.value = s.value.planLimitHit;
         return;
       }
@@ -327,56 +332,74 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
       selectedPlanId.value = created.id;
       target = ext.value.plans[0]!;
     }
-    let added = 0;
-    const known = new Set(target.words.map((item) => item.word.toLowerCase()));
-    for (const w of book.words) {
-      if (!known.has(w.word.toLowerCase())) {
-        known.add(w.word.toLowerCase());
-        const id = crypto.randomUUID();
-        target.words.push({
-          id,
-          word: w.word,
-          meaning: isZh.value ? w.meaningZh : w.meaningEn,
-          phonetic: w.phonetic,
-          example: w.example,
-          fsrs: createNewFsrsState(id),
-        });
-        added += 1;
-      }
-    }
-    flashStatus(`${s.value.addedToPlan} (+${added})`);
+    transfer(entries ?? book.words, target);
   }
 
-  function addBookWordToNotebook(word: string, phonetic: string, meaning: string) {
-    const nb = activeNb.value;
-    if (!nb) {
-      errorMsg.value = s.value.noData;
-      return;
-    }
-    if (!nb.entries.some((e) => e.word.toLowerCase() === word.toLowerCase())) {
-      nb.entries.unshift({
-        id: crypto.randomUUID(),
-        word,
-        phonetic,
-        customMeaning: meaning,
-        notes: '',
-        tags: ['book'],
-        masteryLevel: 0,
-        addedAt: Date.now(),
-        lastReviewed: null,
-      });
-    }
-    if (!study.value.words.some((w) => w.term.toLowerCase() === word.toLowerCase())) {
-      study.value.words.unshift({ term: word, meaning });
-    }
-    flashStatus(s.value.addedToNotebook);
+  function report(added: number, skipped: number) {
+    flashStatus(sessionText.value.added + ' ' + added + ' · ' + sessionText.value.skipped + ' ' + skipped);
+  }
+
+  function remember(rows: { term: string; meaning: string }[]) {
+    const known = new Set(study.value.words.map((row) => wordKey(row.term)));
+    const added = rows.filter((row) => !known.has(wordKey(row.term)));
+    if (added.length) study.value.words = [...added, ...study.value.words];
+  }
+
+  function transfer(entries: SourceWord[], target: LearningPlan | VocabNotebook | null) {
+    if (!target) { errorMsg.value = s.value.noData; return; }
+    const added = transferWords(entries, target, isZh.value);
+    if ('entries' in target) remember(added);
+    report(added.length, entries.length - added.length);
+  }
+
+  function checkbox(row: SourceWord) {
+    return <input aria-label={row.word} type="checkbox" checked={checked.value.includes(row)}
+      onChange={(event) => {
+        importMode.value = 'checked';
+        checked.value = event.currentTarget.checked ? [...checked.value, row] : checked.value.filter((v) => v !== row);
+      }} />;
+  }
+
+  function planSelector() {
+    return ext.value.plans.length ? (
+      <label className="site-row">{s.value.addToPlan}
+        <select className="inline-inp view-vocabsystempage" value={activePlan.value?.id}
+          onChange={(event) => selectedPlanId.value = event.currentTarget.value}>
+          {ext.value.plans.map((plan) => <option key={plan.id} value={plan.id}>{plan.name}</option>)}
+        </select>
+      </label>
+    ) : null;
+  }
+
+  function importBar(source: SourceWord[], book?: VocabBook) {
+    const items = selectWords(source, importMode.value, first.value, last.value, checked.value);
+    const t = sessionText.value;
+    return <div className="site-row vocab-import">
+      {!book && planSelector()}
+      <select className="inline-inp view-vocabsystempage" aria-label={t.choose} value={importMode.value}
+        onChange={(event) => importMode.value = event.currentTarget.value}>
+        <option value="all">{t.allWords}</option><option value="range">{t.range}</option>
+        <option value="checked">{t.checked}</option>
+      </select>
+      {importMode.value === 'range' && [first, last].map((bound, i) => <label key={i}>
+        {i ? t.lastWord : t.firstWord}
+        <input className="inline-inp view-vocabsystempage" type="number" min={1} max={source.length}
+          value={bound.value || ''} onInput={(event) => bound.value = Number(event.currentTarget.value)} />
+      </label>)}
+      <button className="site-btn primary sm" disabled={!items.length || (!book && !activePlan.value)}
+        onClick={() => book ? importBookToPlan(book.id, items) : transfer(items, activePlan.value)}>
+        {s.value.addToPlan} ({items.length})
+      </button>
+      {book && <button className="site-btn sm" disabled={!items.length || !activeNb.value}
+        onClick={() => transfer(items, activeNb.value)}>{s.value.addToNotebook} ({items.length})</button>}
+    </div>;
   }
 
   // ---------- Plans (max 3) ----------
   function createPlan() {
     const name = newPlanName.value.trim();
     if (!name) return;
-    if (ext.value.plans.length >= 3) {
+    if (!admin.value && ext.value.plans.length >= 3) {
       errorMsg.value = s.value.planLimitHit;
       return;
     }
@@ -484,55 +507,76 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
     }
   }
 
-  function ratePlanWord(rating: Rating) {
-    const word = currentPlanWord.value;
-    if (!activePlan.value || !word) return;
-    if (reviewOnly.value) {
-      reviewIndex.value++;
-    } else {
-      ext.value.lastUndo = {
-        scope: 'plan',
-        ownerId: activePlan.value.id,
-        itemId: word.id,
-        previous: { ...word.fsrs },
-      };
-      const learned = studiedIds(activePlan.value, today.value);
-      activePlan.value.lockedDay = today.value;
-      word.fsrs = scheduleLocalFsrs(word.fsrs, rating);
-      if (rating >= 3) learned.add(word.id);
-      activePlan.value.studiedTodayIds = [...learned];
-    }
+  function resetAnswer() {
     choice.value = '';
-    revealed.value = false;
+    revealed.value = quick.value = false;
     spellingInput.value = '';
     spellingResult.value = 'idle';
   }
 
+  function ratePlanWord(rating: Rating, id: string, version: number) {
+    const plan = activePlan.value;
+    if (!plan || currentPlanWord.value?.id !== id || currentPlanWord.value.fsrs.version !== version) {
+      errorMsg.value = sessionText.value.changed;
+      return;
+    }
+    if (reviewOnly.value) reviewIndex.value++;
+    else {
+      today.value = todayIsoDate();
+      const snap = rateWord(plan, id, version, rating, today.value, quick.value);
+      if (!snap) { errorMsg.value = sessionText.value.changed; return; }
+      ext.value.lastUndo = snap;
+    }
+    errorMsg.value = '';
+    resetAnswer();
+  }
+
   function undoRating() {
     const snap = ext.value.lastUndo;
-    if (!snap) return;
-    if (snap.scope === 'plan') {
-      const plan = ext.value.plans.find((p) => p.id === snap.ownerId);
-      const word = plan?.words.find((w) => w.id === snap.itemId);
-      if (word && plan) {
-        word.fsrs = { ...snap.previous };
-        plan.studiedTodayIds = plan.studiedTodayIds.filter((id) => id !== word.id);
-      }
-    } else {
-      const deck = ext.value.customDecks.find((d) => d.id === snap.ownerId);
-      const card = deck?.cards.find((c) => c.id === snap.itemId);
-      if (card) card.fsrs = { ...snap.previous };
-    }
+    if (!snap || !activePlan.value) return;
+    if (!undoWord(activePlan.value, snap, todayIsoDate())) errorMsg.value = sessionText.value.changed;
     ext.value.lastUndo = null;
-    revealed.value = false;
+    resetAnswer();
   }
 
   function checkSpelling() {
-    if (!currentPlanWord.value) return;
-    const ok = spellingInput.value.trim().toLowerCase() === currentPlanWord.value.word.trim().toLowerCase();
-    spellingResult.value = ok ? 'ok' : 'bad';
+    if (!currentPlanWord.value || revealed.value || !spellingInput.value.trim()) return;
+    spellingResult.value = wordKey(spellingInput.value) === wordKey(currentPlanWord.value.word) ? 'ok' : 'bad';
     revealed.value = true;
   }
+
+  onMount(() => {
+    function shortcut(event: KeyboardEvent) {
+      if (!studyingPlanId.value || !currentPlanWord.value || event.isComposing || event.repeat ||
+        event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+      const target = event.target instanceof Element ? event.target : document.activeElement;
+      if (target?.closest('textarea,select,[contenteditable],button,a,[role=dialog]')) return;
+      const mode = studyMode.value;
+      if (mode === 'spelling' && !revealed.value && !spellingInput.value.trim() &&
+          (!target?.closest('input') || target.matches('[data-spelling]')) &&
+          (event.key === 'ArrowUp' || event.key === 'ArrowDown')) {
+        event.preventDefault();
+        quick.value = event.key === 'ArrowUp';
+        spellingResult.value = quick.value ? 'ok' : 'bad';
+        revealed.value = true;
+        return;
+      }
+      if (target?.closest('input') || !['flashcard', 'simple_flashcard'].includes(mode)) return;
+      if (mode === 'flashcard' && (event.code === 'Space' || event.key === ' ')) {
+        event.preventDefault();
+        revealed.value = !revealed.value;
+        return;
+      }
+      const key = /^(?:Digit|Numpad)([1-4])$/.exec(event.code)?.[1];
+      if (key && (revealed.value || mode === 'simple_flashcard')) {
+        event.preventDefault();
+        const word = currentPlanWord.value;
+        ratePlanWord(Number(key) as Rating, word.id, word.fsrs.version);
+      }
+    }
+    window.addEventListener('keydown', shortcut);
+    return () => window.removeEventListener('keydown', shortcut);
+  });
 
   const choiceOptions = View.computed(() => {
     if (!currentPlanWord.value || !activePlan.value) return [];
@@ -548,7 +592,7 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
   function createNotebook() {
     const title = newNbTitle.value.trim();
     if (!title) return;
-    if (ext.value.notebooks.length >= 10) {
+    if (!admin.value && ext.value.notebooks.length >= 10) {
       errorMsg.value = s.value.notebookLimitHit;
       return;
     }
@@ -562,48 +606,59 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
       entries: [],
     };
     ext.value.notebooks.unshift(nb);
-    selectedNbId.value = nb.id;
+    navigate(notebookLink(nb.id));
     newNbTitle.value = '';
     newNbDesc.value = '';
     flashStatus(s.value.saved);
   }
 
+  function editEntry(entry?: NotebookEntry) {
+    editing.value = entry?.id ?? '';
+    nbWord.value = entry?.word ?? '';
+    nbPhonetic.value = entry?.phonetic ?? '';
+    nbMeaning.value = entry?.customMeaning ?? '';
+    nbGrammar.value = entry?.grammar ?? '';
+    nbExample.value = entry?.example ?? '';
+    nbTags.value = entry?.tags.join(', ') ?? '';
+    nbNotes.value = entry?.notes ?? '';
+  }
+
   function addNotebookEntry() {
-    if (!activeNb.value || !nbWord.value.trim() || !nbMeaning.value.trim()) return;
-    activeNb.value.entries.unshift({
-      id: crypto.randomUUID(),
-      word: nbWord.value.trim(),
-      phonetic: nbPhonetic.value.trim(),
-      customMeaning: nbMeaning.value.trim(),
-      notes: nbNotes.value.trim(),
-      tags: nbTags.value
-        .split(',')
-        .map((x) => x.trim())
-        .filter(Boolean),
-      masteryLevel: 0,
-      addedAt: Date.now(),
-      lastReviewed: null,
-    });
-    if (!study.value.words.some((w) => w.term.toLowerCase() === nbWord.value.trim().toLowerCase())) {
-      study.value.words.unshift({ term: nbWord.value.trim(), meaning: nbMeaning.value.trim() });
+    const nb = activeNb.value;
+    const word = nbWord.value.trim();
+    if (!nb || !word) return;
+    const old = nb.entries.find((e) => e.id === editing.value);
+    if (editing.value && !old) { errorMsg.value = s.value.noData; return; }
+    if (includesWord(nb.entries, word, editing.value)) {
+      statusMsg.value = '';
+      errorMsg.value = sessionText.value.already;
+      return;
     }
-    nbWord.value = nbPhonetic.value = nbMeaning.value = nbTags.value = nbNotes.value = '';
+    const match = books.value.map((b) => b.words.find((w) => wordKey(w.word) === wordKey(word))).find(Boolean);
+    const values = {
+      word, phonetic: nbPhonetic.value.trim() || match?.phonetic || '',
+      customMeaning: nbMeaning.value.trim() || (isZh.value ? match?.meaningZh : match?.meaningEn)
+        || match?.meaningZh || match?.meaningEn || '',
+      grammar: nbGrammar.value.trim() || match?.pos || '', example: nbExample.value.trim() || match?.example || '',
+      notes: nbNotes.value.trim(), tags: [...new Set(nbTags.value.split(/[,，]/).map((x) => x.trim()).filter(Boolean))],
+    };
+    if (old) Object.assign(old, values);
+    else nb.entries.unshift({ ...values, id: crypto.randomUUID(), masteryLevel: 0, addedAt: Date.now(), lastReviewed: null });
+    remember([{ term: word, meaning: values.customMeaning }]);
+    editEntry();
     flashStatus(s.value.saved);
   }
 
   const filteredNbEntries = View.computed(() => {
-    if (!activeNb.value) return [];
-    const q = nbSearch.value.trim().toLowerCase();
-    if (!q) return activeNb.value.entries;
-    return activeNb.value.entries.filter((e) =>
-      [e.word, e.customMeaning, e.notes, ...e.tags].join(' ').toLowerCase().includes(q),
-    );
+    const q = wordKey(nbSearch.value);
+    return activeNb.value?.entries.filter((e) => (!nbTag.value || e.tags.includes(nbTag.value)) &&
+      [e.word, e.customMeaning, e.notes, e.grammar, e.example, ...e.tags].join(' ').toLowerCase().includes(q)) ?? [];
   });
 
   // ---------- Custom Decks ----------
   function createDeck() {
     const title = newDeckTitle.value.trim();
-    if (!title) return;
+    if (!title || !newCards.value.valid) return;
     const deck: CustomDeck = {
       id: crypto.randomUUID(),
       title,
@@ -611,13 +666,28 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
       dailyCount: 20,
       favorite: false,
       createdAt: Date.now(),
-      cards: [],
+      cards: makeCards(newCards.value),
     };
     ext.value.customDecks.unshift(deck);
     selectedDeckId.value = deck.id;
     newDeckTitle.value = '';
     newDeckDesc.value = '';
-    flashStatus(s.value.saved);
+    report(deck.cards.length, newCards.value.skipped);
+    batch.value = append.value = '';
+  }
+
+  function batchInput(create: boolean) {
+    const input = create ? batch : append;
+    const value = create ? newCards.value : extraCards.value;
+    const t = sessionText.value;
+    return <label className="site-field vocab-batch">
+      <span>{create ? t.batch : t.append}</span>
+      <textarea rows={3} placeholder={t.batchHint} value={input.value}
+        onInput={(event) => input.value = event.currentTarget.value} />
+      {input.value && (value.valid ?
+        <small className="site-note">{t.preview} {value.pairs.length} · {t.skipped} {value.skipped}</small>
+        : <small role="alert" className="site-alert error">{t.batchError}</small>)}
+    </label>;
   }
 
   function appendCustomCard() {
@@ -634,17 +704,7 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
     flashStatus(s.value.saved);
   }
 
-  function rateCustomCard(rating: Rating) {
-    if (!activeDeck.value || !currentDeckCard.value) return;
-    ext.value.lastUndo = {
-      scope: 'deck',
-      ownerId: activeDeck.value.id,
-      itemId: currentDeckCard.value.id,
-      previous: { ...currentDeckCard.value.fsrs },
-    };
-    currentDeckCard.value.fsrs = scheduleLocalFsrs(currentDeckCard.value.fsrs, rating);
-    revealed.value = false;
-  }
+
 
   function sessionLink(plan: LearningPlan) {
     const review = !sessionWords(plan, today.value).length && studiedIds(plan, today.value).size > 0;
@@ -658,11 +718,29 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
     { id: 'choice', label: () => s.value.modeChoice },
     { id: 'spelling', label: () => s.value.modeSpelling },
     { id: 'copy', label: () => s.value.modeCopy },
-    { id: 'gaze', label: () => s.value.modeGaze },
+    { id: 'gaze', label: () => gazeText.value.title },
   ];
   return () => {
-    const visibleCurrentTrain = currentTrain.value;
+    const route = routeStore.value;
+    if (route.path === '/vocabulary/custom-cards/result') return <CustomDeckResultPage ext={ext.value} />;
+    if (route.path === '/vocabulary/custom-cards/study') {
+      return <DeckStudy key={JSON.stringify([authStore.value.user?.id, route.search])} ext={ext.value} />;
+    }
+    if (route.path.startsWith('/vocabulary/practice/') && route.path.endsWith('/doing')) {
+      return <TrainingDoing key={JSON.stringify([authStore.value.user?.id, route.path])} mode={route.params.mode ?? ''} />;
+    }
+    if (notebookId.value !== undefined && !activeNb.value) {
+      return (
+        <section className="site-page">
+          <a className="site-btn sm" href="/vocabulary/notebook">{s.value.words}</a>
+          <div className="site-empty">{sessionText.value.unknown}</div>
+        </section>
+      );
+    }
     const visibleCurrentPlanWord = currentPlanWord.value;
+    const shownVersion = visibleCurrentPlanWord?.fsrs.version ?? 0;
+    const rateShown = (rating: Rating) => visibleCurrentPlanWord &&
+      ratePlanWord(rating, visibleCurrentPlanWord.id, shownVersion);
     const visibleActivePlan = activePlan.value;
     const visibleActiveNb = activeNb.value;
     const visibleActiveDeck = activeDeck.value;
@@ -697,12 +775,6 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
                         >
                           {s.value.exportJson}
                         </button>
-                        {authenticated.value ? (
-                          <a href="/review" className={View.classes('site-btn', 'view-vocabsystempage')}>
-                            <Layers size={15} />
-                            {s.value.openEngram}
-                          </a>
-                        ) : null}
                       </div>
                     </div>
                     <div role="tablist" className={View.classes('site-tabs', 'view-vocabsystempage')}>
@@ -714,7 +786,7 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
                         {s.value.plans}
                         {' ('}
                         {ext.value.plans.length}
-                        {'/3)'}
+                        {admin.value ? ')' : '/3)'}
                       </button>
                       <button
                         aria-pressed={tab.value === 'notebooks'}
@@ -724,7 +796,7 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
                         {s.value.words}
                         {' ('}
                         {ext.value.notebooks.length}
-                        {'/10)'}
+                        {admin.value ? ')' : '/10)'}
                       </button>
                       <button
                         aria-pressed={tab.value === 'books'}
@@ -737,7 +809,7 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
                         aria-pressed={tab.value === 'decks'}
                         onClick={() => {
                           navigate('/vocabulary/custom-cards');
-                          studyingDeckId.value = '';
+
                         }}
                         className={View.classes('site-tab', 'view-vocabsystempage')}
                       >
@@ -750,7 +822,7 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
                         aria-pressed={tab.value === 'training'}
                         onClick={() => {
                           navigate('/vocabulary/practice');
-                          trainingResult.value = 'idle';
+
                         }}
                         className={View.classes('site-tab', 'view-vocabsystempage')}
                       >
@@ -777,29 +849,15 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
                     >
                       {s.value.bookSampleNote}
                     </p>
-                    {ext.value.plans.length ? (
-                      <label
-                        className={View.classes('site-row', 'view-vocabsystempage')}
-                        style={View.style('margin-bottom:14px;')}
-                      >
-                        <span className="view-vocabsystempage">{s.value.addToPlan}</span>
-                        <select
-                          value={visibleActivePlan?.id}
-                          onChange={(event) => (selectedPlanId.value = event.currentTarget.value)}
-                          className={View.classes('inline-inp', 'view-vocabsystempage')}
-                        >
-                          {View.items(ext.value.plans).map((plan, __index) => (
-                            <View.Fragment key={View.keyFor(__index)}>
-                              {
-                                <option value={plan.id} className="view-vocabsystempage">
-                                  {plan.name}
-                                </option>
-                              }
-                            </View.Fragment>
-                          ))}
+                    <div className="site-row vocab-import">
+                      {planSelector()}
+                      {!!ext.value.notebooks.length && <label className="site-row">{sessionText.value.selectNotebook}
+                        <select value={activeNb.value?.id} className="inline-inp view-vocabsystempage"
+                          onChange={(event) => selectedNotebook.value = event.currentTarget.value}>
+                          {ext.value.notebooks.map((nb) => <option key={nb.id} value={nb.id}>{nb.title}</option>)}
                         </select>
-                      </label>
-                    ) : null}
+                      </label>}
+                    </div>
                     {currentBook.value ? (
                       <div
                         className={View.classes('site-row', 'view-vocabsystempage')}
@@ -881,13 +939,13 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
                                       {s.value.open}
                                     </a>
                                   ) : null}
-                                  <button
+                                  {bookId.value ? importBar(book.words, book) : <button
                                     onClick={() => importBookToPlan(book.id)}
                                     className={View.classes('site-btn primary sm', 'view-vocabsystempage')}
                                   >
                                     <Plus size={14} />
                                     {s.value.importBook}
-                                  </button>
+                                  </button>}
                                   <div
                                     className={View.classes('site-list', 'view-vocabsystempage')}
                                     style={View.style('margin-top:4px;')}
@@ -924,6 +982,7 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
                                               className={View.classes('site-row', 'view-vocabsystempage')}
                                               style={View.style('gap:4px;')}
                                             >
+                                              {bookId.value && checkbox(w)}
                                               <button
                                                 aria-label={s.value.pronounce}
                                                 onClick={() => speak(w.word)}
@@ -933,13 +992,7 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
                                               </button>
                                               <button
                                                 aria-label={s.value.addToNotebook}
-                                                onClick={() =>
-                                                  addBookWordToNotebook(
-                                                    w.word,
-                                                    w.phonetic,
-                                                    isZh.value ? w.meaningZh : w.meaningEn,
-                                                  )
-                                                }
+                                                onClick={() => transfer([w], activeNb.value)}
                                                 className={View.classes('site-btn sm', 'view-vocabsystempage')}
                                               >
                                                 <BookMarked size={13} />
@@ -982,7 +1035,7 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
                                 {reviewOnly.value ? planLabels.value.review : s.value.startPlanStudy}
                               </h1>
                               <div className={View.classes('site-row', 'view-vocabsystempage')}>
-                                {!reviewOnly.value && canUndoFor(ext.value.lastUndo, 'plan', visibleActivePlan.id) ? (
+                                {!reviewOnly.value && ext.value.lastUndo?.day === today.value && canUndoFor(ext.value.lastUndo, 'plan', visibleActivePlan.id) ? (
                                   <button
                                     onClick={undoRating}
                                     className={View.classes('site-btn sm', 'view-vocabsystempage')}
@@ -1008,6 +1061,7 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
                                     <button
                                       onClick={() => {
                                         visibleActivePlan.studyMode = m.id;
+                                        quick.value = false;
                                         revealed.value = false;
                                         spellingResult.value = 'idle';
                                         choice.value = '';
@@ -1025,12 +1079,20 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
                                 </View.Fragment>
                               ))}
                             </div>
-                            {studyMode.value === 'gaze' ? (
-                              <div className={View.classes('site-alert', 'view-vocabsystempage')}>
-                                {s.value.gazeNotice}
-                              </div>
-                            ) : null}
-                            {visibleCurrentPlanWord ? (
+                            {studyMode.value === 'gaze' && visibleCurrentPlanWord ? (
+                              <GazePractice
+                                labels={gazeText.value}
+                                site={s.value}
+                                word={visibleCurrentPlanWord}
+                                cardId={visibleCurrentPlanWord.id + ':' + visibleCurrentPlanWord.fsrs.reps}
+                                intervals={previewIntervals(visibleCurrentPlanWord.fsrs)}
+                                reviewOnly={reviewOnly.value}
+                                revealed={revealed.value}
+                                reveal={() => { revealed.value = true; }}
+                                rate={rateShown}
+                                speak={() => speak(visibleCurrentPlanWord.word)}
+                              />
+                            ) : visibleCurrentPlanWord ? (
                               (() => {
                                 const intervals = previewIntervals(visibleCurrentPlanWord.fsrs);
                                 return (
@@ -1040,6 +1102,12 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
                                       {' · '}
                                       {studyMode.value}
                                     </small>
+                                    {studyMode.value === 'flashcard' && <small className="site-note">{sessionText.value.keys}</small>}
+                                    {studyMode.value === 'spelling' && <small className="site-note">{sessionText.value.quick}</small>}
+                                    {!reviewOnly.value && ['spelling', 'copy', 'choice'].includes(studyMode.value) &&
+                                      <small>{sessionText.value.position} {visibleCurrentPlanWord.progress?.mode === studyMode.value
+                                        && visibleCurrentPlanWord.progress.day === today.value ? visibleCurrentPlanWord.progress.correct : 0}
+                                        {' / '}{answerGoal(visibleActivePlan, visibleCurrentPlanWord, today.value)}</small>}
                                     {studyMode.value === 'spelling' || studyMode.value === 'copy' ? (
                                       <>
                                         <p
@@ -1058,9 +1126,11 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
                                           style={View.style('width:min(360px,100%);')}
                                         >
                                           <input
+                                            data-spelling=""
+                                            disabled={revealed.value}
                                             placeholder={s.value.wordInput}
                                             onKeyDown={(e) => {
-                                              if (e.key === 'Enter') checkSpelling();
+                                              if (e.key === 'Enter' && !e.nativeEvent.isComposing) checkSpelling();
                                             }}
                                             className={View.classes('inline-inp', 'view-vocabsystempage')}
                                             value={spellingInput.value ?? ''}
@@ -1072,6 +1142,7 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
                                             }}
                                           />
                                           <button
+                                            disabled={revealed.value || !spellingInput.value.trim()}
                                             onClick={checkSpelling}
                                             className={View.classes('site-btn primary sm', 'view-vocabsystempage')}
                                           >
@@ -1174,15 +1245,20 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
                                         >
                                           {reviewOnly.value ? (
                                             <button
-                                              onClick={() => ratePlanWord(3)}
+                                              onClick={() => rateShown(3)}
                                               className={View.classes('site-btn primary sm', 'view-vocabsystempage')}
                                             >
                                               {s.value.nextPage}
                                             </button>
+                                          ) : ['spelling', 'copy', 'choice'].includes(studyMode.value) ? (
+                                            <button className="site-btn primary sm" onClick={() => {
+                                              const correct = studyMode.value === 'choice' ? choice.value === visibleCurrentPlanWord.meaning : spellingResult.value === 'ok';
+                                              rateShown(correct ? (quick.value ? 4 : 3) : 1);
+                                            }}>{sessionText.value.next}</button>
                                           ) : (
                                             <>
                                               <button
-                                                onClick={() => ratePlanWord(1)}
+                                                onClick={() => rateShown(1)}
                                                 className={View.classes('site-btn danger sm', 'view-vocabsystempage')}
                                               >
                                                 {s.value.rateAgain}
@@ -1191,7 +1267,7 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
                                                 {')'}
                                               </button>
                                               <button
-                                                onClick={() => ratePlanWord(2)}
+                                                onClick={() => rateShown(2)}
                                                 className={View.classes('site-btn sm', 'view-vocabsystempage')}
                                               >
                                                 {s.value.rateHard}
@@ -1200,7 +1276,7 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
                                                 {')'}
                                               </button>
                                               <button
-                                                onClick={() => ratePlanWord(3)}
+                                                onClick={() => rateShown(3)}
                                                 className={View.classes('site-btn primary sm', 'view-vocabsystempage')}
                                               >
                                                 {s.value.rateGood}
@@ -1209,7 +1285,7 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
                                                 {')'}
                                               </button>
                                               <button
-                                                onClick={() => ratePlanWord(4)}
+                                                onClick={() => rateShown(4)}
                                                 className={View.classes('site-btn sm', 'view-vocabsystempage')}
                                               >
                                                 {s.value.rateEasy}
@@ -1221,7 +1297,7 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
                                           )}
                                         </div>
                                       </>
-                                    ) : (
+                                    ) : studyMode.value === 'copy' ? null : (
                                       <button
                                         onClick={() => (revealed.value = true)}
                                         className={View.classes('site-btn primary', 'view-vocabsystempage')}
@@ -1274,7 +1350,7 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
                                   />
                                   <button
                                     type="submit"
-                                    disabled={ext.value.plans.length >= 3 || !newPlanName.value.trim()}
+                                    disabled={(!admin.value && ext.value.plans.length >= 3) || !newPlanName.value.trim()}
                                     className={View.classes('site-btn primary', 'view-vocabsystempage')}
                                   >
                                     <Plus size={15} />
@@ -1285,7 +1361,7 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
                                   className={View.classes('site-grid-3', 'view-vocabsystempage')}
                                   style={View.style('margin-bottom: 20px;')}
                                 >
-                                  {View.items(ext.value.plans).map((plan, __index) => (
+                                  {View.items(favoriteFirst(ext.value.plans)).map((plan, __index) => (
                                     <View.Fragment key={View.keyFor(plan.id)}>
                                       {(() => {
                                         const due = sessionWords(plan, today.value).length;
@@ -1308,7 +1384,7 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
                                               <button
                                                 aria-label={plan.favorite ? s.value.unfavorite : s.value.favorite}
                                                 onClick={() => {
-                                                  plan.favorite = !plan.favorite;
+                                                  toggleFavorite(plan);
                                                 }}
                                                 className={View.classes('site-btn sm', 'view-vocabsystempage')}
                                               >
@@ -1450,6 +1526,23 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
                                           className="view-vocabsystempage"
                                         />
                                       </label>
+                                      {([
+                                        ['masteryTarget', sessionText.value.mastery, 1, 5, 2],
+                                        ['copyRepetitions', sessionText.value.copies, 1, 20, 3],
+                                        ['copyReviewDays', sessionText.value.copyDays, 0, 365, 2],
+                                      ] as const).map(([field, label, min, max, fallback]) => (
+                                        <label className="site-field view-vocabsystempage" key={field}>
+                                          <span>{label}</span>
+                                          <input type="number" min={min} max={max} step={1}
+                                            disabled={field === 'copyReviewDays' && visibleActivePlan.lockedDay === today.value}
+                                            defaultValue={visibleActivePlan[field] ?? fallback}
+                                            onChange={(event) => {
+                                              if (event.currentTarget.validity.valid && event.currentTarget.value)
+                                                visibleActivePlan[field] = event.currentTarget.valueAsNumber;
+                                            }}
+                                            onBlur={(event) => event.currentTarget.value = String(visibleActivePlan[field] ?? fallback)} />
+                                        </label>
+                                      ))}
                                       <label className={View.classes('site-field', 'view-vocabsystempage')}>
                                         <span className="view-vocabsystempage">{s.value.studyMode}</span>
                                         <select
@@ -1498,14 +1591,14 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
                                           className={View.classes('site-btn sm', 'view-vocabsystempage')}
                                         >
                                           {s.value.articleCopy}
-                                          {visibleActivePlan.articleCopyDone ? ' ✓' : ''}
+                                          {visibleActivePlan.articleCopyDone && (!visibleActivePlan.articleDay || visibleActivePlan.articleDay === today.value) ? ' ✓' : ''}
                                         </a>
                                         <a
                                           href={planPath(visibleActivePlan.id, 'story')}
                                           className={View.classes('site-btn sm', 'view-vocabsystempage')}
                                         >
                                           {s.value.storyMode}
-                                          {visibleActivePlan.storyModeDone ? ' ✓' : ''}
+                                          {visibleActivePlan.storyModeDone && (!visibleActivePlan.storyDay || visibleActivePlan.storyDay === today.value) ? ' ✓' : ''}
                                         </a>
                                       </div>
                                     </div>
@@ -1590,6 +1683,16 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
                                         className={View.classes('inline-inp', 'view-vocabsystempage')}
                                         value={planSearch.value ?? ''}
                                       />
+                                      <select aria-label={sessionText.value.sort} className="inline-inp view-vocabsystempage" value={sortBy.value}
+                                        onChange={(e) => { sortBy.value = e.currentTarget.value; planPage.value = 0; }}>
+                                        <option value="">{sessionText.value.original}</option>
+                                        <option value="word">{sessionText.value.alpha}</option>
+                                        <option value="mastery">{s.value.mastery}</option>
+                                      </select>
+                                      <button className="site-btn sm" disabled={!sortBy.value} onClick={() => {
+                                        descending.value = !descending.value;
+                                        planPage.value = 0;
+                                      }}>{descending.value ? sessionText.value.desc : sessionText.value.asc}</button>
                                       <button
                                         aria-pressed={favoritesOnly.value}
                                         onClick={() => {
@@ -1687,6 +1790,7 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
                                                           const due = new Date();
                                                           if (input.valueAsNumber)
                                                             due.setHours(input.valueAsNumber * 24, 0, 0, 0);
+                                                          delete w.progress;
                                                           w.fsrs = {
                                                             ...w.fsrs,
                                                             state: 2,
@@ -1799,7 +1903,7 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
                               />
                               <button
                                 type="submit"
-                                disabled={ext.value.notebooks.length >= 10 || !newNbTitle.value.trim()}
+                                disabled={(!admin.value && ext.value.notebooks.length >= 10) || !newNbTitle.value.trim()}
                                 className={View.classes('site-btn primary', 'view-vocabsystempage')}
                               >
                                 <Plus size={15} />
@@ -1814,7 +1918,7 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
                                 <View.Fragment key={View.keyFor(nb.id)}>
                                   {
                                     <button
-                                      onClick={() => (selectedNbId.value = nb.id)}
+                                      onClick={() => navigate(notebookLink(nb.id))}
                                       className={View.classes(
                                         'site-btn sm',
                                         visibleActiveNb?.id === nb.id && 'primary',
@@ -1845,6 +1949,7 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
                                       ext.value.notebooks = ext.value.notebooks.filter(
                                         (n) => n.id !== visibleActiveNb.id,
                                       );
+                                      navigate('/vocabulary/notebook', true);
                                     }}
                                     className={View.classes('site-btn danger sm', 'view-vocabsystempage')}
                                   >
@@ -1852,6 +1957,22 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
                                     {s.value.delete}
                                   </button>
                                 </div>
+                                <form key={visibleActiveNb.id} className="site-row vocab-import" onSubmit={(event) => {
+                                  event.preventDefault();
+                                  const form = new FormData(event.currentTarget);
+                                  const title = String(form.get('title') ?? '').trim();
+                                  if (!title) return;
+                                  visibleActiveNb.title = title;
+                                  visibleActiveNb.description = String(form.get('description') ?? '').trim();
+                                  flashStatus(s.value.saved);
+                                }}>
+                                  <input name="title" aria-label={s.value.notebookTitle} maxLength={48} required
+                                    className="inline-inp view-vocabsystempage" defaultValue={visibleActiveNb.title} />
+                                  <input name="description" aria-label={s.value.notebookDesc} maxLength={120}
+                                    className="inline-inp view-vocabsystempage" defaultValue={visibleActiveNb.description} />
+                                  <button className="site-btn sm" type="submit">{sessionText.value.editBook}</button>
+                                </form>
+                                {importBar(visibleActiveNb.entries)}
                                 <form
                                   onSubmit={(e) => {
                                     e.preventDefault();
@@ -1869,7 +1990,8 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
                                     }}
                                   />
                                   <input
-                                    placeholder={s.value.meaningInput}
+                                    placeholder={sessionText.value.dictionary}
+                                    aria-label={s.value.meaningInput}
                                     className={View.classes('inline-inp', 'view-vocabsystempage')}
                                     value={nbMeaning.value ?? ''}
                                     onInput={(__event) => {
@@ -1884,6 +2006,10 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
                                       nbPhonetic.value = View.inputValue(__event.currentTarget, nbPhonetic.value);
                                     }}
                                   />
+                                  <input className="inline-inp view-vocabsystempage" placeholder={sessionText.value.grammar}
+                                    value={nbGrammar.value} onInput={(event) => nbGrammar.value = event.currentTarget.value} />
+                                  <input className="inline-inp view-vocabsystempage" placeholder={sessionText.value.example}
+                                    value={nbExample.value} onInput={(event) => nbExample.value = event.currentTarget.value} />
                                   <input
                                     placeholder={s.value.tagsInput}
                                     className={View.classes('inline-inp', 'view-vocabsystempage')}
@@ -1904,14 +2030,21 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
                                   <div className="view-vocabsystempage">
                                     <button
                                       type="submit"
-                                      disabled={!nbWord.value.trim() || !nbMeaning.value.trim()}
+                                      disabled={!nbWord.value.trim()}
                                       className={View.classes('site-btn primary sm', 'view-vocabsystempage')}
                                     >
                                       <Plus size={14} />
-                                      {s.value.add}
+                                      {editing.value ? s.value.save : s.value.add}
                                     </button>
+                                  {editing.value && <button type="button" className="site-btn sm" onClick={() => editEntry()}>{s.value.cancel}</button>}
                                   </div>
                                 </form>
+                                <select className="inline-inp view-vocabsystempage" value={nbTag.value} aria-label={s.value.tagsInput}
+                                  onChange={(event) => nbTag.value = event.currentTarget.value}>
+                                  <option value="">{sessionText.value.allTags}</option>
+                                  {[...new Set(visibleActiveNb.entries.flatMap((entry) => entry.tags))].map((tag) =>
+                                    <option key={tag} value={tag}>{tag}</option>)}
+                                </select>
                                 <input
                                   type="search"
                                   placeholder={s.value.search}
@@ -1929,12 +2062,14 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
                                         {
                                           <div className={View.classes('site-list-row', 'view-vocabsystempage')}>
                                             <div className="view-vocabsystempage">
+                                              {checkbox(entry)}
                                               <strong className="view-vocabsystempage">{entry.word}</strong>{' '}
                                               <small className={View.classes('site-note', 'view-vocabsystempage')}>
-                                                {entry.phonetic}
+                                                {entry.phonetic} {entry.grammar}
                                               </small>
                                               {' · '}
                                               {entry.customMeaning}{' '}
+                                              {entry.example && <p className="site-note">{entry.example}</p>}
                                               {entry.notes ? (
                                                 <div className={View.classes('site-note', 'view-vocabsystempage')}>
                                                   {entry.notes}
@@ -1961,6 +2096,7 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
                                               </div>
                                             </div>
                                             <div className={View.classes('site-row', 'view-vocabsystempage')}>
+                                              <button className="site-btn sm" onClick={() => editEntry(entry)}>{s.value.edit}</button>
                                               <select
                                                 aria-label={s.value.mastery}
                                                 value={entry.masteryLevel}
@@ -2010,349 +2146,9 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
                         ) : (
                           <>
                             {tab.value === 'training' ? (
-                              <>
-                                <div
-                                  className={View.classes('site-row', 'view-vocabsystempage')}
-                                  style={View.style('justify-content:space-between;margin-bottom:14px;')}
-                                >
-                                  <div className={View.classes('site-row', 'view-vocabsystempage')}>
-                                    <button
-                                      onClick={() => {
-                                        trainingMode.value = 'choice';
-                                        trainingResult.value = 'idle';
-                                        trainingInput.value = '';
-                                      }}
-                                      className={View.classes(
-                                        'site-btn sm',
-                                        trainingMode.value === 'choice' && 'primary',
-                                        'view-vocabsystempage',
-                                      )}
-                                    >
-                                      {isZh.value ? '选择题' : 'Choice'}
-                                    </button>
-                                    <button
-                                      onClick={() => {
-                                        trainingMode.value = 'dictation';
-                                        trainingResult.value = 'idle';
-                                        trainingInput.value = '';
-                                      }}
-                                      className={View.classes(
-                                        'site-btn sm',
-                                        trainingMode.value === 'dictation' && 'primary',
-                                        'view-vocabsystempage',
-                                      )}
-                                    >
-                                      {isZh.value ? '听写' : 'Dictation'}
-                                    </button>
-                                    <button
-                                      onClick={() => {
-                                        trainingMode.value = 'cloze';
-                                        trainingResult.value = 'idle';
-                                        trainingInput.value = '';
-                                      }}
-                                      className={View.classes(
-                                        'site-btn sm',
-                                        trainingMode.value === 'cloze' && 'primary',
-                                        'view-vocabsystempage',
-                                      )}
-                                    >
-                                      {isZh.value ? '例句补全' : 'Cloze'}
-                                    </button>
-                                  </div>
-                                  <span className={View.classes('site-pill blue', 'view-vocabsystempage')}>
-                                    {trainingScore.value.right}
-                                    {' / '}
-                                    {trainingScore.value.total}
-                                  </span>
-                                </div>
-                                {visibleCurrentTrain ? (
-                                  <div className={View.classes('study-card', 'view-vocabsystempage')}>
-                                    <small className={View.classes('site-note', 'view-vocabsystempage')}>
-                                      {trainingMode.value.toUpperCase()}
-                                      {' · #'}
-                                      {(trainingIdx.value % trainingPool.value.length) + 1}
-                                      {' / '}
-                                      {trainingPool.value.length}
-                                    </small>
-                                    {trainingMode.value === 'choice' ? (
-                                      <>
-                                        <strong className="view-vocabsystempage" style={View.style('font-size:26px;')}>
-                                          {visibleCurrentTrain.word}
-                                        </strong>
-                                        <button
-                                          onClick={() => speak(visibleCurrentTrain.word)}
-                                          className={View.classes('site-btn sm', 'view-vocabsystempage')}
-                                        >
-                                          <Volume2 size={14} />
-                                          {s.value.pronounce}
-                                        </button>
-                                        <div
-                                          className={View.classes('site-row', 'view-vocabsystempage')}
-                                          style={View.style('justify-content:center;')}
-                                        >
-                                          {View.items(trainingChoices.value).map((opt, __index) => (
-                                            <View.Fragment key={View.keyFor(__index)}>
-                                              {
-                                                <button
-                                                  onClick={() => answerTrainingChoice(opt)}
-                                                  className={View.classes(
-                                                    'site-btn sm',
-                                                    trainingResult.value !== 'idle' &&
-                                                      opt === visibleCurrentTrain.meaning &&
-                                                      'primary',
-                                                    'view-vocabsystempage',
-                                                  )}
-                                                >
-                                                  {opt}
-                                                </button>
-                                              }
-                                            </View.Fragment>
-                                          ))}
-                                        </div>
-                                      </>
-                                    ) : (
-                                      <>
-                                        {trainingMode.value === 'dictation' ? (
-                                          <>
-                                            <button
-                                              onClick={() => speak(visibleCurrentTrain.word)}
-                                              className={View.classes('site-btn primary', 'view-vocabsystempage')}
-                                            >
-                                              <Volume2 size={15} />
-                                              {s.value.pronounce}
-                                            </button>
-                                            <p className={View.classes('site-note', 'view-vocabsystempage')}>
-                                              {visibleCurrentTrain.meaning}
-                                            </p>
-                                            <div
-                                              className={View.classes('site-row', 'view-vocabsystempage')}
-                                              style={View.style('width:min(340px,100%);')}
-                                            >
-                                              <input
-                                                placeholder={s.value.wordInput}
-                                                onKeyDown={(e) => {
-                                                  if (e.key === 'Enter') submitTrainingText();
-                                                }}
-                                                className={View.classes('inline-inp', 'view-vocabsystempage')}
-                                                style={View.style('flex:1;')}
-                                                value={trainingInput.value ?? ''}
-                                                onInput={(__event) => {
-                                                  trainingInput.value = View.inputValue(
-                                                    __event.currentTarget,
-                                                    trainingInput.value,
-                                                  );
-                                                }}
-                                              />
-                                              <button
-                                                onClick={submitTrainingText}
-                                                className={View.classes('site-btn primary sm', 'view-vocabsystempage')}
-                                              >
-                                                {s.value.submit}
-                                              </button>
-                                            </div>
-                                          </>
-                                        ) : (
-                                          <>
-                                            <p
-                                              className="view-vocabsystempage"
-                                              style={View.style('font-size:17px;max-width:520px;line-height:1.7;')}
-                                            >
-                                              {trainingCloze.value.masked}
-                                            </p>
-                                            <p className={View.classes('site-note', 'view-vocabsystempage')}>
-                                              {visibleCurrentTrain.meaning}
-                                            </p>
-                                            <div
-                                              className={View.classes('site-row', 'view-vocabsystempage')}
-                                              style={View.style('width:min(340px,100%);')}
-                                            >
-                                              <input
-                                                placeholder={s.value.wordInput}
-                                                onKeyDown={(e) => {
-                                                  if (e.key === 'Enter') submitTrainingText();
-                                                }}
-                                                className={View.classes('inline-inp', 'view-vocabsystempage')}
-                                                style={View.style('flex:1;')}
-                                                value={trainingInput.value ?? ''}
-                                                onInput={(__event) => {
-                                                  trainingInput.value = View.inputValue(
-                                                    __event.currentTarget,
-                                                    trainingInput.value,
-                                                  );
-                                                }}
-                                              />
-                                              <button
-                                                onClick={submitTrainingText}
-                                                className={View.classes('site-btn primary sm', 'view-vocabsystempage')}
-                                              >
-                                                {s.value.submit}
-                                              </button>
-                                            </div>
-                                          </>
-                                        )}
-                                      </>
-                                    )}
-                                    {trainingResult.value !== 'idle' ? (
-                                      <>
-                                        <div className={View.classes('revealed', 'view-vocabsystempage')}>
-                                          <span
-                                            className={View.classes(
-                                              'site-pill',
-                                              trainingResult.value === 'ok' && 'green',
-                                              trainingResult.value === 'bad' && 'red',
-                                              'view-vocabsystempage',
-                                            )}
-                                          >
-                                            {trainingResult.value === 'ok'
-                                              ? 'Correct'
-                                              : `${visibleCurrentTrain.word} · ${visibleCurrentTrain.meaning}`}
-                                          </span>
-                                        </div>
-                                        <button
-                                          onClick={nextTrainingWord}
-                                          className={View.classes('site-btn primary sm', 'view-vocabsystempage')}
-                                        >
-                                          {isZh.value ? '下一题' : 'Next'}
-                                        </button>
-                                      </>
-                                    ) : null}
-                                  </div>
-                                ) : (
-                                  <div className={View.classes('site-empty', 'view-vocabsystempage')}>
-                                    {s.value.noData}
-                                  </div>
-                                )}
-                              </>
+                              <TrainingSetup ext={ext.value} pool={trainingPool.value} />
                             ) : (
-                              <>
-                                {studyingDeckId.value && visibleActiveDeck ? (
-                                  <>
-                                    <div
-                                      className={View.classes('site-row', 'view-vocabsystempage')}
-                                      style={View.style('justify-content: space-between; margin-bottom: 12px;')}
-                                    >
-                                      <button
-                                        onClick={() => {
-                                          studyingDeckId.value = '';
-                                          revealed.value = false;
-                                        }}
-                                        className={View.classes('site-btn sm', 'view-vocabsystempage')}
-                                      >
-                                        {s.value.back}
-                                      </button>
-                                      <div className={View.classes('site-row', 'view-vocabsystempage')}>
-                                        {canUndoFor(ext.value.lastUndo, 'deck', visibleActiveDeck.id) ? (
-                                          <button
-                                            onClick={undoRating}
-                                            className={View.classes('site-btn sm', 'view-vocabsystempage')}
-                                          >
-                                            <RotateCcw size={13} />
-                                            {s.value.undoRating}
-                                          </button>
-                                        ) : null}
-                                        <a
-                                          href="/vocabulary/custom-cards/result"
-                                          className={View.classes('site-btn sm', 'view-vocabsystempage')}
-                                        >
-                                          {isZh.value ? '结算报告' : 'Summary'}
-                                        </a>
-                                        <span className={View.classes('site-pill blue', 'view-vocabsystempage')}>
-                                          {s.value.dueToday}
-                                          {': '}
-                                          {deckDueCards.value.length}
-                                        </span>
-                                      </div>
-                                    </div>
-                                    {currentDeckCard.value ? (
-                                      (() => {
-                                        const iv = previewIntervals(currentDeckCard.value.fsrs);
-                                        return (
-                                          <div className={View.classes('study-card', 'view-vocabsystempage')}>
-                                            <small className={View.classes('site-note', 'view-vocabsystempage')}>
-                                              {visibleActiveDeck.title}
-                                            </small>
-                                            <strong
-                                              className="view-vocabsystempage"
-                                              style={View.style('font-size:24px;')}
-                                            >
-                                              {currentDeckCard.value.front}
-                                            </strong>
-                                            {currentDeckCard.value.hint ? (
-                                              <small className={View.classes('site-note', 'view-vocabsystempage')}>
-                                                {currentDeckCard.value.hint}
-                                              </small>
-                                            ) : null}
-                                            {revealed.value ? (
-                                              <>
-                                                <div className={View.classes('revealed', 'view-vocabsystempage')}>
-                                                  {currentDeckCard.value.back}
-                                                </div>
-                                                <div
-                                                  className={View.classes('site-row', 'view-vocabsystempage')}
-                                                  style={View.style('justify-content:center;')}
-                                                >
-                                                  <button
-                                                    onClick={() => rateCustomCard(1)}
-                                                    className={View.classes(
-                                                      'site-btn danger sm',
-                                                      'view-vocabsystempage',
-                                                    )}
-                                                  >
-                                                    {s.value.rateAgain}
-                                                    {' ('}
-                                                    {iv[1]}
-                                                    {')'}
-                                                  </button>
-                                                  <button
-                                                    onClick={() => rateCustomCard(2)}
-                                                    className={View.classes('site-btn sm', 'view-vocabsystempage')}
-                                                  >
-                                                    {s.value.rateHard}
-                                                    {' ('}
-                                                    {iv[2]}
-                                                    {')'}
-                                                  </button>
-                                                  <button
-                                                    onClick={() => rateCustomCard(3)}
-                                                    className={View.classes(
-                                                      'site-btn primary sm',
-                                                      'view-vocabsystempage',
-                                                    )}
-                                                  >
-                                                    {s.value.rateGood}
-                                                    {' ('}
-                                                    {iv[3]}
-                                                    {')'}
-                                                  </button>
-                                                  <button
-                                                    onClick={() => rateCustomCard(4)}
-                                                    className={View.classes('site-btn sm', 'view-vocabsystempage')}
-                                                  >
-                                                    {s.value.rateEasy}
-                                                    {' ('}
-                                                    {iv[4]}
-                                                    {')'}
-                                                  </button>
-                                                </div>
-                                              </>
-                                            ) : (
-                                              <button
-                                                onClick={() => (revealed.value = true)}
-                                                className={View.classes('site-btn primary', 'view-vocabsystempage')}
-                                              >
-                                                {s.value.revealAnswer}
-                                              </button>
-                                            )}
-                                          </div>
-                                        );
-                                      })()
-                                    ) : (
-                                      <div className={View.classes('site-empty', 'view-vocabsystempage')}>
-                                        {s.value.noDueInPlan}
-                                      </div>
-                                    )}
-                                  </>
-                                ) : (
+
                                   <>
                                     <form
                                       onSubmit={(e) => {
@@ -2383,9 +2179,10 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
                                           newDeckDesc.value = View.inputValue(__event.currentTarget, newDeckDesc.value);
                                         }}
                                       />
+                                      {batchInput(true)}
                                       <button
                                         type="submit"
-                                        disabled={!newDeckTitle.value.trim()}
+                                        disabled={!newDeckTitle.value.trim() || !newCards.value.valid}
                                         className={View.classes('site-btn primary', 'view-vocabsystempage')}
                                       >
                                         <Plus size={15} />
@@ -2396,7 +2193,7 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
                                       className={View.classes('site-grid-3', 'view-vocabsystempage')}
                                       style={View.style('margin-bottom: 16px;')}
                                     >
-                                      {View.items(ext.value.customDecks).map((deck, __index) => (
+                                      {View.items(favoriteFirst(ext.value.customDecks)).map((deck, __index) => (
                                         <View.Fragment key={View.keyFor(deck.id)}>
                                           {
                                             <article
@@ -2408,16 +2205,15 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
                                                 style={View.style('justify-content:space-between;')}
                                               >
                                                 <button
-                                                  onClick={() => (selectedDeckId.value = deck.id)}
+                                                  onClick={() => { if (activeDeck.value?.id !== deck.id) append.value = ''; selectedDeckId.value = deck.id; }}
                                                   className="view-vocabsystempage"
                                                   style={View.style('font-weight:650;text-align:left;')}
                                                 >
                                                   {deck.title}
                                                 </button>
                                                 <button
-                                                  onClick={() => {
-                                                    deck.favorite = !deck.favorite;
-                                                  }}
+                                                  aria-label={deck.favorite ? s.value.unfavorite : s.value.favorite}
+                                                  onClick={() => toggleFavorite(deck)}
                                                   className={View.classes('site-btn sm', 'view-vocabsystempage')}
                                                 >
                                                   <Star
@@ -2429,25 +2225,39 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
                                               </div>
                                               <p className={View.classes('site-note', 'view-vocabsystempage')}>
                                                 {deck.cards.length}
-                                                {' cards · '}
+                                                {' · '}
                                                 {s.value.dueToday}
                                                 {': '}
-                                                {deck.cards.filter((c) => isDueToday(c.fsrs)).length}
+                                                {deckQuota(deck).due}
+                                                {' · '}{s.value.studiedToday} {deckQuota(deck).studied}/{deck.dailyCount}
+                                                {!deckQuota(deck).left && <span> · {sessionText.value.tomorrow}</span>}
                                               </p>
-                                              <div className={View.classes('site-row', 'view-vocabsystempage')}>
-                                                <button
-                                                  onClick={() => {
-                                                    selectedDeckId.value = deck.id;
-                                                    studyingDeckId.value = deck.id;
-                                                    revealed.value = false;
+                                              <label className="site-row">
+                                                {sessionText.value.cardLimit}
+                                                <input type="number" min={1} max={200} step={1}
+                                                  className="inline-inp view-vocabsystempage"
+                                                  style={{ width: '5rem' }}
+                                                  defaultValue={deck.dailyCount}
+                                                  onBlur={(event) => event.currentTarget.value = String(deck.dailyCount)}
+                                                  onChange={(event) => {
+                                                    const count = event.currentTarget.valueAsNumber;
+                                                    if (Number.isInteger(count) && count >= 1 && count <= 200) {
+                                                      deck.dailyCount = count;
+                                                    }
                                                   }}
-                                                  className={View.classes(
-                                                    'site-btn primary sm',
-                                                    'view-vocabsystempage',
-                                                  )}
-                                                >
+                                                />
+                                              </label>
+                                              <div className={View.classes('site-row', 'view-vocabsystempage')}>
+                                                {deckResumeLink(deck)}
+                                                <button className="site-btn primary sm" disabled={!deck.cards.length}
+                                                  onClick={() => { if (!startDeck(deck, false)) flashStatus(sessionText.value.tomorrow); }}>
                                                   {s.value.studyDeck}
                                                 </button>
+                                                <button className="site-btn sm" disabled={!deck.cards.length} onClick={() => {
+                                                  if (!startDeck(deck, true)) flashStatus(deckQuota(deck).left ? sessionText.value.noDue : sessionText.value.tomorrow);
+                                                }}>{sessionText.value.due}</button>
+                                                <button className="site-btn sm" disabled={!deck.cards.length}
+                                                  onClick={() => startDeck(deck, false, true)}>{sessionText.value.freePractice}</button>
                                                 <button
                                                   onClick={() => {
                                                     if (!confirm(s.value.confirmDelete)) return;
@@ -2467,6 +2277,17 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
                                     </div>
                                     {visibleActiveDeck ? (
                                       <>
+                                        <div className="site-panel site-row vocab-import">
+                                          <strong>{visibleActiveDeck.title}</strong>
+                                          {batchInput(false)}
+                                          <button className="site-btn sm" disabled={!extraCards.value.valid || !extraCards.value.pairs.length}
+                                            onClick={() => {
+                                              const cards = makeCards(extraCards.value);
+                                              visibleActiveDeck.cards.push(...cards);
+                                              report(cards.length, extraCards.value.skipped);
+                                              append.value = '';
+                                            }}>{sessionText.value.append}</button>
+                                        </div>
                                         <form
                                           onSubmit={(e) => {
                                             e.preventDefault();
@@ -2540,8 +2361,7 @@ const VocabSystemPage = View.component<ViewProps>(function VocabSystemPage(__inp
                                       </>
                                     ) : null}
                                   </>
-                                )}
-                              </>
+
                             )}
                           </>
                         )}

@@ -1,14 +1,14 @@
+import { writingFlow as f } from '../../../i18n/writingFlow';
 import * as View from '../../../react/view';
 import './WritingLessonPage.css';
 import { ArrowLeft, ChevronLeft, ChevronRight, Star } from 'lucide-react';
-import WritingOutline from './WritingOutline';
+import LessonChapter, { type Part } from './LessonChapter';
 import { lessonChapters } from '../../../site/writingWorkflow';
 import { navigate, routeStore } from '../../../router';
 import { siteText as s } from '../../../i18n/site';
 import { writingText as w } from '../../../i18n/writing';
 import type { ExtendedSiteState } from '../../../site/types';
 
-type Part = { label: string; key: 'text' | 'outline' | 'terms' | 'sample' | 'summary'; body?: string };
 type ViewProps = { ext: ExtendedSiteState };
 const WritingLessonPage = View.component<ViewProps>(function WritingLessonPage(__input) {
   const ext = View.prop(__input, 'ext');
@@ -58,7 +58,9 @@ const WritingLessonPage = View.component<ViewProps>(function WritingLessonPage(_
               <ArrowLeft size={14} />
               {s.value.writingRecordsTitle}
             </a>
-            <h1 className="view-writinglessonpage">{visibleActiveLesson?.title ?? s.value.writingTeachersTitle}</h1>
+            <h1 className="view-writinglessonpage">
+              {visibleActiveLesson?.title ?? s.value.writingTeachersTitle}
+            </h1>
           </div>
           {visibleActiveLesson ? (
             <>
@@ -87,7 +89,10 @@ const WritingLessonPage = View.component<ViewProps>(function WritingLessonPage(_
                   <ChevronRight size={16} />
                 </button>
               </div>
-              <button onClick={() => window.print()} className={View.classes('site-btn sm', 'view-writinglessonpage')}>
+              <button
+                onClick={() => window.print()}
+                className={View.classes('site-btn sm', 'view-writinglessonpage')}
+              >
                 {w.value.print}
               </button>
               <button
@@ -120,7 +125,7 @@ const WritingLessonPage = View.component<ViewProps>(function WritingLessonPage(_
                 {visibleActiveLesson.imageBase64?.startsWith('data:image/jpeg;base64,') ? (
                   <img
                     src={visibleActiveLesson.imageBase64}
-                    alt={s.value.uploadRefImage}
+                    alt={f.value.image}
                     className="view-writinglessonpage"
                   />
                 ) : null}
@@ -141,60 +146,14 @@ const WritingLessonPage = View.component<ViewProps>(function WritingLessonPage(_
                 {visibleActiveLesson.favorite ? s.value.unfavorite : s.value.favorite}
               </button>
             </div>
-            {View.items(sections.value).map((part, index) => (
-              <View.Fragment key={View.keyFor(index)}>
-                {
-                  <section className={View.classes(current.value !== index && 'inactive', 'view-writinglessonpage')}>
-                    <h2 className="view-writinglessonpage">{part.label}</h2>
-                    {part.key === 'text' ? (
-                      <>
-                        {!index &&
-                        visibleActiveLesson.introduction &&
-                        visibleActiveLesson.introduction !== part.body ? (
-                          <p className={View.classes('introduction', 'view-writinglessonpage')}>
-                            {visibleActiveLesson.introduction}
-                          </p>
-                        ) : null}
-                        <p className="view-writinglessonpage">{part.body}</p>
-                      </>
-                    ) : (
-                      <>
-                        {part.key === 'outline' ? (
-                          <WritingOutline title={visibleActiveLesson.title} lines={visibleActiveLesson.outline} />
-                        ) : (
-                          <div className={View.classes(part.key === 'summary' && 'columns', 'view-writinglessonpage')}>
-                            {part.key !== 'sample' ? (
-                              <div className="view-writinglessonpage">
-                                {part.key === 'summary' ? (
-                                  <h3 className="view-writinglessonpage">{s.value.keyVocab}</h3>
-                                ) : null}
-                                {View.items(visibleActiveLesson.keyVocabulary).map((item, __index) => (
-                                  <View.Fragment key={View.keyFor(__index)}>
-                                    {
-                                      <p className={View.classes('term', 'view-writinglessonpage')}>
-                                        <strong className="view-writinglessonpage">{item.term}</strong>
-                                        {item.note ? ' · ' + item.note : ''}
-                                      </p>
-                                    }
-                                  </View.Fragment>
-                                ))}
-                              </div>
-                            ) : null}
-                            {part.key !== 'terms' ? (
-                              <div className="view-writinglessonpage">
-                                {part.key === 'summary' ? (
-                                  <h3 className="view-writinglessonpage">{s.value.lessonSample}</h3>
-                                ) : null}
-                                <p className="view-writinglessonpage">{visibleActiveLesson.sampleParagraph}</p>
-                              </div>
-                            ) : null}
-                          </div>
-                        )}
-                      </>
-                    )}
-                  </section>
-                }
-              </View.Fragment>
+            {sections.value.map((part, index) => (
+              <LessonChapter
+                key={index}
+                lesson={visibleActiveLesson}
+                part={part}
+                first={index === 0}
+                active={index === current.value}
+              />
             ))}
           </div>
         ) : (

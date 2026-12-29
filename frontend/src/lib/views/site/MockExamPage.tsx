@@ -1,6 +1,7 @@
+import {studentData} from '../../site/student';
 import * as View from '../../react/view';
 import './MockExamPage.css';
-import { onMount, onDestroy } from '../../react/view';
+import { onMount } from '../../react/view';
 import { ArrowLeft, ArrowRight, ChevronRight, Plus, Timer } from 'lucide-react';
 import { localeStore } from '../../i18n';
 import { teacherText as t } from '../../i18n/teacher';
@@ -9,24 +10,26 @@ import { navigate, routeStore } from '../../router';
 import { links } from '../../site/navigation';
 import MockDoingPage from './pages/MockDoingPage';
 import MockResultPage from './pages/MockResultPage';
-import { apiClient } from '../../api';
+import { activeRun, canGenerate, failureMessage, taskStatus } from '../../site/paperJobs';
+import { paperLabel, readingTopics, sectionScenarios as listeningScenarios } from '../../i18n/paperLabels';
+import { writingLabel } from '../../i18n/writingFlow';
+import { jobText as jobs } from '../../i18n/paperJobs';
 import { examText as m } from '../../i18n/SpeakingMock';
 import { loadTopics, type Topic } from '../../site/catalog';
 import type {
   DifficultyBand,
   ExtendedSiteState,
-  WorkflowRunMeta,
   WritingTask1Type,
   WritingTask2Type,
 } from '../../site/types';
 import { essays, visuals, topics as writingTopics } from '../../site/writingWorkflow';
 import WorkflowPipelineBar from '../../components/site/WorkflowPipelineBar';
-import { makeExam } from './pages/MockPaper';
-import { currentPart, finishPart, minutes, sectionOrder, startPart, type Exam } from '../teacher/exams';
+import { createMockRecord, prepareMock, mockSlots, readySkills, type MockSlot, type PreparedExam } from './pages/MockPaper';
+import { currentPart, finishPart, minutes, sectionOrder, startPart } from '../teacher/exams';
 
 type ConfigStep = 'listening' | 'reading' | 'writing' | 'speaking' | 'overview';
 type ViewProps = {
-  exams: Exam[];
+  exams: PreparedExam[];
   ext: ExtendedSiteState;
   id?: string;
   save: () => void;
@@ -38,14 +41,8 @@ const MockExamPage = View.component<ViewProps>(function MockExamPage(__input) {
   const save = View.prop(__input, 'save');
   const steps: ConfigStep[] = ['listening', 'reading', 'writing', 'speaking', 'overview'];
   const difficulties = ['6.0', '6.5', '7.0', '7.5', '8.0', '8.5'];
-  const listeningScenarios: Record<1 | 2 | 3 | 4, string[]> = {
-    1: ['random', 'accommodation', 'job_enquiry', 'gym_signup', 'library_signup'],
-    2: ['random', 'museum_tour', 'campus_orientation', 'park_intro'],
-    3: ['random', 'tutorial_discussion', 'group_project', 'thesis_meeting'],
-    4: ['random', 'history_lecture', 'science_lecture', 'business_lecture'],
-  };
 
-  const step = View.state<ConfigStep>('overview');
+  const step = View.state<ConfigStep>('listening');
   const difficulty = View.state<DifficultyBand>('7.0');
   const absurdMode = View.state(false);
   const scenarios = View.state<Record<1 | 2 | 3 | 4, string>>({ 1: 'random', 2: 'random', 3: 'random', 4: 'random' });
@@ -58,12 +55,11 @@ const MockExamPage = View.component<ViewProps>(function MockExamPage(__input) {
   const topicId = View.state(0);
   const topics = View.rawState<Topic[]>([]);
   const showSubtitles = View.state(true);
-  const wfMeta = View.state<WorkflowRunMeta | null>(null);
-  const busy = View.state(false);
   const error = View.state('');
-  let request: AbortController | undefined;
-  const now = View.state(Date.now());
+  const workspace=studentData();const now=View.state(workspace.serverNow());
   const exam = View.computed(() => exams.value.find((item) => item.id === id.value));
+  const generation = View.computed(() => exam.value?.generation);
+  const currentRun = View.computed(() => exam.value && activeRun(exam.value.id));
   const part = View.computed(() => exam.value && currentPart(exam.value));
   const running = View.computed(() => part.value?.state === 'running');
   const route = View.computed(() => routeStore.value.path);
@@ -86,7 +82,7 @@ const MockExamPage = View.component<ViewProps>(function MockExamPage(__input) {
   const defaultName = View.computed(() => `${t.value.mock} ${String(exams.value.length + 1).padStart(2, '0')}`);
 
   function checkClock() {
-    now.value = Date.now();
+    now.value = workspace.serverNow();
     if (exam.value && running.value) finishPart(exam.value, 'tick', now.value);
     openCurrentPage();
     if (!exam.value) {
@@ -113,57 +109,43 @@ const MockExamPage = View.component<ViewProps>(function MockExamPage(__input) {
     };
   });
 
-  onDestroy(() => request?.abort());
+  function create(workflow: boolean) {
+    if (workflow && !canGenerate()) return;
+    const record = createMockRecord(name.value.trim() || defaultName.value, {
+ listeningOptions:View.snapshot(ext.value.listeningConfig),readingOptions:View.snapshot(ext.value.readingConfig),
+      difficulty: difficulty.value,
+      absurdMode: absurdMode.value,
+      scenarios: View.snapshot(scenarios.value),
+      readingTopic: readingTopic.value,
+      task1Type: task1Type.value,
+      task2Type: task2Type.value,
+      task2Topic: task2Topic.value,
+      topicId: topicId.value,
+      showSubtitles: showSubtitles.value,
+    }, workflow);
+    exams.value.unshift(record);
+    save.value();
+    workspace.save();void workspace.flush();
+    void prepareMock(exams.value[0]!, ext.value);
+    navigate('/mock/' + record.id);
+  }
 
-  async function create(workflow: boolean) {
-    if (busy.value) return;
-    busy.value = true;
-    error.value = '';
-    wfMeta.value = null;
-    request = new AbortController();
-    const signal = AbortSignal.any([request.signal, AbortSignal.timeout(300000)]);
-    const settings = workflow
-      ? {
-          signal,
-          csrfToken: apiClient.getCsrfToken(),
-          onUpdate: (meta: WorkflowRunMeta) => {
-            wfMeta.value = meta;
-          },
-          maxRetries: ext.value.aiRetryLimit,
-        }
-      : null;
-    try {
-      const next = await makeExam(
-        name.value.trim() || defaultName.value,
-        ext.value,
-        {
-          difficulty: difficulty.value,
-          absurdMode: absurdMode.value,
-          scenarios: View.snapshot(scenarios.value),
-          readingTopic: readingTopic.value,
-          task1Type: task1Type.value,
-          task2Type: task2Type.value,
-          task2Topic: task2Topic.value,
-          topicId: topicId.value,
-          showSubtitles: showSubtitles.value,
-        },
-        settings,
-      );
-      signal.throwIfAborted();
-      exams.value.unshift(next);
-      save.value();
-      navigate('/mock/' + next.id);
-    } catch {
-      if (!request.signal.aborted) error.value = workflow ? m.value.failure : s.value.loadFailed;
-    } finally {
-      busy.value = false;
-    }
+  function retry(slot: MockSlot) {
+    const saved = exam.value;
+    if (!saved?.generation || currentRun.value || taskStatus(saved.id, saved.generation.tasks[slot]) !== 'failed') return;
+    if (saved.generation.workflow && slot !== 'speaking' && !canGenerate()) return;
+    void prepareMock(saved, ext.value, slot);
+  }
+
+  function progress(saved: PreparedExam) {
+    return readySkills(saved) + '/4 ' + jobs.value.completed;
   }
 
   function start() {
-    if (!exam.value) return;
-    now.value = Date.now();
+    if (!exam.value || readySkills(exam.value) < 4) return;
+    now.value = workspace.serverNow();
     startPart(exam.value, now.value);
+workspace.save();void workspace.flush();
     openCurrentPage();
   }
 
@@ -174,7 +156,8 @@ const MockExamPage = View.component<ViewProps>(function MockExamPage(__input) {
     const message =
       action === 'forfeit' ? t.value.forfeitConfirm : (blank ? t.value.missing : '') + t.value.submitConfirm;
     if (!confirm(message)) return;
-    finishPart(exam.value, action);
+    finishPart(exam.value, action,workspace.serverNow());
+workspace.save();void workspace.flush();
     openCurrentPage();
   }
   return () => (
@@ -216,18 +199,7 @@ const MockExamPage = View.component<ViewProps>(function MockExamPage(__input) {
                   {error.value}
                 </p>
               ) : null}
-              <WorkflowPipelineBar meta={wfMeta.value} />
-              {busy.value ? (
-                <div role="status" className={View.classes('site-row', 'view-mockexampage')}>
-                  {m.value.generated}
-                  {'… '}
-                  <button onClick={() => request?.abort()} className={View.classes('site-btn sm', 'view-mockexampage')}>
-                    {s.value.cancel}
-                  </button>
-                </div>
-              ) : null}
               <fieldset
-                disabled={busy.value}
                 className={View.classes('site-panel', 'view-mockexampage')}
                 style={View.style('display:grid;gap:16px;margin-bottom:20px;min-width:0;')}
               >
@@ -246,7 +218,7 @@ const MockExamPage = View.component<ViewProps>(function MockExamPage(__input) {
                           <View.Fragment key={View.keyFor(__index)}>
                             {
                               <option value={opt} className="view-mockexampage">
-                                {opt}
+                                {paperLabel(opt)}
                               </option>
                             }
                           </View.Fragment>
@@ -266,7 +238,7 @@ const MockExamPage = View.component<ViewProps>(function MockExamPage(__input) {
                           <View.Fragment key={View.keyFor(__index)}>
                             {
                               <option value={opt} className="view-mockexampage">
-                                {opt}
+                                {paperLabel(opt)}
                               </option>
                             }
                           </View.Fragment>
@@ -286,7 +258,7 @@ const MockExamPage = View.component<ViewProps>(function MockExamPage(__input) {
                           <View.Fragment key={View.keyFor(__index)}>
                             {
                               <option value={opt} className="view-mockexampage">
-                                {opt}
+                                {paperLabel(opt)}
                               </option>
                             }
                           </View.Fragment>
@@ -306,7 +278,7 @@ const MockExamPage = View.component<ViewProps>(function MockExamPage(__input) {
                           <View.Fragment key={View.keyFor(__index)}>
                             {
                               <option value={opt} className="view-mockexampage">
-                                {opt}
+                                {paperLabel(opt)}
                               </option>
                             }
                           </View.Fragment>
@@ -329,12 +301,12 @@ const MockExamPage = View.component<ViewProps>(function MockExamPage(__input) {
                             readingTopic.value = View.inputValue(__event.currentTarget, readingTopic.value);
                           }}
                         >
-                          {View.items(['random', 'environment', 'education', 'technology', 'science', 'history']).map(
+                          {View.items(readingTopics).map(
                             (tp, __index) => (
                               <View.Fragment key={View.keyFor(__index)}>
                                 {
                                   <option value={tp} className="view-mockexampage">
-                                    {tp}
+                                    {paperLabel(tp)}
                                   </option>
                                 }
                               </View.Fragment>
@@ -359,7 +331,7 @@ const MockExamPage = View.component<ViewProps>(function MockExamPage(__input) {
                                   <View.Fragment key={View.keyFor(__index)}>
                                     {
                                       <option value={k} className="view-mockexampage">
-                                        {k}
+                                        {writingLabel(k)}
                                       </option>
                                     }
                                   </View.Fragment>
@@ -379,7 +351,7 @@ const MockExamPage = View.component<ViewProps>(function MockExamPage(__input) {
                                   <View.Fragment key={View.keyFor(__index)}>
                                     {
                                       <option value={k} className="view-mockexampage">
-                                        {k}
+                                        {writingLabel(k)}
                                       </option>
                                     }
                                   </View.Fragment>
@@ -399,7 +371,7 @@ const MockExamPage = View.component<ViewProps>(function MockExamPage(__input) {
                                   <View.Fragment key={View.keyFor(__index)}>
                                     {
                                       <option value={tp} className="view-mockexampage">
-                                        {tp}
+                                        {writingLabel(tp)}
                                       </option>
                                     }
                                   </View.Fragment>
@@ -620,7 +592,7 @@ const MockExamPage = View.component<ViewProps>(function MockExamPage(__input) {
                           </div>
                           <span className={View.classes('site-row', 'view-mockexampage')}>
                             <span className={View.classes('site-pill blue', 'view-mockexampage')}>
-                              {next ? `${t.value[next.skill]} · ${t.value[next.state]}` : t.value.report}
+                              {readySkills(saved) < 4 ? progress(saved) : next ? `${t.value[next.skill]} · ${t.value[next.state]}` : t.value.report}
                             </span>
                             <ChevronRight size={15} />
                           </span>
@@ -654,7 +626,48 @@ const MockExamPage = View.component<ViewProps>(function MockExamPage(__input) {
                 <ChevronRight size={14} />
                 <span className="view-mockexampage">{exam.value.name}</span>
               </div>
-              {route.value === destination.value && running.value && part.value ? (
+              {generation.value && readySkills(exam.value) < 4 ? (
+                <section className="site-panel mock-preparation">
+                  <div className="site-row">
+                    <h1>{jobs.value.progress} · {progress(exam.value)}</h1>
+                    <a href="/practice/ai/bank?skill=mock" className="site-btn sm">{s.value.backToBank}</a>
+                    {currentRun.value && (
+                      <button className="site-btn sm" onClick={() => currentRun.value?.controller.abort()}>
+                        {jobs.value.cancel}
+                      </button>
+                    )}
+                  </div>
+                  {currentRun.value && <p role="status" className="site-note">{jobs.value.working}</p>}
+                  {generation.value.workflow && <span className="site-note">{jobs.value.cost}</span>}
+                  <WorkflowPipelineBar meta={currentRun.value?.meta ?? null} />
+                  <div className="site-list">
+                    {mockSlots.map((slot) => {
+                      const task = generation.value!.tasks[slot];
+                      const status = taskStatus(exam.value!.id, task);
+                      const label = slot === 'task1' || slot === 'task2'
+                        ? t.value.writing + ' · Task ' + (slot === 'task1' ? '1' : '2') : t.value[slot];
+                      return (
+                        <div key={slot} className="site-list-row">
+                          <strong>{label}</strong>
+                          <span className="site-row">
+                            <span className={View.classes('site-pill', status === 'ready' && 'green', status === 'failed' && 'red')}>
+                              {jobs.value[status]}
+                            </span>
+                            {status === 'failed' && (
+                              <>
+                                <span className="site-note">{failureMessage(task)}</span>
+                                <button className="site-btn sm" disabled={Boolean(currentRun.value)} onClick={() => retry(slot)}>
+                                  {jobs.value.retry} · {label}
+                                </button>
+                              </>
+                            )}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              ) : route.value === destination.value && running.value && part.value ? (
                 <View.Fragment key={View.keyFor(part.value)}>
                   {<MockDoingPage part={part.value} now={now.value} end={end} />}
                 </View.Fragment>

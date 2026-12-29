@@ -1,26 +1,15 @@
-.label.view-speakingsummarypage {
-  font-size: 16px;
-}
-.report.view-speakingsummarypage {
-  display: grid;
-  gap: 10px;
-  margin: 12px 0;
-  overflow-wrap: anywhere;
-  font-size: 14px;
-}
-.report.view-speakingsummarypage p:where(.view-speakingsummarypage) {
-  white-space: pre-wrap;
-  line-height: 1.75;
-}
-summary.view-speakingsummarypage {
-  cursor: pointer;
-}
-@media (max-width: 600px) {
-  .site-stat-bar.view-speakingsummarypage {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .site-head.view-speakingsummarypage {
-    flex-wrap: wrap;
-  }
+.speaking-report .site-head { flex-wrap: wrap; }
+.speaking-report .site-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-block: 14px; font-size: 14px; overflow-wrap: anywhere; }
+.speaking-report .site-panel p { white-space: pre-line; line-height: 1.7; }
+.speaking-report .site-panel audio { max-width: 100%; }
+.speaking-report .speech-hero { display: grid; gap: 12px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.speaking-report .speech-hero > div { display: grid; gap: 9px; padding: 18px; border: 1px solid #e4e9f0; border-radius: 14px; }
+.speaking-report .speech-hero > div:first-child { color: #144db2; background: #f2f7ff; border-color: #d3e4fa; }
+.speaking-report .speech-hero strong { font-size: 28px; font-weight: 650; font-variant-numeric: tabular-nums; }
+.speaking-report .speech-hero small, .speaking-report .speech-hero span { font-size: 13px; color: #637183; }
+.speaking-report summary { cursor: pointer; }
+.speaking-report .speech-answer { background: #f0f6ff; padding: 14px; border-radius: 12px; }
+@media(max-width: 680px) {
+  .speaking-report .speech-hero { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .speaking-report .speech-hero > div { padding: 12px; }
 }

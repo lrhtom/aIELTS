@@ -76,7 +76,9 @@ describe('Four-skill mock', () => {
     startPart(exam, 0);
     listening.tasks[0]!.response = listening.paper![0]!.questions[0]!.answer!;
     finishPart(exam, 'tick', 32 * 60000);
-    expect(listening.state).toBe('expired');
+    expect(listening.state).toBe('running');
+    finishPart(exam, 'tick', 32 * 60000 + 61000);
+    expect(listening.state).toBe('submitted');
     expect(correctCount(listening)).toBe(1);
     expect(currentPart(exam)?.skill).toBe('reading');
     expect(Object.keys(ext.listeningAnswers)).toHaveLength(0);

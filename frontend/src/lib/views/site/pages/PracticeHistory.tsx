@@ -1,3 +1,4 @@
+import {historyActions, HistoryActions} from './historyActions'
 import * as View from '../../../react/view';
 import './PracticeHistory.css';
 import { localeStore } from '../../../i18n';
@@ -24,7 +25,9 @@ const PracticeHistory = View.component<ViewProps>(function PracticeHistory(__inp
   const list = View.state<RecordItem[]>([]);
   const selected = View.state<RecordItem>();
   const failed = View.state(false);
-  const items = View.computed(() => list.value.filter((r) => skill.value === 'all' || skill.value === r.skill));
+  const actions=historyActions('practice')
+ const showHidden=View.state(false)
+ const items=View.computed(()=>list.value.filter(r=>(showHidden.value||!actions.hidden(r))&&(skill.value==='all'||skill.value===r.skill)).sort(actions.sort))
   const bank = View.computed(() => '/practice/ai/bank?skill=' + encodeURIComponent(skill.value));
 
   View.watch(() => {
@@ -112,6 +115,7 @@ const PracticeHistory = View.component<ViewProps>(function PracticeHistory(__inp
                       {zh.value ? '历史记录 · 只读' : 'History · Read only'}
                     </span>
                   </header>
+ <HistoryActions actions={actions} item={selected.value} source={selected.value.content}/>
                   <div className={View.classes('history-body', 'view-practicehistory')}>
                     <article className="view-practicehistory">
                       <h2 className="view-practicehistory">{zh.value ? '原题' : 'Task'}</h2>
@@ -131,7 +135,8 @@ const PracticeHistory = View.component<ViewProps>(function PracticeHistory(__inp
                 </>
               ) : (
                 <>
-                  {items.value.length ? (
+                  {list.value.some(actions.hidden)&&<button className="site-btn sm" aria-pressed={showHidden.value} onClick={()=>showHidden.value=!showHidden.value}>{zh.value?'包含已隐藏记录':'Include hidden'}</button>}
+ {items.value.length ? (
                     <details className="view-practicehistory">
                       <summary className="view-practicehistory">
                         {zh.value ? '旧版练习记录' : 'Practice history'}
@@ -146,7 +151,7 @@ const PracticeHistory = View.component<ViewProps>(function PracticeHistory(__inp
                               className={View.classes('site-list-row', 'view-practicehistory')}
                             >
                               <span className="view-practicehistory">
-                                {item.favorited_at ? '★ ' : ''}
+                                {actions.starred(item)?'★ ':''}
                                 {t.value[item.skill]}
                                 {' · '}
                                 {item.title || item.id}

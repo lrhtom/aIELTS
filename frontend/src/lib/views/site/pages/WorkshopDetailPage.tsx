@@ -1,3 +1,4 @@
+import WorkshopRevision from './WorkshopRevision';
 import * as View from '../../../react/view';
 import './WorkshopDetailPage.css';
 import { ArrowLeft, Code2, Eye, Star } from 'lucide-react';
@@ -18,7 +19,7 @@ const WorkshopDetailPage = View.component<ViewProps>(function WorkshopDetailPage
   const isZh = View.computed(() => localeStore.value.startsWith('zh'));
   const targetId = View.computed(() => routeStore.value.params.id ?? '');
   const project = View.computed(
-    () => ext.value.workshopProjects.find((p) => p.id === targetId.value) ?? ext.value.workshopProjects[0] ?? null,
+    () => ext.value.workshopProjects.find((p) => p.id === targetId.value) ?? null,
   );
   return () => {
     const visibleProject = project.value;
@@ -101,7 +102,8 @@ const WorkshopDetailPage = View.component<ViewProps>(function WorkshopDetailPage
                     className={View.classes('inp', 'view-workshopdetailpage')}
                     value={visibleProject.title ?? ''}
                   />
-                  <textarea
+                  <WorkshopRevision key={visibleProject.id} project={visibleProject} zh={isZh.value}/>
+<textarea
                     rows={16}
                     onInput={(__event) => {
                       visibleProject.html = View.inputValue(__event.currentTarget, visibleProject.html);

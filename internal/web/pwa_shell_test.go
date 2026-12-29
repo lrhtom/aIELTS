@@ -197,9 +197,7 @@ func TestBuildShellBlockSkipsEmptyAndEscapes(t *testing.T) {
 	}
 }
 
-// TestShellComposesWithMathJax asserts shell injection, MathJax injection and version injection do not overwrite each other: all three appear
-// before </head>, and an injection set later does not drop the one set earlier.
-func TestShellComposesWithMathJax(t *testing.T) {
+func TestShellComposesWithVersion(t *testing.T) {
 	shell, err := NewShell(fstest.MapFS{
 		"index.html": &fstest.MapFile{Data: []byte(`<html lang="zh-CN"><head></head><body><div id="app"></div></body></html>`)},
 	})
@@ -207,7 +205,6 @@ func TestShellComposesWithMathJax(t *testing.T) {
 		t.Fatalf("NewShell() error = %v", err)
 	}
 
-	shell.SetMathJaxURL("/static/v/abcd1234/js/mathjax/tex-chtml-full.js")
 	shell.SetShell(ShellHTML{
 		ManifestURL:    manifestPath,
 		ThemeColor:     "#18181b",
@@ -219,7 +216,6 @@ func TestShellComposesWithMathJax(t *testing.T) {
 	got := string(shell.IndexHTML())
 	headEnd := strings.Index(got, "</head>")
 	for _, want := range []string{
-		`<meta name="` + mathjaxMetaName + `" content="/static/v/abcd1234/js/mathjax/tex-chtml-full.js" />`,
 		`<meta name="` + versionMetaName + `" content="v0.1.4" />`,
 		`<link rel="manifest" href="` + manifestPath + `"/>`,
 		`<script src="` + pwaScriptPath + `"></script>`,

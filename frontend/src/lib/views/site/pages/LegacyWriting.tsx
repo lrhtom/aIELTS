@@ -1,3 +1,5 @@
+import {localeStore} from '../../../i18n'
+import {historyActions, HistoryActions} from './historyActions'
 import * as View from '../../../react/view';
 import './LegacyWriting.css';
 import { sessionFetch } from '../../../api/session-fetch';
@@ -9,6 +11,8 @@ import WritingReport from './WritingReport';
 import { authStore } from '../../../auth';
 import { routeStore } from '../../../router';
 import { siteText as s } from '../../../i18n/site';
+import { serviceFor, type WritingService } from '../../../site/writingFlow';
+import { writingFlow as f } from '../../../i18n/writingFlow';
 
 type RecordItem = {
   id: number;
@@ -16,14 +20,14 @@ type RecordItem = {
   task: 'task1' | 'task2';
   favorite: boolean;
   created_at: string;
-  service_type: 'correction' | 'task1_teacher' | 'task2_teacher';
+  service_type: 'correction' | 'task1_teacher' | 'task2_teacher' | 'opinion_drill' | 'typing_chat';
   content?: Record<string, unknown>;
 };
 type ViewProps = {
   kind: 'all' | 'task1' | 'task2';
   favorites: boolean;
   hasLocal: boolean;
-  service: 'all' | 'lesson' | 'correction';
+  service: WritingService;
   term: string;
 };
 const LegacyWriting = View.component<ViewProps>(function LegacyWriting(__input) {
@@ -37,14 +41,16 @@ const LegacyWriting = View.component<ViewProps>(function LegacyWriting(__input) 
   const failed = View.state(false);
   const loading = View.state(false);
   const retry = View.state(0);
-  const filtered = View.computed(() =>
+  const actions=historyActions('writing')
+ const showHidden=View.state(false)
+ const filtered = View.computed(() =>
     items.value.filter(
       (item) =>
         (kind.value === 'all' || item.task === kind.value) &&
-        (!favorites.value || item.favorite) &&
-        (service.value === 'all' || (service.value === 'correction') === (item.service_type === 'correction')) &&
+        (showHidden.value||!actions.hidden(item)) && (!favorites.value || actions.starred(item)) &&
+        (service.value === 'all' || service.value === serviceFor(item.service_type)) &&
         item.title.toLowerCase().includes(term.value),
-    ),
+    ).sort(actions.sort),
   );
 
   const content = View.computed(() => items.value[0]?.content);
@@ -184,8 +190,28 @@ const LegacyWriting = View.component<ViewProps>(function LegacyWriting(__input) 
                         <>
                           {child != null && child !== '' && key !== 'task_type' ? (
                             <div className={View.classes('field', 'view-legacywriting')}>
-                              <strong className="view-legacywriting">{heading(key)}</strong>
-                              {block(child)}
+                              {key === 'explanation_steps' && Array.isArray(child) ? (
+                                <>
+                                  <strong>{w.value.arguments}</strong>
+                                  {child.map((entry, index) => {
+                                    const { step_name, en, zh, ...detail } = object(entry);
+                                    return (
+                                      <details className="writing-step" key={index} open={index === 0}>
+                                        <summary>{index + 1} · {String(step_name || w.value.arguments)}</summary>
+                                        {typeof en === 'string' && <p lang="en">{en}</p>}
+                                        {typeof zh === 'string' && <p lang="zh">{zh}</p>}
+                                        {Object.keys(detail).length ? block(detail) : null}
+                                        {typeof entry === 'string' && <p>{entry}</p>}
+                                      </details>
+                                    );
+                                  })}
+                                </>
+                              ) : (
+                                <>
+                                  <strong className="view-legacywriting">{heading(key)}</strong>
+                                  {block(child)}
+                                </>
+                              )}
                             </div>
                           ) : null}
                         </>
@@ -230,6 +256,7 @@ const LegacyWriting = View.component<ViewProps>(function LegacyWriting(__input) 
                           <div className={View.classes('site-head', 'view-legacywriting')}>
                             <div className="view-legacywriting">
                               <h1 className="view-legacywriting">{items.value[0].title}</h1>
+ <HistoryActions actions={actions} item={items.value[0]} source={content.value} essay={essay.value}/>
                               <span className={View.classes('site-note', 'view-legacywriting')}>
                                 {items.value[0].created_at.slice(0, 10)}
                               </span>
@@ -356,7 +383,8 @@ const LegacyWriting = View.component<ViewProps>(function LegacyWriting(__input) 
                     </>
                   ) : (
                     <>
-                      {filtered.value.length && authStore.value.user ? (
+                       {items.value.some(actions.hidden)&&<button className="site-btn sm" aria-pressed={showHidden.value} onClick={()=>showHidden.value=!showHidden.value}>{localeStore.value.startsWith('zh')?'包含已隐藏记录':'Include hidden'}</button>}
+ {filtered.value.length && authStore.value.user ? (
                         <>
                           <h2 className="view-legacywriting">{s.value.pastWriting}</h2>
                           <div className={View.classes('site-list', 'view-legacywriting')}>
@@ -369,15 +397,15 @@ const LegacyWriting = View.component<ViewProps>(function LegacyWriting(__input) 
                                   >
                                     <div className="view-legacywriting">
                                       <strong className="view-legacywriting">{item.title}</strong>
-                                      {item.favorite ? <Star size={13} fill="#d97706" /> : null}
+                                      {actions.starred(item) ? <Star size={13} fill="#d97706" /> : null}
                                       <div className={View.classes('site-note', 'view-legacywriting')}>
                                         {item.created_at.slice(0, 10)}
                                         {' · '}
                                         {item.task === 'task1' ? 'Task 1' : 'Task 2'}
                                         {' · '}
-                                        {item.service_type === 'correction'
-                                          ? s.value.writingCorrection
-                                          : s.value.tabLessons}
+                                        {item.service_type === 'opinion_drill' ? f.value.drill
+                                          : item.service_type === 'typing_chat' ? f.value.chat
+                                          : item.service_type === 'correction' ? s.value.writingCorrection : s.value.tabLessons}
                                       </div>
                                     </div>
                                     <span className={View.classes('site-pill blue', 'view-legacywriting')}>

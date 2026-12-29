@@ -1,3 +1,5 @@
+import {localeStore} from '../../i18n'
+import {catalog,claimPublication,sourceFor,type Publication} from '../../site/published'
 import * as View from '../../react/view';
 import './QuestionBankPage.css';
 import {
@@ -22,6 +24,11 @@ import { papers, startPaper, type PaperSkill } from '../../site/papers';
 import Practice from '../teacher/Practice';
 import PracticeHistory from './pages/PracticeHistory';
 import { currentPart } from '../teacher/exams';
+import { paperLabel } from '../../i18n/paperLabels';
+import { jobText as jobs } from '../../i18n/paperJobs';
+import { activeRun, canGenerate, failureMessage, runPaperJob, taskStatus, type PaperJob } from '../../site/paperJobs';
+import { readySkills, type PreparedExam } from './pages/MockPaper';
+import WorkflowPipelineBar from '../../components/site/WorkflowPipelineBar';
 import type { ExtendedSiteState, Skill } from '../../site/types';
 import { bankEntries, type Study, type Attempt } from '../teacher/study';
 
@@ -33,7 +40,8 @@ interface BankCard {
   title: string;
   subtitle: string;
   source: 'local' | 'workflow' | 'legacy';
-  status: 'ready' | 'draft' | 'done';
+  status: 'ready' | 'draft' | 'done' | 'running' | 'failed';
+  job?: PaperJob;
   favorite: number;
   isCopy?: boolean;
   paper?: PaperSkill;
@@ -71,6 +79,37 @@ const QuestionBankPage = View.component<ViewProps>(function QuestionBankPage(__i
   const filterMode = View.state<'all' | 'favorites' | 'templates' | 'history'>('all');
   const searchQuery = View.state('');
   const statusMsg = View.state('');
+ const zhBank=View.computed(()=>localeStore.value.startsWith('zh'))
+ const publications=View.state<Publication[]>([])
+ const publishing=View.state(false)
+ const activePublications=View.computed(()=>publications.value.filter(item=>item.data&&(skillTab.value==='all'||skillTab.value===item.skill)))
+ async function refreshCatalog(body?:object){
+ try{publications.value=(await catalog(body)).items;return true}
+ catch{statusMsg.value=s.value.loadFailed;return false}
+ }
+ View.onMount(()=>{if(authStore.value.user)void refreshCatalog()})
+ function published(card:BankCard){return publications.value.some(item=>item.source===card.id &&item.skill===card.skill)}
+ async function publish(card:BankCard){
+ if(!isAdmin.value||card.skill==='mock'||publishing.value)return
+ const withdraw=published(card)
+ if(!confirm(withdraw?(zhBank.value?'下架此公开模板？':'Withdraw publication?'):(zhBank.value?'将题目、材料及标准答案公开给所有登录用户，替换此科的旧模板？':'Publish materials and answer keys to all accounts and replace the current version?')))return
+ const version=publications.value.find(item=>item.skill===card.skill)
+ publishing.value=true
+ const ok=await refreshCatalog({skill:card.skill,revision:version?.revision??0,source:withdraw?'':card.id,data:withdraw?undefined:sourceFor(ext.value,card.skill,card.id,!!card.paper)})
+ publishing.value=false
+ if(ok)statusMsg.value=s.value.templateSaved
+ }
+ async function claim(item:Publication){
+ if(publishing.value)return
+ publishing.value=true
+ const ok=await refreshCatalog()
+ publishing.value=false
+ const current=publications.value.find(row=>row.skill===item.skill&&row.revision===item.revision)
+ if(!ok || !current?.data){statusMsg.value=s.value.loadFailed;return}
+ const target=claimPublication(ext.value,current)
+ if(target)navigate(target)
+ }
+ 
 
   const cards = View.computed<BankCard[]>(() => {
     const out: BankCard[] = [];
@@ -157,7 +196,7 @@ const QuestionBankPage = View.component<ViewProps>(function QuestionBankPage(__i
         id: `ls:${practiceId(sec)}`,
         skill: 'listening',
         title: sec.customName || sec.title,
-        subtitle: `${sec.scenario} · ${sec.questions.length} ${s.value.questionCount}`,
+        subtitle: `${paperLabel(sec.scenario)} · ${sec.questions.length} ${s.value.questionCount}`,
         source: sec.source ?? 'local',
         status: sec.submitted ? 'done' : answered ? 'draft' : 'ready',
         favorite: ext.value.bankFavorites[`ls:${practiceId(sec)}`] ?? 0,
@@ -206,21 +245,47 @@ const QuestionBankPage = View.component<ViewProps>(function QuestionBankPage(__i
       });
     }
 
-    for (const exam of study.value.exams) {
+    for (const job of study.value.paperJobs) {
+      if (job.status === 'ready') continue;
+      const skill = 'questionType' in job.config ? 'reading' : 'listening';
+      const running = Boolean(activeRun(job.id));
+      out.push({
+        id: 'job:' + job.id,
+        job,
+        skill,
+        title: job.config.customName || s.value[skill] + ' · ' + job.config.difficulty,
+        subtitle: running ? jobs.value.working : failureMessage(job),
+        source: 'workflow',
+        status: running ? 'running' : 'failed',
+        favorite: 0,
+        template: false,
+        createdAt: job.created,
+        href: '',
+        canClone: false,
+        canDelete: !running,
+      });
+    }
+
+    for (const exam of study.value.exams as PreparedExam[]) {
+      const count = readySkills(exam);
+      const incomplete = count < 4;
+      const running = Boolean(activeRun(exam.id));
+      const failed = exam.generation && Object.values(exam.generation.tasks).find((task) => taskStatus(exam.id, task) === 'failed');
+      const description = count + '/4 ' + jobs.value.completed + (failed ? ' · ' + failureMessage(failed) : '');
       const next = currentPart(exam);
       out.push({
         id: `mk:${exam.id}`,
         skill: 'mock',
         title: exam.name,
-        subtitle: next ? `${s.value[next.skill]} · ${next.state}` : s.value.done,
-        source: 'local',
-        status: next ? 'draft' : 'done',
+        subtitle: incomplete ? description : next ? s.value[next.skill] + ' · ' + s.value.resumeAttempt : s.value.done,
+        source: exam.generation?.workflow ? 'workflow' : 'local',
+        status: incomplete ? (running ? 'running' : 'failed') : next ? 'draft' : 'done',
         favorite: ext.value.bankFavorites[`mk:${exam.id}`] ?? 0,
         template: false,
         createdAt: exam.created,
         href: `/mock/${exam.id}`,
         canClone: false,
-        canDelete: true,
+        canDelete: !running,
       });
     }
 
@@ -245,10 +310,12 @@ const QuestionBankPage = View.component<ViewProps>(function QuestionBankPage(__i
       });
     }
 
+    const pending = (card: BankCard) => Number(card.status === 'running' || card.status === 'failed');
     const just = (card: BankCard) => Number(card.id.slice(3) === query.value.just);
     return out.sort(
       (a, b) =>
         just(b) - just(a) ||
+        pending(b) - pending(a) ||
         Number(b.template) - Number(a.template) ||
         b.favorite - a.favorite ||
         b.createdAt - a.createdAt,
@@ -343,6 +410,7 @@ const QuestionBankPage = View.component<ViewProps>(function QuestionBankPage(__i
         chatTurns: [],
         favorite: false,
         feedback: '',
+        assessmentHistory: [],
         submittedAt: null,
         updatedAt: Date.now(),
       };
@@ -359,6 +427,7 @@ const QuestionBankPage = View.component<ViewProps>(function QuestionBankPage(__i
         turns: src.prompts.map((text) => ({ role: 'examiner', text, at: Date.now() })),
         transcriptNotes: '',
         feedback: '',
+        assessmentHistory: [],
         createdAt: Date.now(),
       });
       href = '/speaking/chat?bankId=' + id;
@@ -368,7 +437,14 @@ const QuestionBankPage = View.component<ViewProps>(function QuestionBankPage(__i
   }
 
   function deleteCard(card: BankCard) {
-    if (!card.canDelete || !confirm(s.value.confirmDelete)) return;
+    if(published(card))return;
+ if (!card.canDelete || !confirm(s.value.confirmDelete)) return;
+    if (card.job) {
+      if (activeRun(card.job.id)) return;
+      const index = study.value.paperJobs.findIndex((job) => job.id === card.job?.id);
+      if (index >= 0) study.value.paperJobs.splice(index, 1);
+      return;
+    }
     delete ext.value.bankFavorites[card.id];
     if (card.skill !== 'mock' && ext.value.bankTemplates[card.skill] === card.id)
       delete ext.value.bankTemplates[card.skill];
@@ -439,7 +515,8 @@ const QuestionBankPage = View.component<ViewProps>(function QuestionBankPage(__i
                     {cards.value.length}
                   </span>
                 </div>
-                {statusMsg.value ? (
+                 {activePublications.value.length>0 && <div className="site-row"><strong>{zhBank.value?'公开模板':'Published templates'}</strong>{activePublications.value.map(item=><button key={item.skill} className="site-btn sm" disabled={publishing.value} onClick={()=>claim(item)}>{s.value[item.skill]} · {s.value.useTemplate}</button>)}</div>}
+ {statusMsg.value ? (
                   <div role="status" className={View.classes('site-alert info', 'view-questionbankpage')}>
                     {statusMsg.value}
                   </div>
@@ -554,11 +631,12 @@ const QuestionBankPage = View.component<ViewProps>(function QuestionBankPage(__i
                                     className={View.classes(
                                       'site-pill',
                                       card.status === 'done' && 'green',
-                                      card.status === 'draft' && 'amber',
+                                      (card.status === 'draft' || card.status === 'running') && 'amber',
+                                      card.status === 'failed' && 'red',
                                       'view-questionbankpage',
                                     )}
                                   >
-                                    {card.status === 'done'
+                                    {card.status === 'running' || card.status === 'failed' ? jobs.value[card.status] : card.status === 'done'
                                       ? s.value.done
                                       : card.status === 'draft'
                                         ? s.value.resumeAttempt
@@ -569,7 +647,7 @@ const QuestionBankPage = View.component<ViewProps>(function QuestionBankPage(__i
                                   className={View.classes('site-row', 'view-questionbankpage')}
                                   style={View.style('gap:5px;')}
                                 >
-                                  <button
+                                  {!card.job && <button
                                     aria-pressed={Boolean(card.favorite)}
                                     aria-label={card.favorite ? s.value.unfavorite : s.value.favorite}
                                     onClick={() => toggleFav(card)}
@@ -580,8 +658,8 @@ const QuestionBankPage = View.component<ViewProps>(function QuestionBankPage(__i
                                       fill={card.favorite ? '#d97706' : 'none'}
                                       color={card.favorite ? '#d97706' : 'currentColor'}
                                     />
-                                  </button>
-                                  {isAdmin.value && card.skill !== 'mock' && !card.isCopy && !card.paper ? (
+                                  </button>}
+                                  {!card.job && isAdmin.value && card.skill !== 'mock' && !card.isCopy && !card.paper ? (
                                     <button
                                       aria-pressed={card.template}
                                       aria-label={s.value.localTemplate}
@@ -595,7 +673,8 @@ const QuestionBankPage = View.component<ViewProps>(function QuestionBankPage(__i
                                       />
                                     </button>
                                   ) : null}
-                                  {card.canDelete ? (
+                                   {isAdmin.value && !card.job && card.source!=='legacy' && card.skill!=='mock'&&!card.isCopy&&<button className="site-btn sm" disabled={publishing.value} onClick={()=>publish(card)}>{published(card)?(zhBank.value?'下架':'Withdraw'):(zhBank.value?'发布模板':'Publish')}</button>}
+ {card.canDelete && !published(card) ? (
                                     <button
                                       aria-label={s.value.delete}
                                       onClick={() => deleteCard(card)}
@@ -617,19 +696,37 @@ const QuestionBankPage = View.component<ViewProps>(function QuestionBankPage(__i
                                     {card.template ? s.value.useTemplate : s.value.copyPractice}
                                   </button>
                                 ) : null}
-                                <button
+                                {card.job ? (
+                                  card.status === 'running' ? (
+                                    <>
+                                      <WorkflowPipelineBar meta={activeRun(card.job.id)?.meta ?? null} />
+                                      <button className="site-btn sm" onClick={() => activeRun(card.job!.id)?.controller.abort()}>
+                                        {jobs.value.cancel}
+                                      </button>
+                                    </>
+                                  ) : (
+                                    <>
+                                      <span className="site-note">{jobs.value.cost}</span>
+                                      <button className="site-btn primary sm" onClick={() => {
+                                        if (card.job && canGenerate()) void runPaperJob(study.value.paperJobs, card.job, ext.value);
+                                      }}>
+                                        {jobs.value.retry}
+                                      </button>
+                                    </>
+                                  )
+                                ) : <button
                                   onClick={() => (card.href ? navigate(card.href) : cloneCard(card))}
                                   className={View.classes('site-btn primary sm', 'view-questionbankpage')}
                                 >
                                   <CirclePlay size={13} />
-                                  {!card.href
+                                  {card.status === 'running' || card.status === 'failed' ? jobs.value.details : !card.href
                                     ? s.value.useTemplate
                                     : card.status === 'done'
                                       ? s.value.viewAttempt
                                       : card.status === 'draft'
                                         ? s.value.resumeAttempt
                                         : s.value.open}
-                                </button>
+                                </button>}
                               </div>
                             </article>
                           );

@@ -48,7 +48,7 @@ describe('Admin panel views render server-provided truth', () => {
     const { html } = render(AdminHealthView, { props: { initialLoading: false, initialData: health } });
     // The overview page has been removed: the navigation no longer has a link pointing at /admin itself.
     expect(html).not.toContain('href="/admin"');
-    for (const href of ['/admin/users', '/admin/registration', '/admin/oidc', '/admin/smtp', '/admin/settings', '/admin/jobs', '/admin/audit', '/admin/health', '/admin/api-keys', '/admin/i18n']) {
+    for (const href of ['/admin/users', '/admin/registration', '/admin/oidc', '/admin/smtp', '/admin/settings', '/admin/jobs', '/admin/audit', '/admin/health', '/admin/i18n']) {
       expect(html).toContain(`href="${href}"`);
     }
     expect(html).toContain('管理面板');

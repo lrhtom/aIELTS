@@ -6,7 +6,7 @@ import type { LocaleCatalog } from '../types';
  * count-driven message carries the plural variants this language's own rule selects.
  */
 export const ko: LocaleCatalog = {
-  'app.name': 'Engram',
+  'app.name': 'aIELTS',
   'nav.today': '오늘',
   'nav.decks': '덱',
   'nav.stats': '통계',
@@ -141,7 +141,7 @@ export const ko: LocaleCatalog = {
   'error.invalid_credentials': '사용자 이름 또는 비밀번호가 올바르지 않습니다',
   'error.user_disabled': '이 계정은 비활성화되었습니다',
   'error.totp_required': '2단계 인증이 필요합니다',
-  'auth.login.heading': 'Engram에 로그인',
+  'auth.login.heading': 'aIELTS에 로그인',
   'auth.login.submit': '로그인',
   'auth.login.to_register': '계정이 없으신가요? 가입하기',
   'auth.field.username': '사용자 이름',
@@ -530,7 +530,7 @@ export const ko: LocaleCatalog = {
   'auth.register.submit': '계정 만들기',
   'auth.register.to_login': '이미 계정이 있으신가요? 로그인',
   'auth.setup.heading': '첫 관리자 만들기',
-  'auth.setup.intro': 'Engram을 사용하려면 첫 관리자 계정을 설정하세요.',
+  'auth.setup.intro': 'aIELTS을 사용하려면 첫 관리자 계정을 설정하세요.',
   'auth.setup.submit': '관리자 만들기',
   'auth.setup.unavailable': '설정이 이미 완료되었습니다. 로그인해 주세요.',
   'auth.error.username_required': '사용자 이름을 입력하세요.',

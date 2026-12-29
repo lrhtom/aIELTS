@@ -6,7 +6,7 @@
 - id: signup.code.body
   translation: "你的 aIELTS 注册验证码为 {{.code}}，10 分钟内有效。请勿告诉他人。"
 - id: app.name
-  translation: "Engram"
+  translation: "aIELTS"
 # M2-7 card list and editor pages.
 - id: cardtype.basic
   translation: "问答"

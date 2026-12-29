@@ -34,7 +34,7 @@ func TestIELTSToolPolicy(t *testing.T) {
 		}
 	}
 	definitions, _ := json.Marshal(tutorTools())
-	if strings.Contains(string(definitions), "user_id") || len(tutorTools()) != 4 {
+	if strings.Contains(string(definitions), "user_id") || len(tutorTools()) != 6 {
 		t.Fatal("tool list changed")
 	}
 }

@@ -16,7 +16,7 @@
   }
 }
 .summary.view-resultreviewpage {
-  margin: 0 0 16px;
+  margin: 0;
   font-size: 13px;
 }
 .choices.view-resultreviewpage {
@@ -27,9 +27,6 @@
 .choices.view-resultreviewpage span:where(.view-resultreviewpage) {
   border-radius: 6px;
   padding: 4px 8px;
-}
-.locate.view-resultreviewpage {
-  justify-self: start;
 }
 .focused.view-resultreviewpage {
   border-color: #99bef8;
@@ -53,4 +50,37 @@
   font-size: 19px;
   font-weight: 650;
   margin-bottom: 14px;
+}
+.view-resultreviewpage .exam-score {
+  display: grid;
+  justify-items: center;
+  background: #f3f7ff;
+  color: #284d89;
+  border-radius: 10px;
+  padding: 7px 14px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.view-resultreviewpage .exam-score strong { font-size: 18px; }
+.view-resultreviewpage .exam-results {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.view-resultreviewpage .exam-results summary { cursor: pointer; color: #535d6e; padding: 6px 0; }
+.view-resultreviewpage .exam-results article { display: grid; gap: 9px; font-size: 14px; line-height: 1.6; }
+.view-resultreviewpage .exam-results article .site-row:empty { display: none; }
+.view-resultreviewpage .exam-results article a { margin-left: auto; }
+.view-resultreviewpage .exam-results blockquote {
+  margin: 0;
+  background: #f5f8ff;
+  padding: 6px 10px;
+  border-left: 3px solid #98b6f1;
+}
+.view-resultreviewpage .site-pill { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
+.view-resultreviewpage .listening-player { padding-bottom: 12px; }
+@media (max-width: 900px) {
+  .site-page.view-resultreviewpage .analysis-layout:where(.view-resultreviewpage) {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

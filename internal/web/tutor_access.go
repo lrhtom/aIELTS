@@ -18,7 +18,8 @@ import (
 
 // The dispatcher only receives bound capabilities. Neither operation accepts
 // an account selector, record ID, arbitrary filter, mutation or callback.
-type tutorWalletTools struct {
+type tutorReadTools struct {
+	studyReport  func(context.Context, string) (*privateStudyReport, error)
 	balance      func(context.Context) (int64, error)
 	transactions func(context.Context) ([]tutorMovement, error)
 }
@@ -37,7 +38,7 @@ type tutorWalletCard struct {
 
 var errTutorDenied = errors.New("tutor operation denied")
 
-func (tools tutorWalletTools) run(ctx context.Context, name string) (*tutorWalletCard, error) {
+func (tools tutorReadTools) run(ctx context.Context, name string) (*tutorWalletCard, error) {
 	switch name {
 	case ielts.TutorBalance:
 		amount, err := tools.balance(ctx)
@@ -58,11 +59,11 @@ func (tools tutorWalletTools) run(ctx context.Context, name string) (*tutorWalle
 
 // Only the authentication middleware can supply the principal. Reload session
 // and account on use because a WebSocket may outlive a logout or suspension.
-func (s *Server) bindTutor(c *gin.Context) (tutorWalletTools, func(context.Context) bool, bool) {
+func (s *Server) bindTutor(c *gin.Context) (tutorReadTools, func(context.Context) bool, bool) {
 	user, userOK := auth.CurrentUser(c)
 	session, sessionOK := auth.CurrentSession(c)
 	if !userOK || !sessionOK || user.ID == 0 || session.UserID != user.ID {
-		return tutorWalletTools{}, nil, false
+		return tutorReadTools{}, nil, false
 	}
 	uid, sid := user.ID, session.ID
 	active := func(ctx context.Context) bool {
@@ -79,7 +80,17 @@ func (s *Server) bindTutor(c *gin.Context) (tutorWalletTools, func(context.Conte
 		}
 		return store.ReadWallet(ctx, s.db, s.secrets, uid)
 	}
-	return tutorWalletTools{
+	return tutorReadTools{
+		studyReport: func(ctx context.Context, action string) (*privateStudyReport, error) {
+			if !active(ctx) {
+				return nil, errTutorDenied
+			}
+			doc, err := store.LoadStudy(ctx, s.db, s.secrets, uid, "learning")
+			if err != nil {
+				return nil, err
+			}
+			return projectStudyReport(doc.Data, action, time.Now().UnixMilli())
+		},
 		balance: func(ctx context.Context) (int64, error) {
 			w, err := read(ctx)
 			return w.Balance, err
@@ -132,11 +143,16 @@ func tutorTokenLimit() int64 {
 
 func (s *Server) reserveTutor(ctx context.Context, c *gin.Context, requestID string, prompt int) (func(int64), error) {
 	user, ok := auth.CurrentUser(c)
-	id, err := uuid.Parse(requestID)
-	if !ok || err != nil || id == uuid.Nil || id.String() != requestID || prompt <= 0 || prompt > ielts.TutorContextLimit-ielts.TutorReplyLimit {
+	if !ok {
 		return nil, errTutorDenied
 	}
-	owner := user.ID
+	return s.reserveTutorFor(ctx, user.ID, requestID, prompt)
+}
+func (s *Server) reserveTutorFor(ctx context.Context, owner uint64, requestID string, prompt int) (func(int64), error) {
+	id, err := uuid.Parse(requestID)
+	if owner == 0 || err != nil || id == uuid.Nil || id.String() != requestID || prompt <= 0 || prompt > ielts.TutorContextLimit-ielts.TutorReplyLimit {
+		return nil, errTutorDenied
+	}
 	reserve := int64(prompt + ielts.TutorReplyLimit)
 	now := time.Now().Unix()
 	update := func(ctx context.Context, actual int64) error {

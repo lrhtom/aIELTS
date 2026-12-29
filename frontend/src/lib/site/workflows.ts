@@ -25,6 +25,7 @@ export interface WorkflowResult<T> {
 }
 
 export interface WorkflowOptions<TInput, TOutput> {
+  jobId?:string;
   workflowId: string;
   endpoint: string;
   input: TInput;
@@ -78,7 +79,8 @@ export async function runDeterministicWorkflow<TInput, TOutput>(
     return { ok: false, meta };
   }
   meta = setStage(meta, 'validate', 'done');
-  if (!allowModelRequest(get(authStore).user?.id)) {
+  const owner=get(authStore).user?.id;
+  if (!allowModelRequest(owner)) {
     meta = { ...setStage(meta, 'invoke', 'skipped'), finishedAt: Date.now(), error: 'Cancelled' };
     emit();
     return { ok: false, meta };
@@ -112,7 +114,10 @@ export async function runDeterministicWorkflow<TInput, TOutput>(
     try {
       const headers = new Headers({ 'Content-Type': 'application/json' });
       if (options.csrfToken) headers.set('X-CSRF-Token', options.csrfToken);
-      response = await sessionFetch(options.endpoint, {
+      if(owner)headers.set('X-Workflow-Owner',owner)
+ headers.set('Prefer','respond-async')
+ if(options.jobId)headers.set('X-Workflow-Slot',options.jobId)
+ response = await sessionFetch(options.endpoint, {
         method: 'POST',
         headers,
         signal: options.signal,
@@ -121,6 +126,17 @@ export async function runDeterministicWorkflow<TInput, TOutput>(
         redirect: 'error',
         body: JSON.stringify(payload),
       });
+ // An interrupted tab can rejoin the same request by submitting its saved slot.
+ while(response.status===202){
+ const {job}=await response.json()
+ if(typeof job!=='string'|| !/^[a-f0-9]{64}$/.test(job))throw Error('Invalid job')
+ await new Promise<void>(resolve=>setTimeout(resolve,1500))
+ options.signal.throwIfAborted()
+ if(owner!==get(authStore).user?.id)throw Error('Account changed')
+ response=await sessionFetch('/api/v1/workflows/jobs/'+job,{credentials:'same-origin',mode:'same-origin',cache:'no-store',redirect:'error',signal:options.signal})
+ }
+ if(owner!==get(authStore).user?.id)throw Error('Account changed')
+ 
     } catch {
       lastError = options.signal.aborted ? 'Cancelled' : 'Network unavailable';
       meta = setStage(meta, 'invoke', 'error', lastError);
@@ -143,6 +159,8 @@ export async function runDeterministicWorkflow<TInput, TOutput>(
     let rawJson: unknown;
     try {
       rawJson = await response.json();
+ const serverOwner=response.headers.get('X-Workflow-Owner')
+ if(owner!==get(authStore).user?.id||(serverOwner&&serverOwner!==owner))throw Error('Account changed')
     } catch {
       lastError = 'Invalid JSON';
       meta = setStage(meta, 'parse', 'error', lastError);
@@ -297,6 +315,7 @@ export function runWorkshopGenerateWorkflow(
   csrfToken: string | null,
   signal: AbortSignal,
   onUpdate?: WorkflowCallback,
+ originalHtml?:string,
 ): Promise<WorkflowResult<{ html: string }>> {
   return runDeterministicWorkflow({
     workflowId: 'workshop:generate',
@@ -307,7 +326,7 @@ export function runWorkshopGenerateWorkflow(
     maxRetries: 0,
     onUpdate,
     validateInput: (i) => (!i.title.trim() ? 'Title required' : null),
-    preparePayload: (i) => ({ skill: 'workshop', title: i.title.trim(), description: i.description.trim() }),
+    preparePayload: (i) => ({ skill: 'workshop',text:originalHtml, title: i.title.trim(), description: i.description.trim() }),
     validateSchema: (raw) => {
       if (!raw || typeof raw !== 'object') return null;
       const html = (raw as Record<string, unknown>).html;

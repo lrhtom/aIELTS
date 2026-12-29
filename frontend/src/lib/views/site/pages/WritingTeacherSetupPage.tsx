@@ -1,74 +1,38 @@
+import { createLessonGenerator } from './lessonGenerator';
+import { localeStore } from '../../../i18n';
 import * as View from '../../../react/view';
-import { onDestroy, tick } from '../../../react/view';
 import { ArrowLeft, WandSparkles } from 'lucide-react';
-import { apiClient } from '../../../api';
-import { navigate, routeStore } from '../../../router';
-import { generateLesson as requestLesson } from '../../../site/writingWorkflow';
+import { routeStore } from '../../../router';
 import { writingText as w } from '../../../i18n/writing';
 import WritingImage from './WritingImage';
-import type { WorkflowRunMeta } from '../../../site/types';
+import WritingModel from './WritingModel';
+import { prompts } from '../../../site/writingFlow';
+import { writingFlow as f } from '../../../i18n/writingFlow';
 import WorkflowPipelineBar from '../../../components/site/WorkflowPipelineBar';
 import { siteText as s } from '../../../i18n/site';
 import type { ExtendedSiteState } from '../../../site/types';
 type ViewProps = { ext: ExtendedSiteState };
 const WritingTeacherSetupPage = View.component<ViewProps>(function WritingTeacherSetupPage(__input) {
   const ext = View.prop(__input, 'ext');
-  const kind = View.computed(() => (routeStore.value.path === '/writing/task1-ai-teacher' ? 'task1' : 'task2'));
-  const lessonTopic = View.state('');
-  const imageBase64 = View.state('');
-  const viewpoint = View.state('');
-  const customInstructions = View.state('');
-  const processing = View.state(false);
-  const wfMeta = View.state<WorkflowRunMeta | null>(null);
-  const busy = View.state(false);
-  const errorMsg = View.state('');
-  const controller = new AbortController();
-
-  onDestroy(() => controller.abort());
-
-  async function generateLesson() {
-    const title = lessonTopic.value.trim();
-    if (!title || busy.value || processing.value) return;
-    const path = routeStore.value.path;
-    const lesson = {
-      title,
-      kind: kind.value,
-      customInstructions: customInstructions.value.trim(),
-      viewpoint: kind.value === 'task2' ? viewpoint.value.trim() : undefined,
-      imageBase64: kind.value === 'task1' && imageBase64.value ? imageBase64.value : undefined,
-    } as const;
-    busy.value = true;
-    errorMsg.value = '';
-    try {
-      const res = await requestLesson(lesson, {
-        csrfToken: apiClient.getCsrfToken(),
-        signal: controller.signal,
-        onUpdate: (meta) => (wfMeta.value = meta),
-        maxRetries: ext.value.aiRetryLimit,
-      });
-      if (controller.signal.aborted || path !== routeStore.value.path) return;
-      if (!res.ok || !res.data) {
-        errorMsg.value = w.value.error;
-        return;
-      }
-      const id = crypto.randomUUID();
-      ext.value.writingLessons.unshift({
-        id,
-        ...lesson,
-        ...res.data,
-        subType: kind.value,
-        favorite: false,
-        createdAt: Date.now(),
-        source: 'workflow',
-      });
-      await tick();
-      if (!controller.signal.aborted) navigate(routeStore.value.path + '/lesson?record=' + id);
-    } catch {
-      if (!controller.signal.aborted) errorMsg.value = w.value.error;
-    } finally {
-      busy.value = false;
-    }
-  }
+  const kind = View.computed(() =>
+    routeStore.value.path === '/writing/task1-ai-teacher' ? 'task1' : 'task2',
+  );
+  const zh = View.computed(() => localeStore.value.startsWith('zh'));
+  const {
+    lessonTopic,
+    imageBase64,
+    viewpoint,
+    customInstructions,
+    processing,
+    wfMeta,
+    busy,
+    errorMsg,
+    generateLesson,
+    preview,
+  } = createLessonGenerator(
+    () => ext.value,
+    () => kind.value,
+  );
   return () => (
     <section className="site-page">
       <div className="site-head">
@@ -87,10 +51,27 @@ const WritingTeacherSetupPage = View.component<ViewProps>(function WritingTeache
         </div>
       ) : null}
       <WorkflowPipelineBar meta={wfMeta.value} />
+      {preview.value && (
+        <article className="site-panel">
+          <h2>
+            {preview.value.title} · {s.value.outline}
+          </h2>
+          <p>{preview.value.introduction}</p>
+          <ol>
+            {preview.value.outline.map((line, i) => (
+              <li key={i}>{line}</li>
+            ))}
+          </ol>
+          {busy.value && (
+            <p role="status">{zh.value ? '正在根据提纲生成详细讲解…' : 'Preparing the detailed lesson…'}</p>
+          )}
+        </article>
+      )}
       <div className="site-panel" style={View.style('display:grid;gap:12px;max-width:720px;')}>
         <label className="site-field">
           <span>{s.value.topic}</span>
-          <input
+          <textarea
+            rows={4}
             disabled={busy.value}
             maxLength={2000}
             onKeyDown={(event) => {
@@ -102,6 +83,23 @@ const WritingTeacherSetupPage = View.component<ViewProps>(function WritingTeache
             }}
           />
         </label>
+        <details open>
+          <summary>{f.value.examples}</summary>
+          <div className="site-list">
+            {prompts[kind.value].map((prompt) => (
+              <button
+                type="button"
+                key={prompt}
+                disabled={busy.value}
+                className="site-list-row"
+                style={{ textAlign: 'left', lineHeight: 1.6, whiteSpace: 'normal' }}
+                onClick={() => (lessonTopic.value = prompt)}
+              >
+                {prompt}
+              </button>
+            ))}
+          </div>
+        </details>
         {kind.value === 'task1' ? (
           <WritingImage
             value={imageBase64.value}
@@ -138,6 +136,7 @@ const WritingTeacherSetupPage = View.component<ViewProps>(function WritingTeache
             }}
           />
         </label>
+        <WritingModel ext={ext.value} />
         <button
           disabled={busy.value || processing.value || !lessonTopic.value.trim()}
           onClick={generateLesson}

@@ -460,8 +460,8 @@ type Session struct {
 	ExpiresAt  time.Time  `gorm:"not null;index" json:"expires_at"`
 	LastSeenAt *time.Time `json:"last_seen_at,omitempty"`
 	RevokedAt  *time.Time `json:"revoked_at,omitempty"`
-	// IP and UserAgent are captured when the session is created and are used only to show the
-	// active-session list. Both are nullable so additive AutoMigrate can add them to existing rows;
+	// IP and UserAgent are captured when the session is created and are used to show active
+	// sessions and for explicit administrator address review. Both are nullable so additive AutoMigrate can add them to existing rows;
 	// they stay on the session row and are removed with it by the retention worker.
 	IP        *string `gorm:"column:ip" json:"-"`
 	UserAgent *string `gorm:"column:user_agent" json:"-"`
@@ -501,6 +501,8 @@ func AllModels() []any {
 		&DeckPause{},
 		&LegacyBatch{}, &LegacyRecord{}, &LegacyBinding{}, &LegacyProjection{},
 		&StudyDocument{},
+		&PracticePublication{},
+		&TutorQueue{},
 		&IPBan{}, &Feedback{}, &Survey{}, &ModelUsage{},
 		&ClassEvent{}, &ClassReceipt{},
 		&PromptPost{}, &PromptReaction{},

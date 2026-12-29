@@ -18,7 +18,7 @@ func TestIELTSTutorStream(t *testing.T) {
 			Tools     []any
 			MaxTokens int `json:"max_tokens"`
 		}
-		if json.NewDecoder(r.Body).Decode(&req) != nil || !req.Stream || len(req.Tools) != 4 || req.MaxTokens != 10_000 {
+		if json.NewDecoder(r.Body).Decode(&req) != nil || !req.Stream || len(req.Tools) != 6 || req.MaxTokens != 10_000 {
 			t.Error("missing tool definitions or streaming")
 		}
 		w.Header().Set("Content-Type", "text/event-stream")

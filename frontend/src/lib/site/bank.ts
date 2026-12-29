@@ -34,7 +34,7 @@ export function practicePath(path: string, query: Query): string {
 export function resetPractice(part: Practice, state: ExtendedSiteState) {
   const answers = 'number' in part ? state.listeningAnswers : state.readingAnswers;
   for (const q of part.questions) delete answers[q.id];
-  if ('paragraphs' in part) delete state.readingHighlights[part.id];
+  if ('paragraphs' in part){delete state.readingHighlights[part.id];if(state.readingUnderlines)delete state.readingUnderlines[part.id]}
   part.submitted = false;
   delete part.elapsedSeconds;
 }

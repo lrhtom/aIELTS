@@ -78,11 +78,11 @@ func TestAdminUserDeleteRefusedSendsNothing(t *testing.T) {
 	if _, err := users.ByID(ctx, ownerID); err != nil {
 		survivorCookies, deletedCookies = otherCookies, ownerCookies
 	}
-	if rec := getWithCookies(t, srv, "/api/v1/decks", survivorCookies); rec.Code != http.StatusOK {
-		t.Fatalf("surviving admin GET /api/v1/decks = %d, want 200: a refused deletion revoked their session", rec.Code)
+	if rec := getWithCookies(t, srv, "/api/v1/profile", survivorCookies); rec.Code != http.StatusOK {
+		t.Fatalf("surviving admin GET /api/v1/profile = %d, want 200: a refused deletion revoked their session", rec.Code)
 	}
-	if rec := getWithCookies(t, srv, "/api/v1/decks", deletedCookies); rec.Code != http.StatusUnauthorized {
-		t.Fatalf("deleted admin GET /api/v1/decks = %d, want 401", rec.Code)
+	if rec := getWithCookies(t, srv, "/api/v1/profile", deletedCookies); rec.Code != http.StatusUnauthorized {
+		t.Fatalf("deleted admin GET /api/v1/profile = %d, want 401", rec.Code)
 	}
 }
 

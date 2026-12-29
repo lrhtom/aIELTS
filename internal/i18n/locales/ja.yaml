@@ -6,7 +6,7 @@
 - id: signup.code.body
   translation: "登録コードは {{.code}} です。10 分間有効です。他の人と共有しないでください。"
 - id: app.name
-  translation: "Engram"
+  translation: "aIELTS"
 - id: cardtype.basic
   translation: "基本"
 - id: cardtype.basic_both

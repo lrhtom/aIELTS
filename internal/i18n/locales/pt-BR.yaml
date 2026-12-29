@@ -6,7 +6,7 @@
 - id: signup.code.body
   translation: "Seu código é {{.code}}. Expira em 10 minutos. Não o compartilhe."
 - id: app.name
-  translation: "Engram"
+  translation: "aIELTS"
 - id: cardtype.basic
   translation: "Básico"
 - id: cardtype.basic_both

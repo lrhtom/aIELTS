@@ -1555,6 +1555,9 @@
           },
           "503": {
             "$ref": "#/components/responses/Failure"
+          },
+          "202": {
+            "description": "With Prefer respond-async, poll workflows/jobs/{key} for the result"
           }
         },
         "requestBody": {
@@ -1631,6 +1634,9 @@
           },
           "503": {
             "$ref": "#/components/responses/Failure"
+          },
+          "202": {
+            "description": "With Prefer respond-async, poll workflows/jobs/{key} for the result"
           }
         },
         "requestBody": {
@@ -1731,6 +1737,346 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/speech/{file}": {
+      "get": {
+        "summary": "Download a pronunciation resource",
+        "operationId": "get_speech_resource",
+        "parameters": [
+          {
+            "name": "file",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "hubert.onnx",
+                "cmudict.dict",
+                "LICENSE.dict"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Model, dictionary or license"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "404": {
+            "description": "Unavailable resource"
+          }
+        }
+      }
+    },
+    "/account/rename": {
+      "post": {
+        "operationId": "renameAccount",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "account",
+                  "current",
+                  "password",
+                  "username"
+                ],
+                "properties": {
+                  "account": {
+                    "type": "string"
+                  },
+                  "current": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string",
+                    "writeOnly": true
+                  },
+                  "username": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid account or input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Invalid password or CSRF token"
+          },
+          "409": {
+            "description": "Account conflict"
+          },
+          "423": {
+            "description": "Protected account"
+          },
+          "429": {
+            "description": "Too many attempts"
+          },
+          "402": {
+            "description": "Insufficient funds"
+          }
+        }
+      }
+    },
+    "/account": {
+      "delete": {
+        "operationId": "closeAccount",
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "account",
+                  "current",
+                  "password"
+                ],
+                "properties": {
+                  "account": {
+                    "type": "string"
+                  },
+                  "current": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string",
+                    "writeOnly": true
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "400": {
+            "description": "Invalid account or input"
+          },
+          "401": {
+            "description": "Authentication required"
+          },
+          "403": {
+            "description": "Invalid password or CSRF token"
+          },
+          "409": {
+            "description": "Account conflict"
+          },
+          "423": {
+            "description": "Protected account"
+          },
+          "429": {
+            "description": "Too many attempts"
+          }
+        }
+      }
+    },
+    "/agent/tasks": {
+      "get": {
+        "summary": "View private task progress and recent results",
+        "operationId": "get_agent_tasks",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "View private task progress and recent results"
+          },
+          "400": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "401": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "403": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "409": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      },
+      "post": {
+        "summary": "Pause, cancel or resume the current tutor task at its checked revision",
+        "operationId": "post_agent_tasks",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Pause, cancel or resume the current tutor task at its checked revision"
+          },
+          "400": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "401": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "403": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "409": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/practice/templates": {
+      "get": {
+        "summary": "Read the current published version per skill",
+        "operationId": "get_practice_templates",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Read the current published version per skill"
+          },
+          "400": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "401": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "403": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "409": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      },
+      "put": {
+        "summary": "Publish or withdraw a template as administrator",
+        "operationId": "put_practice_templates",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Publish or withdraw a template as administrator"
+          },
+          "400": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "401": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "403": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "409": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failure"
+          }
+        }
+      }
+    },
+    "/workflows/jobs/{key}": {
+      "get": {
+        "summary": "Read a private generation or assessment result",
+        "operationId": "get_workflows_jobs_key",
+        "parameters": [
+          {
+            "name": "key",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Read a private generation or assessment result"
+          },
+          "400": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "401": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "403": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "409": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "202": {
+            "description": "Still processing"
+          }
+        }
+      }
+    },
+    "/workflows/transcribe": {
+      "post": {
+        "summary": "Transcribe a consented speaking recording",
+        "operationId": "post_workflows_transcribe",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Transcribe a consented speaking recording"
+          },
+          "400": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "401": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "403": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "409": {
+            "$ref": "#/components/responses/Failure"
+          },
+          "500": {
+            "$ref": "#/components/responses/Failure"
           }
         }
       }

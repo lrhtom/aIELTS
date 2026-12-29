@@ -1,5 +1,8 @@
 import * as View from '../../react/view';
 import './DashboardPage.css';
+import { SyncMessage } from '../../components/site/PracticeInsights';
+import { practiceResults, accountDate } from '../../site/platformStats';
+import { authStore } from '../../auth';
 import { updateWallet } from '../../site/backend';
 import { localeStore } from '../../i18n';
 import {
@@ -7,7 +10,6 @@ import {
   BookOpen,
   CalendarCheck2,
   Check,
-  CirclePlay,
   Clock3,
   GraduationCap,
   Headphones,
@@ -48,7 +50,7 @@ const DashboardPage = View.component<ViewProps>(function DashboardPage(__input) 
   const shortcutErr = View.state('');
   const checkinMsg = View.state('');
 
-  const today = todayIsoDate();
+  const today = accountDate(new Date(), authStore.value.user?.timezone);
   const checkedSet = View.computed(() => new Set(ext.value.checkins.map((c) => c.date)));
   const alreadyCheckedIn = View.computed(() => checkedSet.value.has(today));
   const streak = View.computed(() => computeStreak(checkedSet.value, today));
@@ -61,7 +63,7 @@ const DashboardPage = View.component<ViewProps>(function DashboardPage(__input) 
   });
 
   const entries = View.computed(() => bankEntries(study.value));
-  const completedCount = View.computed(() => entries.value.filter((e) => Boolean(e.attempt.feedback)).length);
+  const completedCount = View.computed(() => practiceResults(study.value, ext.value).filter((e) => e.done).length);
   const activeDraftCount = View.computed(
     () =>
       entries.value.filter((e) => !e.attempt.feedback && Boolean(e.attempt.response.trim())).length +
@@ -69,7 +71,13 @@ const DashboardPage = View.component<ViewProps>(function DashboardPage(__input) 
   );
 
   const calendarDays = View.computed(() => {
-    const list: { date: string; label: string; checked: boolean; makeup: boolean; secs: number }[] = [];
+    const list: {
+      date: string;
+      label: string;
+      checked: boolean;
+      makeup: boolean;
+      secs: number;
+    }[] = [];
     for (let i = 13; i >= 0; i--) {
       const d = new Date();
       d.setDate(d.getDate() - i);
@@ -87,10 +95,26 @@ const DashboardPage = View.component<ViewProps>(function DashboardPage(__input) 
   });
 
   const skillMeta = [
-    { key: 'listening' as const, icon: Headphones, target: () => ext.value.goals.targetListening },
-    { key: 'reading' as const, icon: BookOpen, target: () => ext.value.goals.targetReading },
-    { key: 'writing' as const, icon: PenLine, target: () => ext.value.goals.targetWriting },
-    { key: 'speaking' as const, icon: Mic, target: () => ext.value.goals.targetSpeaking },
+    {
+      key: 'listening' as const,
+      icon: Headphones,
+      target: () => ext.value.goals.targetListening,
+    },
+    {
+      key: 'reading' as const,
+      icon: BookOpen,
+      target: () => ext.value.goals.targetReading,
+    },
+    {
+      key: 'writing' as const,
+      icon: PenLine,
+      target: () => ext.value.goals.targetWriting,
+    },
+    {
+      key: 'speaking' as const,
+      icon: Mic,
+      target: () => ext.value.goals.targetSpeaking,
+    },
   ];
 
   async function doCheckin() {
@@ -98,7 +122,10 @@ const DashboardPage = View.component<ViewProps>(function DashboardPage(__input) 
     if (authenticated.value) {
       failed.value = false;
       try {
-        const difference = await updateWallet(ext.value, { action: 'checkin', date: today });
+        const difference = await updateWallet(ext.value, {
+          action: 'checkin',
+          date: today,
+        });
         if (difference !== null) checkinMsg.value = '+' + difference.toLocaleString() + ' AT';
       } catch {
         failed.value = true;
@@ -131,7 +158,7 @@ const DashboardPage = View.component<ViewProps>(function DashboardPage(__input) 
   function addShortcut() {
     const label = shortcutLabel.value.trim();
     const href = shortcutHref.value.trim();
-    if (!label || !href.startsWith('/') || href.startsWith('//')) {
+    if (!label || !/^\/(?![\/\\])/.test(href) || /[\u0000-\u001f]/.test(href)) {
       shortcutErr.value = s.value.invalidShortcut;
       return;
     }
@@ -149,7 +176,9 @@ const DashboardPage = View.component<ViewProps>(function DashboardPage(__input) 
       <div className={View.classes('site-head', 'view-dashboardpage')}>
         <div className="view-dashboardpage">
           <h1 className="view-dashboardpage">{s.value.dashboard}</h1>
-          <p className="view-dashboardpage">{s.value.dashSubtitle}</p>
+          <p className="view-dashboardpage">
+            <SyncMessage />
+          </p>
         </div>
         <div className={View.classes('site-row', 'view-dashboardpage')}>
           <button
@@ -320,12 +349,6 @@ const DashboardPage = View.component<ViewProps>(function DashboardPage(__input) 
               {s.value.plans}
               <ArrowRight size={14} />
             </button>
-            {authenticated.value ? (
-              <a href="/review" className={View.classes('site-btn sm', 'view-dashboardpage')}>
-                <CirclePlay size={14} />
-                {s.value.openEngram}
-              </a>
-            ) : null}
           </div>
         </div>
         <div className="view-dashboardpage">
@@ -381,7 +404,7 @@ const DashboardPage = View.component<ViewProps>(function DashboardPage(__input) 
                     </a>
                   ) : (
                     <>
-                      {/^\/(?![\/\\])/.test(sc.href) ? (
+                      {/^\/(?![\/\\])/.test(sc.href) && !/[\u0000-\u001f]/.test(sc.href) ? (
                         <a href={sc.href} className="view-dashboardpage">
                           <Sparkles size={13} />
                           {sc.label}

@@ -77,6 +77,7 @@ export const EXTRA_SITE_ALIASES = [
   '/listening/analysis',
   '/speaking/analysis',
   '/writing/analysis',
+  '/writing/result',
   '/mock/:id',
   '/mock/:id/doing',
   '/mock/:id/result',
@@ -122,7 +123,7 @@ const standalone = new Set([
   '/listening', '/listening/result', '/listening/analysis',
   '/speaking/chat', '/speaking/summary', '/speaking/analysis',
   '/writing/chart/doing', '/writing/task2/doing', '/writing/chat',
-  '/writing/task2/opinion-drill/doing', '/writing/analysis',
+  '/writing/task2/opinion-drill/doing', '/writing/analysis', '/writing/result',
   '/writing/ai-teacher/lesson', '/writing/task1-ai-teacher/lesson',
 ]);
 
@@ -148,7 +149,7 @@ export function sitePage(path: string, legacy?: string): SitePage {
   if (path === '/practice' || path === '/practice/ai') return 'hub';
   if (path === '/reading/result' || path === '/reading/analysis') return 'readingResult';
   if (path === '/listening/result' || path === '/listening/analysis') return 'listeningResult';
-  if (path === '/writing/correction' || path === '/writing/analysis') return 'writingCorrection';
+  if (path === '/writing/correction' || path === '/writing/analysis' || path === '/writing/result') return 'writingCorrection';
   if (path === '/writing/full' || path.startsWith('/writing/full/')) return 'writingFullHub';
   if (path === '/speaking/summary' || path === '/speaking/analysis') return 'speakingSummary';
   if (path === '/vocabulary/custom-cards/result') return 'customCardsResult';

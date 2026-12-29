@@ -70,6 +70,7 @@ services:
       - "127.0.0.1:8080:8080"
     volumes:
       - ./data/media:/data/media
+      - ./data/speech:/app/data/speech:ro
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
       interval: 5s

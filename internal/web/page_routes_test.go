@@ -5,8 +5,6 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-
-	"git.nite07.com/nite/engram/internal/store"
 )
 
 // The uniform contract for page-type GETs.
@@ -49,63 +47,11 @@ func assertRedirectsToLogin(t *testing.T, rec *httptest.ResponseRecorder, what s
 
 // TestSessionPageRoutesServeShell covers the page paths that only require a signed-in session.
 func TestSessionPageRoutesServeShell(t *testing.T) {
-	for _, path := range []string{"/decks", "/review", "/settings", "/settings/security", "/settings/email", "/settings/keys"} {
+	for _, path := range []string{"/settings", "/settings/security", "/settings/email"} {
 		t.Run(path, func(t *testing.T) {
 			srv, _, _, cookies, _ := newNotesServer(t)
 			assertShell(t, getWithCookies(t, srv, path, cookies))
 			assertRedirectsToLogin(t, getWithCookies(t, srv, path, nil), "GET "+path)
-		})
-	}
-}
-
-// TestPresetsRouteServesShell covers /presets: it needs the preset page's wiring (jobRunner and friends).
-func TestPresetsRouteServesShell(t *testing.T) {
-	srv, _, _, cookies, _, _ := newPresetsServer(t)
-	assertShell(t, getWithCookies(t, srv, "/presets", cookies))
-	assertRedirectsToLogin(t, getWithCookies(t, srv, "/presets", nil), "GET /presets")
-}
-
-// deckPageRouteCase: one row = the reachability assertion for one deck-scoped page path.
-type deckPageRouteCase struct {
-	name string
-	// path is built from the fixture's deck / card public ids.
-	path func(deckPublicID, notePublicID string) string
-	// stranger is the "signed in but unauthorized" session: none = no grant at all, reader = granted reader.
-	stranger string
-}
-
-// TestDeckScopedPageRoutesEnforceRole covers deck-scoped page paths: owner gets the app shell, anonymous redirects
-// to the login page, an unauthorized user gets 403 and no shell — the permission check runs before the shell is served.
-func TestDeckScopedPageRoutesEnforceRole(t *testing.T) {
-	cases := []deckPageRouteCase{
-		{"note list", func(d, _ string) string { return "/decks/" + d + "/notes" }, "none"},
-		{"note edit", func(d, n string) string { return "/decks/" + d + "/notes/" + n }, "reader"},
-		{"note create", func(d, _ string) string { return "/decks/" + d + "/new-note" }, "reader"},
-		{"deck settings", func(d, _ string) string { return "/decks/" + d + "/settings" }, "none"},
-		{"deck sharing", func(d, _ string) string { return "/decks/" + d + "/sharing" }, "reader"},
-		{"deck preview", func(d, _ string) string { return "/decks/" + d + "/preview" }, "none"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			srv, db, ownerID, ownerCookies, ownerCSRF := newNotesServer(t)
-			deck := seedReviewDeck(t, db, ownerID, "Page route deck")
-			note := seedBasic(t, db, deck.ID, "Q", "A")
-			path := tc.path(deck.PublicID, note.PublicID)
-
-			assertShell(t, getWithCookies(t, srv, path, ownerCookies))
-			assertRedirectsToLogin(t, get(t, srv, path, nil), "GET "+path)
-
-			strangerID, strangerCookies, _ := createUserAndLogin(t, srv, db, "page-route-"+strings.ReplaceAll(tc.name, " ", "-"))
-			if tc.stranger == "reader" {
-				grantRole(t, srv, deck.ID, strangerID, store.RoleReader, ownerCookies, ownerCSRF)
-			}
-			denied := getWithCookies(t, srv, path, strangerCookies)
-			if denied.Code != http.StatusForbidden {
-				t.Fatalf("%s GET %s = %d, want 403 (body %s)", tc.stranger, path, denied.Code, snippet(denied.Body.String()))
-			}
-			if strings.Contains(denied.Body.String(), `<div id="app"></div>`) {
-				t.Errorf("a denied user must not receive the SPA shell at %s", path)
-			}
 		})
 	}
 }

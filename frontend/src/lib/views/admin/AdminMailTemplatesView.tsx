@@ -10,7 +10,6 @@ import HelpTip from '../../components/ui/HelpTip';
 import { toast } from '../../components/ui/toast';
 import Badge from '../../components/ui/Badge';
 import Select from '../../components/ui/Select';
-import RichTextField from '../../components/RichTextField';
 import MailPreviewFrame from '../../components/MailPreviewFrame';
 import Skeleton from '../../components/ui/Skeleton';
 import { draftFor } from '../../mail-template-draft';
@@ -310,11 +309,13 @@ const AdminMailTemplatesView = View.component<ViewProps>(function AdminMailTempl
                           />
                         </div>{' '}
                         <div data-testid="admin-mail-template-body" className="mt-1.5">
-                          <RichTextField
+                          <textarea
+                            className="w-full rounded-lg border border-border bg-background p-3 font-mono text-sm"
+                            rows={12}
+                            aria-label={t.value('admin.mail.body_label')}
+                            data-testid="admin-mail-template-body-field"
                             value={body.value}
-                            label={t.value('admin.mail.body_label')}
-                            testId="admin-mail-template-body-field"
-                            onvalue={(value: string) => (body.value = value)}
+                            onChange={event => {body.value = event.currentTarget.value;}}
                           />
                         </div>
                       </div>

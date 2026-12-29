@@ -5,29 +5,16 @@ import SettingsView from '../lib/views/SettingsView';
 import SecurityView from '../lib/views/SecurityView';
 import EmailSettingsView from '../lib/views/EmailSettingsView';
 import { setLocale } from '../lib/i18n';
-import { zhCN } from '../lib/i18n/locales/zh-CN';
-import { en } from '../lib/i18n/locales/en';
 import { matchRoute, routeStore } from '../lib/router';
 import { routes } from '../lib/router/routes';
 
-/**
- * The API key entry moved from the main nav to the /settings page.
- *
- * Two observable facts: the main nav no longer has a /settings/keys link, and the settings
- * page's tab bar has an item pointing at /settings/keys. The page content itself stays at
- * /settings/keys — this only verifies the route is still there and does not repeat
- * APIKeysView's own tests.
- */
-describe('API keys entry lives on the settings page, not the header', () => {
-  beforeEach(() => {
-    setLocale('zh-CN');
-  });
-
-  it('renders the API keys tab on /settings with a link to /settings/keys', () => {
-    const { html } = render(SettingsView, { props: { initialLoading: false } });
-    expect(html).toContain('data-testid="settings-nav"');
-    expect(html).toMatch(/href="\/settings\/keys"[^>]*data-testid="settings-nav-keys"/);
-    expect(html).toContain('API 与 MCP');
+describe('Account navigation', () => {
+  beforeEach(() => { setLocale('zh-CN'); });
+  it('does not expose legacy keys or sharing',()=>{
+    expect(matchRoute('/settings/keys',routes).route).toBeNull();
+    const {html}=render(SettingsView,{props:{initialLoading:false}});
+    expect(html).not.toContain('settings-nav-keys');
+    expect(html).not.toContain('settings-share-policy');
   });
 
   it('highlights only the general tab on /settings, not every settings tab', () => {
@@ -44,20 +31,6 @@ describe('API keys entry lives on the settings page, not the header', () => {
     expect(html).toContain('href="/settings"');
   });
 
-  it('keeps /settings/keys as the canonical address for the page', () => {
-    expect(matchRoute('/settings/keys', routes).route?.name).toBe('settings-keys');
-    expect(matchRoute('/settings', routes).route?.name).toBe('settings');
-  });
-
-  it('drops the now-unused nav.api_keys key and carries the settings.keys entry in both catalogs', () => {
-    expect(zhCN['nav.api_keys']).toBeUndefined();
-    expect(en['nav.api_keys']).toBeUndefined();
-    expect(zhCN['settings.nav.api']).toBeTruthy();
-    expect(en['settings.nav.api']).toBeTruthy();
-    // The entry card became a tab bar, so the card button's copy is no longer needed.
-    expect(zhCN['settings.keys.entry']).toBeUndefined();
-    expect(en['settings.keys.entry']).toBeUndefined();
-  });
 });
 
 describe('settings tabs after the merge', () => {
@@ -65,9 +38,9 @@ describe('settings tabs after the merge', () => {
     setLocale('zh-CN');
   });
 
-  it('offers exactly four tabs: general, security, email, API & MCP', () => {
+  it('offers exactly three tabs for profile, security and email', () => {
     const { html } = render(SettingsView, { props: { initialLoading: false } });
-    for (const id of ['general', 'security', 'email', 'keys']) {
+    for (const id of ['general', 'security', 'email']) {
       expect(html).toContain(`data-testid="settings-nav-${id}"`);
     }
     expect(html).not.toContain('data-testid="settings-nav-totp"');

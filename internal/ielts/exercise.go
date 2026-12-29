@@ -234,7 +234,7 @@ func paperRule(in WorkflowInput) (string, error) {
 		detail = "Exactly 40 questions in total across all parts, 13/13/14 for reading or 10/10/10/10 for listening."
 	}
 	return fmt.Sprintf(`Generate an original IELTS %s paper. Return parts array of exactly %d objects.
-%s Each part has title and questions array. Reading parts include paragraphs:[{key,text}]. Listening parts include number (1-4), scenario, full transcript, optional formRows:[{label,value}] or mapLabels:[{key,label,x,y}] with percentage coordinates.
+%s Each part has title and questions array. Reading parts include paragraphs:[{key,text}]. Listening parts include number (1-4), scenario, full transcript, required formRows:[{label,value}] for form questions or at least two unique mapLabels for map questions, mapLabels:[{key,label,x,y}] with percentage coordinates.
 Each question requires type, prompt, answer (string), instructions, evidence, explanation. Allowed types: %s. Supply options:string[] for all choice, judgement and matching questions.`, in.Skill, n, detail, strings.Join(types, ", ")), nil
 }
 func validPaper(in WorkflowInput, parts []PaperPart) bool {
@@ -261,6 +261,28 @@ func validPaper(in WorkflowInput, parts []PaperPart) bool {
 			return false
 		}
 		for _, q := range p.Questions {
+			if in.Skill == "listening" && q.Type == "form" {
+				if len(p.FormRows) == 0 {
+					return false
+				}
+				for _, row := range p.FormRows {
+					if blank(row.Label) {
+						return false
+					}
+				}
+			}
+			if in.Skill == "listening" && q.Type == "map" {
+				if len(p.MapLabels) < 2 {
+					return false
+				}
+				keys := map[string]bool{}
+				for _, point := range p.MapLabels {
+					if blank(point.Key) || blank(point.Label) || keys[point.Key] || point.X < 0 || point.X > 100 || point.Y < 0 || point.Y > 100 {
+						return false
+					}
+					keys[point.Key] = true
+				}
+			}
 			seen[q.Type] = true
 			if !slices.Contains(types, q.Type) || t != "" && q.Type != t || blank(q.Prompt) || blank(q.Answer) || blank(q.Explanation) {
 				return false

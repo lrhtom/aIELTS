@@ -25,7 +25,10 @@ export type Survey = SurveyItem & {
   mostUseful?: string;
   improvements?: string;
 };
-export type FeedbackData = { feedbacks: (FeedbackItem & { title?: string })[]; surveys: Survey[] };
+export type FeedbackData = {
+  feedbacks: (FeedbackItem & { title?: string })[];
+  surveys: Survey[];
+};
 const zh = {
   demo: '访客演示 · 操作仅保存到当前浏览器。',
   denied: '当前账号没有访问权限，请确认登录状态。',
@@ -139,13 +142,83 @@ export function size(text: string) {
 }
 
 import './FeedbackRecords.css';
+import { platformText as t } from '../../i18n/platform';
 import { timeZoneStore } from '../../auth';
 import { formatDateTime } from '../../format';
 import { siteText as s } from '../../i18n/site';
+import { distribution, exportReport } from '../../site/surveyReport';
+const allRatings = [...basicRatings, ...ratingKeys] as const;
+function score(row: Survey, k: (typeof allRatings)[number]) {
+  return k === 'overall' || k === 'accuracy' || k === 'ease' ? row[k] : row.ratings?.[k];
+}
+function fields(row: Survey) {
+  const l = feedbackText.value;
+  const prep = prepOptions.find((k) => k === row.prepDuration);
+  return [
+    ...allRatings.map((k) => [l[k], score(row, k) ? score(row, k) + '/5' : '—'] as const),
+    [l.prepDuration, prep ? l[prep] : row.prepDuration],
+    [l.targetBand, row.targetBand],
+    [l.mostUseful, row.mostUseful],
+    [l.improvements, row.improvements],
+    [s.value.surveyComment, row.comment],
+  ] as const;
+}
+export const SurveyPreview = View.component<{ row: Survey }>(function SurveyPreview(input) {
+  const row = View.prop(input, 'row');
+  return () => (
+    <div className="site-panel">
+      <h3>
+        {s.value.surveyTab} · {new Date(row.value.createdAt).toLocaleDateString(localeStore.value)}
+      </h3>
+      {fields(row.value).map(([key, value]) => (
+        <p key={key} style={{ overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>
+          {key} · {value || '—'}
+        </p>
+      ))}
+      <SurveyActions row={row.value} />
+    </div>
+  );
+});
+const SurveyActions = View.component<{ row?: Survey; report?: string[] }>(function SurveyActions(input) {
+  const row = View.prop(input, 'row'),
+    report = View.prop(input, 'report');
+  const notice = View.state('');
+  async function output(answers: boolean, copy = false) {
+    notice.value = '';
+    const lines = report.value ?? [
+      s.value.surveyTab,
+      feedbackText.value.rating,
+      ...fields(row.value!).map(([label, value]) => label + (answers ? ' · ' + (value || '—') : '')),
+    ];
+    try {
+      await exportReport(lines, copy);
+      if (copy) notice.value = t.value.copied;
+    } catch {
+      notice.value = copy ? t.value.copyFailed : t.value.exportFailed;
+    }
+  }
+  return () => (
+    <div className="site-row">
+      {(report.value ? [true] : [false, true]).map((answer) => (
+        <View.Fragment key={String(answer)}>
+          <button type="button" className="site-btn sm" onClick={() => output(answer)}>
+            {t.value.download} · {report.value ? t.value.summary : answer ? t.value.answers : t.value.questions} PNG
+          </button>
+          {!report.value ? (
+            <button type="button" className="site-btn sm" onClick={() => output(answer, true)}>
+              {t.value.copy} · {answer ? t.value.answers : t.value.questions} PNG
+            </button>
+          ) : null}
+        </View.Fragment>
+      ))}
+      {notice.value ? <span role="status">{notice.value}</span> : null}
+    </div>
+  );
+});
 type ViewProps = {
   data: FeedbackData;
   busy: boolean;
-  resolve?: (id: string) => void;
+  resolve?: (id: string, action?: 'review' | 'reopen' | 'resolve') => void;
   remove?: (action: 'delete_feedback' | 'delete_survey', id: string, title: string) => void;
 };
 const FeedbackRecords = View.component<ViewProps>(function FeedbackRecords(__input) {
@@ -167,6 +240,12 @@ const FeedbackRecords = View.component<ViewProps>(function FeedbackRecords(__inp
     ),
   );
   const surveys = View.computed(() => data.value.surveys ?? []);
+  const summary = View.computed(() =>
+    allRatings.map((key) => ({
+      key,
+      ...distribution(surveys.value.map((row) => score(row, key))),
+    })),
+  );
   const surveyOffset = View.computed(() =>
     Math.min(surveyPage.value, Math.max(0, Math.ceil(surveys.value.length / limit) - 1)),
   );
@@ -179,7 +258,9 @@ const FeedbackRecords = View.component<ViewProps>(function FeedbackRecords(__inp
   }
 
   function exportSurveys() {
-    const blob = new Blob([JSON.stringify(surveys.value, null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify(surveys.value, null, 2)], {
+      type: 'application/json',
+    });
     const link = document.createElement('a');
     const url = URL.createObjectURL(blob);
     link.download = 'surveys.json';
@@ -314,6 +395,24 @@ const FeedbackRecords = View.component<ViewProps>(function FeedbackRecords(__inp
                             >
                               {labels.value[row.status]}
                             </span>
+                            {resolve.value && row.status !== 'open' ? (
+                              <button
+                                className="site-btn sm"
+                                disabled={busy.value}
+                                onClick={() => resolve.value?.(row.id, 'reopen')}
+                              >
+                                {t.value.reopen}
+                              </button>
+                            ) : null}
+                            {resolve.value && row.status !== 'reviewing' ? (
+                              <button
+                                className="site-btn sm"
+                                disabled={busy.value}
+                                onClick={() => resolve.value?.(row.id, 'review')}
+                              >
+                                {labels.value.reviewing}
+                              </button>
+                            ) : null}
                             {resolve.value && row.status !== 'resolved' ? (
                               <button
                                 disabled={busy.value}
@@ -361,28 +460,39 @@ const FeedbackRecords = View.component<ViewProps>(function FeedbackRecords(__inp
               ) : null}
             </div>
             {resolve.value && surveys.value.length ? (
-              <div className={View.classes('site-stat-bar', 'view-feedbackrecords')}>
-                {View.items(basicRatings).map((key, __index) => (
-                  <View.Fragment key={View.keyFor(__index)}>
-                    {(() => {
-                      const scored = surveys.value.filter((row) => row[key] > 0);
-                      return (
-                        <div className={View.classes('site-stat', 'view-feedbackrecords')}>
-                          <span className="view-feedbackrecords">
-                            {labels.value[key]}
-                            {' · '}
-                            {labels.value.mean}
-                          </span>
-                          <strong className="view-feedbackrecords">
-                            {scored.length
-                              ? (scored.reduce((n, row) => n + row[key], 0) / scored.length).toFixed(1)
-                              : '—'}
-                          </strong>
-                        </div>
-                      );
-                    })()}
-                  </View.Fragment>
+              <div className="site-panel">
+                <h3>{t.value.summary}</h3>
+                {summary.value.map((row) => (
+                  <div key={row.key} style={{ marginBottom: 10 }}>
+                    <strong>
+                      {labels.value[row.key]} · {labels.value.mean} {row.mean} · n={row.total}
+                    </strong>
+                    <div className="site-row">
+                      {row.counts.map((n, i) => (
+                        <span key={i}>
+                          {i + 1} ★ <progress max={row.total || 1} value={n} style={{ width: 60 }} /> {n}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
                 ))}
+                <SurveyActions
+                  report={[
+                    t.value.summary + ' · ' + surveys.value.length,
+                    ...summary.value.map(
+                      (row) =>
+                        labels.value[row.key] +
+                        ' · ' +
+                        labels.value.mean +
+                        ' ' +
+                        row.mean +
+                        ' · n=' +
+                        row.total +
+                        '\n' +
+                        row.counts.map((n, i) => i + 1 + ' ★  ' + n).join('     '),
+                    ),
+                  ]}
+                />
               </div>
             ) : null}
             <div className={View.classes('site-list', 'view-feedbackrecords')}>
@@ -481,6 +591,7 @@ const FeedbackRecords = View.component<ViewProps>(function FeedbackRecords(__inp
                             {' · '}
                             {row.comment || '—'}
                           </p>
+                          <SurveyActions row={row} />
                           {remove.value && !row.id.startsWith('legacy-') ? (
                             <button
                               disabled={busy.value}

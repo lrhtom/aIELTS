@@ -108,7 +108,7 @@ func (s *Server) studyGet(c *gin.Context) {
 		studyError(c, 500, api.CodeInternal)
 		return
 	}
-	c.JSON(200, gin.H{"account": u.PublicID, "revision": value.Revision, "data": value.Data, "wallet": wallet})
+	c.JSON(200, gin.H{"serverTime": time.Now().UnixMilli(), "account": u.PublicID, "revision": value.Revision, "data": value.Data, "wallet": wallet})
 }
 
 // Only private learning content is synchronized. Authorization, account
@@ -129,12 +129,12 @@ func (s *Server) studyPut(c *gin.Context) {
 	}
 	for key, raw := range input.Data {
 		switch key {
-		case "goals", "dailyStudySeconds", "readingConfig", "readingHighlights", "readingAnswers", "listeningConfig", "listeningAnswers", "bankFavorites", "practice", "importedLibrary", "bankTemplates":
+		case "goals", "dailyStudySeconds", "readingConfig", "readingUnderlines", "readingHighlights", "readingAnswers", "listeningConfig", "listeningAnswers", "historyState", "bankFavorites", "practice", "importedLibrary", "bankTemplates":
 			if len(raw) == 0 || raw[0] != '{' {
 				studyError(c, 400, api.CodeInvalidRequest)
 				return
 			}
-		case "plans", "notebooks", "customDecks", "writingDrafts", "writingLessons", "speakingSessions", "listeningSections", "readingPassages", "markdownNotes", "shortcuts", "workshopProjects", "cart", "threads", "words", "notes", "tasks", "archive", "exams":
+		case "memories", "plans", "notebooks", "customDecks", "writingSets", "writingDrafts", "writingLessons", "speakingSessions", "listeningSections", "readingPassages", "markdownNotes", "shortcuts", "workshopProjects", "cart", "threads", "words", "notes", "tasks", "archive", "exams", "paperJobs":
 			if len(raw) == 0 || raw[0] != '[' {
 				studyError(c, 400, api.CodeInvalidRequest)
 				return
@@ -147,6 +147,19 @@ func (s *Server) studyPut(c *gin.Context) {
 	data, err := json.Marshal(input.Data)
 	if err != nil || len(data) > 12<<20 {
 		studyError(c, 413, api.CodeRequestTooLarge)
+		return
+	}
+	prev, err := store.LoadStudy(c.Request.Context(), s.db, s.secrets, u.ID, "learning")
+	if err != nil {
+		studyError(c, 500, api.CodeInternal)
+		return
+	}
+	if prev.Revision != input.Revision {
+		studyError(c, 409, api.CodeConflict)
+		return
+	}
+	if !validStudyChange(prev.Data, data, u.Role == store.RoleAdmin, time.Now()) {
+		studyError(c, 422, api.CodeInvalidRequest)
 		return
 	}
 	value := store.StudyValue{UserID: u.ID, Name: "learning", Revision: input.Revision, Data: data}
@@ -169,7 +182,16 @@ func (s *Server) runWorkflow(c *gin.Context) {
 		return
 	}
 	op := c.Param("operation")
-	if !s.modelBudget(c, user.ID) {
+	if account := c.GetHeader("X-Workflow-Owner"); account != "" && account != user.PublicID {
+		studyError(c, 403, api.CodeForbidden)
+		return
+	}
+	c.Header("X-Workflow-Owner", user.PublicID)
+	if (op == "audio" || op == "transcribe" || c.GetHeader("Prefer") != "respond-async") && !s.modelBudget(c, user.ID) {
+		return
+	}
+	if op == "transcribe" {
+		s.transcribeSpeaking(c)
 		return
 	}
 	if op == "audio" {
@@ -210,6 +232,10 @@ func (s *Server) runWorkflow(c *gin.Context) {
 		return
 	}
 	model := settings.resolve(settings.Selected)
+	if c.GetHeader("Prefer") == "respond-async" {
+		s.workflowStart(c, user.ID, op, model, in)
+		return
+	}
 	requestID := c.Writer.Header().Get("X-Request-ID")
 	start := time.Now()
 	defer func() {
@@ -236,12 +262,21 @@ func (s *Server) runWorkflow(c *gin.Context) {
 }
 
 func (s *Server) measureModel(c *gin.Context, uid uint64, op string, model *ielts.Model) func(error) {
-	record := store.ModelUsage{RequestID: c.Writer.Header().Get("X-Request-ID"), UserID: uid, Model: model.Name, Operation: op, CreatedAt: time.Now().UTC()}
+	return s.measureRequest(c, c.Writer.Header().Get("X-Request-ID"), uid, op, model)
+}
+
+func (s *Server) measureRequest(c *gin.Context, requestID string, uid uint64, op string, model *ielts.Model) func(error) {
+	return s.recordModelRequest(c.Request.Context(), requestID, uid, op, model)
+}
+func (s *Server) recordModelRequest(ctx context.Context, requestID string, uid uint64, op string, model *ielts.Model) func(error) {
+	record := store.ModelUsage{RequestID: requestID, UserID: uid, Model: model.Name, Operation: op, CreatedAt: time.Now().UTC()}
 	model.Tokens = &record.Tokens
+	parent := context.WithoutCancel(ctx)
 	return func(err error) {
 		record.Success = err == nil
+		record.Failure = modelFailureCode(err)
 		record.ElapsedMS = time.Since(record.CreatedAt).Milliseconds()
-		ctx, cancel := context.WithTimeout(context.WithoutCancel(c.Request.Context()), 500*time.Millisecond)
+		ctx, cancel := context.WithTimeout(parent, 500*time.Millisecond)
 		defer cancel()
 		if dbErr := s.db.WithContext(ctx).Create(&record).Error; dbErr != nil {
 			s.logger.Warn("model usage unavailable", "request_id", record.RequestID)

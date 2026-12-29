@@ -1,0 +1,17 @@
+.listening-player, .listening-player .playback-track {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+  flex: 1 1 340px;
+  min-width: 0;
+  color: #495368;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.listening-player input[type="range"] { min-width: 78px; width: 110px; flex: 1; accent-color: #2563d9; }
+.listening-player select { border: 1px solid #d9dce2; padding: 6px; border-radius: 8px; background: #fff; }
+.listening-player .playback-track span { white-space: nowrap; }
+@media (max-width: 740px) {
+  .listening-player .playback-track { flex-basis: 100%; order: 2; }
+}

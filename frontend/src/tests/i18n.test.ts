@@ -81,7 +81,7 @@ describe('i18n language resolution and formatting', () => {
   });
 
   it('formats messages with parameter interpolation and fallback', () => {
-    expect(formatMessage('zh-CN', 'app.name')).toBe('Engram');
+    expect(formatMessage('zh-CN', 'app.name')).toBe('aIELTS');
     expect(formatMessage('en', 'nav.today')).toBe('Today');
 
     // Param substitution

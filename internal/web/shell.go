@@ -29,21 +29,10 @@ type shellAsset struct {
 	staticBody
 }
 
-// SPA manages the embedded production build output of the Svelte SPA.
+// SPA manages the embedded production build output of the React SPA.
 type Shell struct {
 	rawIndex  []byte
 	indexHTML []byte
-	// rawCardFrame and cardFrameHTML are the card frame entry (card-frame.html) as built and after the MathJax meta is injected.
-	// The frame entry is a separate Vite input: it serves the review iframe, not the SPA, so it is kept apart from index.html and
-	// never receives the PWA shell (manifest, theme bootstrap, service worker). It carries no user-facing copy of its own.
-	rawCardFrame  []byte
-	cardFrameHTML []byte
-	// rawEditFrame and editFrameHTML are the rich-text editing frame entry (edit-frame.html) as built. It is a separate Vite
-	// input for the same reason: the editor is a sandboxed document, not a page of the SPA.
-	rawEditFrame  []byte
-	editFrameHTML []byte
-	// mathjaxURL is the content-hashed URL of the self-hosted MathJax; empty means not injected (resource missing or SetMathJaxURL never called).
-	mathjaxURL string
 	// version is the program version injected into the entry <head>; empty means not injected, and the frontend footer then shows no version.
 	version string
 	// shellBlock is the PWA shell markup injected into the entry <head> (manifest/theme-color/icons/pwa.js/theme bootstrap).
@@ -61,16 +50,6 @@ func LoadShell() (*Shell, error) {
 	shell, err := NewShell(subFS)
 	if err != nil {
 		return nil, err
-	}
-	// The review iframe is served by the frame route, so a production build that lost its card-frame entry has no working review page.
-	// Failing at startup makes that a build error instead of a 404 found in production.
-	if len(shell.rawCardFrame) == 0 {
-		return nil, fmt.Errorf("web: embedded frontend has no card-frame.html entry")
-	}
-	// The rich-text editor is served by its own frame route for the same reason: a build without the entry
-	// would leave the note editor unable to render a field.
-	if len(shell.rawEditFrame) == 0 {
-		return nil, fmt.Errorf("web: embedded frontend has no edit-frame.html entry")
 	}
 	return shell, nil
 }
@@ -154,43 +133,17 @@ func NewShell(subFS fs.FS) (*Shell, error) {
 		return nil, fmt.Errorf("web: walk shell assets: %w", err)
 	}
 
-	// The card frame entry is a separate input of the same Vite build. It is optional at this layer because unit tests build a Shell
-	// from a small synthetic fs; the embedded production build always contains it, and LoadShell rejects a build without it.
-	if asset, ok := shell.assets["card-frame.html"]; ok {
-		shell.rawCardFrame = asset.data
-	}
-	if asset, ok := shell.assets["edit-frame.html"]; ok {
-		shell.rawEditFrame = asset.data
-	}
 	shell.rebuild()
 
 	return shell, nil
 }
 
-// mathjaxMetaName is the name of the meta in the SPA entry <head> that carries the content-hashed URL of the self-hosted MathJax.
-// The frontend loader reads the URL from it and pulls the same-origin script in with a dynamic <script src> — the CSP's script-src 'self'
-// already allows same-origin external scripts, so no inline script, nonce or 'unsafe-inline' is needed.
-const mathjaxMetaName = "engram-mathjax"
-
 // versionMetaName is the name of the meta in the SPA entry <head> that carries the program version; the frontend footer reads it to show the version.
 const versionMetaName = "engram-version"
 
-// SetMathJaxURL injects the content-hashed URL of the self-hosted MathJax into the <head> of the SPA entry.
-//
-// An empty string, or a resource that is not embedded, injects nothing, and the frontend loader skips loading on an empty URL (consistent with SSR skipping the reference
-// when the resource is missing). The entry content changes with the injection, and after the rebuild ServeIndex recomputes the ETag from what it actually writes, so the browser never
-// pairs an old reference with new assets.
-func (s *Shell) SetMathJaxURL(url string) {
-	if url == s.mathjaxURL {
-		return
-	}
-	s.mathjaxURL = url
-	s.rebuild()
-}
-
 // SetVersion injects the program version into the <head> of the SPA entry, for the frontend footer to show.
 //
-// An empty string injects nothing (tests, or a build without an injected version), and the frontend shows no version on an empty value. As with SetMathJaxURL,
+// An empty string injects nothing (tests, or a build without an injected version), and the frontend shows no version on an empty value.
 // an injection change rebuilds the entry content and ServeIndex recomputes the ETag from the bytes actually written, so the browser cannot end up with
 // the "old shell + new version" combination.
 func (s *Shell) SetVersion(version string) {
@@ -224,7 +177,7 @@ type ShellHTML struct {
 }
 
 // SetShell injects the PWA shell markup: manifest, theme-color, icons, registration script and theme bootstrap.
-// As with SetMathJaxURL, injecting rebuilds the entry content.
+// injecting rebuilds the entry content.
 func (s *Shell) SetShell(shell ShellHTML) {
 	block := buildShellBlock(shell)
 	if bytes.Equal(block, s.shellBlock) {
@@ -260,14 +213,11 @@ func buildShellBlock(shell ShellHTML) []byte {
 	return []byte(b.String())
 }
 
-// rebuild rebuilds the entry content from the current injections (MathJax meta, version meta and PWA shell block).
+// rebuild rebuilds the entry content from the current injections (version meta and PWA shell block).
 // Every injection point starts here, so none of them assemble from rawIndex and drop the other injections. The ETag is not computed here:
 // ServeIndex computes it from what is actually written each time (including the requested language).
 func (s *Shell) rebuild() {
 	index := s.rawIndex
-	if s.mathjaxURL != "" {
-		index = injectMathJaxMeta(index, s.mathjaxURL)
-	}
 	if s.version != "" {
 		index = injectVersionMeta(index, s.version)
 	}
@@ -276,40 +226,12 @@ func (s *Shell) rebuild() {
 	}
 	s.indexHTML = index
 
-	// The frame entry is a minimal document: only the Vite entry tags plus the MathJax meta, so it never reads a cookie and never
-	// pulls in the SPA theme bootstrap, manifest or service worker. The same meta name lets the frame loader use the same URL.
-	s.cardFrameHTML = s.rawCardFrame
-	if len(s.rawCardFrame) > 0 && s.mathjaxURL != "" {
-		s.cardFrameHTML = injectMathJaxMeta(s.rawCardFrame, s.mathjaxURL)
-	}
-
-	// The editing frame typesets nothing and loads no MathJax, so its entry is served exactly as built.
-	s.editFrameHTML = s.rawEditFrame
-}
-
-// CardFrameHTML returns the card frame entry as served by GET /card-frame/<build-version>.
-// An empty result means the build has no frame entry; the handler then answers 404.
-func (s *Shell) CardFrameHTML() []byte {
-	return s.cardFrameHTML
-}
-
-// EditFrameHTML returns the rich-text editing frame entry as served by GET /edit-frame/<build-version>.
-// An empty result means the build has no editing frame entry; the handler then answers 404.
-func (s *Shell) EditFrameHTML() []byte {
-	return s.editFrameHTML
 }
 
 // indexHashOf takes the hex of the first 8 bytes of the content's SHA-256 as the strong validator for the entry ETag.
 func indexHashOf(b []byte) string {
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:8])
-}
-
-// injectMathJaxMeta inserts one meta line before </head>; when </head> is not found it degrades to appending at the end,
-// guaranteeing the meta appears in the document — the frontend loader discovers MathJax entirely through it.
-func injectMathJaxMeta(index []byte, url string) []byte {
-	meta := []byte(`<meta name="` + mathjaxMetaName + `" content="` + html.EscapeString(url) + `" />`)
-	return injectBeforeHeadEnd(index, meta)
 }
 
 // injectVersionMeta inserts the meta carrying the program version before </head>. The value comes from build-time injection and still goes through
@@ -408,10 +330,7 @@ func (s *Shell) ServeAsset(c *gin.Context) {
 		return
 	}
 
-	// The card frame document is served with sandbox="allow-scripts" and no allow-same-origin, so its origin is opaque
-	// ("null") and Vite's module scripts and crossorigin stylesheets are cross-origin requests that need this header.
-	// The assets are public, content-hashed and carry no credentials, so a wildcard origin exposes nothing a plain GET
-	// would not. Without it the frame runtime never loads and no card face renders.
+	// Bundles are public, content-hashed assets without credentials.
 	c.Header("Access-Control-Allow-Origin", "*")
 	serveStaticBody(c, asset.contentType, asset.etag, &asset.staticBody)
 }

@@ -1,10 +1,14 @@
 package web
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"net/netip"
+	"runtime/debug"
+	"strconv"
 	"strings"
+	"time"
 
 	"git.nite07.com/nite/engram/internal/api"
 	"git.nite07.com/nite/engram/internal/ielts"
@@ -52,10 +56,26 @@ func (s *Server) platform(c *gin.Context) {
 		return
 	}
 	ctx := c.Request.Context()
+	if admin && c.Request.Method == http.MethodGet && c.Query("inspect") != "" {
+		s.inspectPlatform(c, u)
+		return
+	}
 	if c.Request.Method == http.MethodPost {
 		var cmd store.PlatformCommand
 		if c.ShouldBindJSON(&cmd) != nil || admin == (cmd.Action == "feedback" || cmd.Action == "survey") {
 			studyError(c, 400, api.CodeInvalidRequest)
+			return
+		}
+		if cmd.Action == "probe" {
+			model := ielts.ConfiguredModel()
+			if model.Name == "" || model.Endpoint == "" || cmd.Key != "confirm-probe" {
+				studyError(c, 400, api.CodeInvalidRequest)
+				return
+			}
+			track := s.measureModel(c, u.ID, "admin.probe", &model)
+			_, err := model.Complete(ctx, []ielts.Message{{Role: "user", Content: "Reply OK."}}, false)
+			track(err)
+			c.JSON(200, gin.H{"success": err == nil, "tokens": *model.Tokens, "at": time.Now().UnixMilli()})
 			return
 		}
 		client, _ := netip.ParseAddr(c.ClientIP())
@@ -104,5 +124,109 @@ func (s *Server) enforceIPBan(c *gin.Context) {
 	}
 	if count > 0 {
 		studyError(c, 403, api.CodeForbidden)
+	}
+}
+
+func modelFailureCode(err error) string {
+	var status ielts.ProviderStatus
+	switch {
+	case err == nil:
+		return ""
+	case errors.Is(err, context.Canceled):
+		return "cancelled"
+	case errors.Is(err, context.DeadlineExceeded):
+		return "timeout"
+	case errors.Is(err, ielts.ErrNotSent):
+		return "connection"
+	case errors.As(err, &status):
+		return "http_" + strconv.Itoa(int(status))
+	case errors.Is(err, ielts.ErrUnknownDelivery):
+		return "delivery_unknown"
+	default:
+		return "provider"
+	}
+}
+
+func (s *Server) inspectPlatform(c *gin.Context, u *store.User) {
+	ctx := c.Request.Context()
+	var result any
+	var err error
+	switch c.Query("inspect") {
+	case "address":
+		result, err = store.PlatformAddress(ctx, s.db, u, c.Query("user"))
+	case "insights":
+		var from, to time.Time
+		if raw := c.Query("from"); raw != "" {
+			from, err = time.Parse(time.DateOnly, raw)
+		}
+		if raw := c.Query("to"); raw != "" && err == nil {
+			to, err = time.Parse(time.DateOnly, raw)
+			to = to.AddDate(0, 0, 1)
+		}
+		offset, e := strconv.Atoi(c.DefaultQuery("offset", "0"))
+		if err != nil || e != nil {
+			studyError(c, 400, api.CodeInvalidRequest)
+			return
+		}
+		result, err = store.PlatformInsights(ctx, s.db, s.secrets, u, c.Query("user"), from, to, offset)
+	case "routes":
+		routes := []gin.H{}
+		handlers := map[string]bool{}
+		for _, route := range s.router.Routes() {
+			if !strings.HasPrefix(route.Path, "/api/") {
+				continue
+			}
+			handler := route.Handler[strings.LastIndex(route.Handler, "/")+1:]
+			handlers[handler] = true
+			routes = append(routes, gin.H{"method": route.Method, "path": route.Path, "handler": handler})
+		}
+		var modules int
+		if info, ok := debug.ReadBuildInfo(); ok {
+			modules = len(info.Deps)
+		}
+		result = gin.H{"routes": routes, "handlers": len(handlers), "modules": modules}
+	case "health":
+		cache, mail, model := "missing", "missing", "missing"
+		if s.budget != nil {
+			probe, cancel := context.WithTimeout(ctx, 2*time.Second)
+			defer cancel()
+			cache = "ok"
+			if s.budget.Ping(probe).Err() != nil {
+				cache = "failed"
+			}
+		}
+		if s.mail != nil && s.mail.Configured() {
+			mail = "untested"
+		}
+		config := ielts.ConfiguredModel()
+		var last store.ModelUsage
+		if config.Endpoint != "" && config.Name != "" {
+			model = "untested"
+			if e := s.db.WithContext(ctx).Select("created_at", "tokens", "success").Where("operation = ? AND model = ?", "admin.probe", config.Name).Order("created_at DESC").Limit(1).Find(&last).Error; e != nil {
+				err = e
+			}
+			if !last.CreatedAt.IsZero() {
+				model = "ok"
+				if !last.Success {
+					model = "failed"
+				}
+				if time.Since(last.CreatedAt) > 24*time.Hour {
+					model = "stale"
+				}
+			}
+		}
+		result = gin.H{"cache": cache, "mail": mail, "model": model, "tokens": last.Tokens, "at": last.CreatedAt.UnixMilli()}
+	default:
+		err = store.ErrPlatformInput
+	}
+	switch {
+	case errors.Is(err, store.ErrClassDenied):
+		studyError(c, 403, api.CodeForbidden)
+	case errors.Is(err, gorm.ErrRecordNotFound), errors.Is(err, store.ErrPlatformInput):
+		studyError(c, 400, api.CodeInvalidRequest)
+	case err != nil:
+		studyError(c, 500, api.CodeInternal)
+	default:
+		c.JSON(200, result)
 	}
 }
