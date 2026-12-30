@@ -13,9 +13,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
-	"github.com/lrhtom/aIELTS_backend/internal/api"
-	"github.com/lrhtom/aIELTS_backend/internal/ielts"
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/api"
+	"github.com/lrhtom/aIELTS/internal/ielts"
+	"github.com/lrhtom/aIELTS/internal/store"
 )
 
 type routeInfo struct {

@@ -14,9 +14,9 @@ import (
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
 
-	"github.com/lrhtom/aIELTS_backend/internal/answer"
-	"github.com/lrhtom/aIELTS_backend/internal/dbtest"
-	"github.com/lrhtom/aIELTS_backend/internal/notetype"
+	"github.com/lrhtom/aIELTS/internal/answer"
+	"github.com/lrhtom/aIELTS/internal/dbtest"
+	"github.com/lrhtom/aIELTS/internal/notetype"
 )
 
 // autoMigratePreNoteTypeNotNull builds the schema with notes.note_type_id nullable, the shape a

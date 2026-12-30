@@ -15,7 +15,7 @@ import (
 	"github.com/pquerna/otp"
 	"github.com/pquerna/otp/totp"
 
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/store"
 )
 
 // This file is the TOTP business layer: generating the secret, encrypting it into storage, verifying codes, one-time recovery codes, disabling.

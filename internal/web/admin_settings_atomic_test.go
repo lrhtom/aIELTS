@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/store"
 )
 
 // One invalid value must fail the whole settings submission: before the fix the handler wrote each

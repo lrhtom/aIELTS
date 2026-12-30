@@ -9,9 +9,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/lrhtom/aIELTS_backend/internal/auth"
-	"github.com/lrhtom/aIELTS_backend/internal/compat"
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/auth"
+	"github.com/lrhtom/aIELTS/internal/compat"
+	"github.com/lrhtom/aIELTS/internal/store"
 )
 
 // This file is the web layer: the credential cookie for the login second step, and the app shell entry of the two-step verification management page.

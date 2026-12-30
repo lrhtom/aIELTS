@@ -9,9 +9,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/lrhtom/aIELTS_backend/internal/auth"
-	"github.com/lrhtom/aIELTS_backend/internal/ielts"
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/auth"
+	"github.com/lrhtom/aIELTS/internal/ielts"
+	"github.com/lrhtom/aIELTS/internal/store"
 )
 
 // The dispatcher only receives bound capabilities. Neither operation accepts

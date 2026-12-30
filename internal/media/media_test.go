@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/lrhtom/aIELTS_backend/internal/dbtest"
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/dbtest"
+	"github.com/lrhtom/aIELTS/internal/store"
 )
 
 // pngBytes is a byte sequence with a PNG signature, enough to pass magic byte detection.

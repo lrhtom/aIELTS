@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/lrhtom/aIELTS_backend/internal/notetype"
+	"github.com/lrhtom/aIELTS/internal/notetype"
 )
 
 // TestParseText pins the text parse: PlainText, trimmed.

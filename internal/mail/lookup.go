@@ -5,7 +5,7 @@ import (
 	"errors"
 	"log/slog"
 
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/store"
 )
 
 // StoreLookup builds a lookup function from the template store, shared by the web layer and the

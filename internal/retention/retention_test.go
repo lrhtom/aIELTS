@@ -11,11 +11,11 @@ import (
 
 	"gorm.io/gorm"
 
-	"github.com/lrhtom/aIELTS_backend/internal/dbtest"
-	"github.com/lrhtom/aIELTS_backend/internal/jobs"
-	"github.com/lrhtom/aIELTS_backend/internal/media"
-	"github.com/lrhtom/aIELTS_backend/internal/store"
-	"github.com/lrhtom/aIELTS_backend/internal/worker"
+	"github.com/lrhtom/aIELTS/internal/dbtest"
+	"github.com/lrhtom/aIELTS/internal/jobs"
+	"github.com/lrhtom/aIELTS/internal/media"
+	"github.com/lrhtom/aIELTS/internal/store"
+	"github.com/lrhtom/aIELTS/internal/worker"
 )
 
 // Per the rule in AGENTS.md §2.5 this package uses a real database (a sqlite file) instead of mocks: the retention boundaries are exactly what needs verifying.

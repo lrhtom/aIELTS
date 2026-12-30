@@ -6,7 +6,7 @@ import (
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 
-	"github.com/lrhtom/aIELTS_backend/internal/notetype"
+	"github.com/lrhtom/aIELTS/internal/notetype"
 )
 
 // This file derives the text-only segment of a mail.

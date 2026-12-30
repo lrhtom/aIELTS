@@ -9,8 +9,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/lrhtom/aIELTS_backend/internal/reviewday"
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/reviewday"
+	"github.com/lrhtom/aIELTS/internal/store"
 )
 
 // Query parsing for admin panel audit search.

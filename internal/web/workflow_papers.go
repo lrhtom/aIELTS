@@ -7,8 +7,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
-	"github.com/lrhtom/aIELTS_backend/internal/api"
-	"github.com/lrhtom/aIELTS_backend/internal/ielts"
+	"github.com/lrhtom/aIELTS/internal/api"
+	"github.com/lrhtom/aIELTS/internal/ielts"
 )
 
 // Budget before launching any request. The synchronous endpoint has already

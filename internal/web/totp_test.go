@@ -11,7 +11,7 @@ import (
 	"github.com/pquerna/otp/totp"
 	"gorm.io/gorm"
 
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/store"
 )
 
 // This file is the end-to-end evidence for the three acceptances (httptest over real routes + real SQLite).

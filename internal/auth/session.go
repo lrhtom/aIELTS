@@ -14,8 +14,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/lrhtom/aIELTS_backend/internal/compat"
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/compat"
+	"github.com/lrhtom/aIELTS/internal/store"
 )
 
 // Session defaults: the cookie name skips the __Host- prefix because development can run over http (Secure=false).

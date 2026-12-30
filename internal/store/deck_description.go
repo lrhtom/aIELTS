@@ -7,7 +7,7 @@ import (
 
 	"gorm.io/gorm"
 
-	"github.com/lrhtom/aIELTS_backend/internal/notetype"
+	"github.com/lrhtom/aIELTS/internal/notetype"
 )
 
 // A deck description is plain text. Two sources still hand over HTML: an Anki package, whose deck descriptions are

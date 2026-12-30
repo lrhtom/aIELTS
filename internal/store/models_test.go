@@ -10,8 +10,8 @@ import (
 	"github.com/glebarez/sqlite"
 	"gorm.io/gorm"
 
-	"github.com/lrhtom/aIELTS_backend/internal/dbtest"
-	"github.com/lrhtom/aIELTS_backend/internal/pgtest"
+	"github.com/lrhtom/aIELTS/internal/dbtest"
+	"github.com/lrhtom/aIELTS/internal/pgtest"
 )
 
 // testDatabases returns the test databases available on this machine. SQLite must really run;

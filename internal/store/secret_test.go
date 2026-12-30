@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lrhtom/aIELTS_backend/internal/dbtest"
+	"github.com/lrhtom/aIELTS/internal/dbtest"
 )
 
 // testCodec builds a codec from a programmatically generated placeholder key (base64 of 32 identical bytes),

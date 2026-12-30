@@ -6,8 +6,8 @@ import (
 
 	"gorm.io/gorm"
 
-	"github.com/lrhtom/aIELTS_backend/internal/auth"
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/auth"
+	"github.com/lrhtom/aIELTS/internal/store"
 )
 
 // Acceptance test for user management: one test per action, focusing on session invalidation and last-admin protection.

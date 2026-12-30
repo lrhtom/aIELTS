@@ -7,7 +7,7 @@ import (
 
 	"gorm.io/gorm"
 
-	"github.com/lrhtom/aIELTS_backend/internal/notetype"
+	"github.com/lrhtom/aIELTS/internal/notetype"
 )
 
 // ParseFields decodes fields_json into its generic map form, used where a caller works with a value of any JSON type.

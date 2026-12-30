@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/lrhtom/aIELTS_backend/internal/auth"
+	"github.com/lrhtom/aIELTS/internal/auth"
 )
 
 // This file covers the user-visible shape of the previous fix: when a **signed-in** user clicks a link in an email (verify email, confirm email change,

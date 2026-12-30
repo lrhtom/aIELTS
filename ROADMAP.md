@@ -3228,7 +3228,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   (`golang:1.27-bookworm`). Raw output of the commands that must agree, grouped by a `$` marker:
   ```
   $ head -3 go.mod
-  module github.com/lrhtom/aIELTS_backend
+  module github.com/lrhtom/aIELTS
 
   go 1.27.0
   $ grep -n "Go Version" README.md

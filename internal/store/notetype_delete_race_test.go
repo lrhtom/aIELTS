@@ -9,7 +9,7 @@ import (
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 
-	"github.com/lrhtom/aIELTS_backend/internal/pgtest"
+	"github.com/lrhtom/aIELTS/internal/pgtest"
 )
 
 // TestConcurrentNoteTypeDeleteAndNoteCreate is the regression for the PostgreSQL race between deleting a note

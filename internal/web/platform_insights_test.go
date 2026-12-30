@@ -2,7 +2,7 @@ package web
 
 import (
 	"context"
-	"github.com/lrhtom/aIELTS_backend/internal/ielts"
+	"github.com/lrhtom/aIELTS/internal/ielts"
 	"net/http"
 	"strings"
 	"testing"

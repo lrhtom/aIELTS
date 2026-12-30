@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/store"
 )
 
 // A short, renewable lease serializes one account/thread across sockets and

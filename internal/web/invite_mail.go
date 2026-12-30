@@ -7,9 +7,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/lrhtom/aIELTS_backend/internal/i18n"
-	"github.com/lrhtom/aIELTS_backend/internal/mail"
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/i18n"
+	"github.com/lrhtom/aIELTS/internal/mail"
+	"github.com/lrhtom/aIELTS/internal/store"
 )
 
 // This file is the invite email delivery path (type B: collaboration and authorization).

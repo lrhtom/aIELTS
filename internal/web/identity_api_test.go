@@ -8,8 +8,8 @@ import (
 
 	"gorm.io/gorm"
 
-	"github.com/lrhtom/aIELTS_backend/internal/auth"
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/auth"
+	"github.com/lrhtom/aIELTS/internal/store"
 )
 
 // This file covers the self-service identity settings API: listing, binding and unlinking the caller's own OIDC identities,

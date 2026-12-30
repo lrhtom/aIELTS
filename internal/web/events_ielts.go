@@ -10,9 +10,9 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/lrhtom/aIELTS_backend/internal/api"
-	"github.com/lrhtom/aIELTS_backend/internal/auth"
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/api"
+	"github.com/lrhtom/aIELTS/internal/auth"
+	"github.com/lrhtom/aIELTS/internal/store"
 	"github.com/redis/go-redis/v9"
 )
 

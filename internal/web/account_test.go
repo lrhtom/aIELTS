@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lrhtom/aIELTS_backend/internal/auth"
-	"github.com/lrhtom/aIELTS_backend/internal/mail"
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/auth"
+	"github.com/lrhtom/aIELTS/internal/mail"
+	"github.com/lrhtom/aIELTS/internal/store"
 )
 
 // This file is the acceptance test for the SPA transport layer of account security and mail flows (internal/web/account.go).

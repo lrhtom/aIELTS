@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/store"
 )
 
 // Stable error values of the identity-linking decision; the transport layer maps them to stable English codes and localized text

@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/lrhtom/aIELTS_backend/internal/dbtest"
+	"github.com/lrhtom/aIELTS/internal/dbtest"
 	"gorm.io/gorm"
 )
 

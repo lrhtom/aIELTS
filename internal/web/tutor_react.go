@@ -5,7 +5,7 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/lrhtom/aIELTS_backend/internal/ielts"
+	"github.com/lrhtom/aIELTS/internal/ielts"
 )
 
 // Browser projections are untrusted text. They can inform an answer but can

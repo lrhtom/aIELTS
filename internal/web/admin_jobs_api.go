@@ -9,10 +9,10 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/lrhtom/aIELTS_backend/internal/auth"
-	"github.com/lrhtom/aIELTS_backend/internal/jobs"
-	"github.com/lrhtom/aIELTS_backend/internal/store"
-	"github.com/lrhtom/aIELTS_backend/internal/worker"
+	"github.com/lrhtom/aIELTS/internal/auth"
+	"github.com/lrhtom/aIELTS/internal/jobs"
+	"github.com/lrhtom/aIELTS/internal/store"
+	"github.com/lrhtom/aIELTS/internal/worker"
 )
 
 // This file holds the SPA JSON endpoints of the admin panel's "jobs" page: the job history, cancelling an optimizer

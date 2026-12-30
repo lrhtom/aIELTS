@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/lrhtom/aIELTS_backend/internal/i18n"
+	"github.com/lrhtom/aIELTS/internal/i18n"
 	"golang.org/x/text/language"
 )
 

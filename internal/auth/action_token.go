@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/store"
 )
 
 // This file is the one-time token service used by class-A transactional mail: issuing and consuming.

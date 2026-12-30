@@ -14,8 +14,8 @@ import (
 	"gorm.io/gorm"
 	gormlogger "gorm.io/gorm/logger"
 
-	"github.com/lrhtom/aIELTS_backend/internal/dbtest"
-	"github.com/lrhtom/aIELTS_backend/internal/notetype"
+	"github.com/lrhtom/aIELTS/internal/dbtest"
+	"github.com/lrhtom/aIELTS/internal/notetype"
 )
 
 // sqlTraceLogger records the SQL text of every statement GORM executes, so a test can

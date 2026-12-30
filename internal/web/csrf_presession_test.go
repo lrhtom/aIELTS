@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/lrhtom/aIELTS_backend/internal/auth"
+	"github.com/lrhtom/aIELTS/internal/auth"
 )
 
 // This file is the acceptance test for (pre-session double-submit CSRF).

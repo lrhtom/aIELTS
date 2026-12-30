@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/lrhtom/aIELTS_backend/internal/auth"
+	"github.com/lrhtom/aIELTS/internal/auth"
 )
 
 // TestPreSessionCSRFCookieSecureMatchesSiteScheme asserts the Secure flag of the pre-login double-submit cookie is decided by

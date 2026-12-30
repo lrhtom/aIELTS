@@ -11,8 +11,8 @@ import (
 
 	"gorm.io/gorm"
 
-	"github.com/lrhtom/aIELTS_backend/internal/store"
-	"github.com/lrhtom/aIELTS_backend/internal/worker"
+	"github.com/lrhtom/aIELTS/internal/store"
+	"github.com/lrhtom/aIELTS/internal/worker"
 )
 
 // Outbox is the mail queue and the background worker.

@@ -10,8 +10,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
-	"github.com/lrhtom/aIELTS_backend/internal/ielts"
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/ielts"
+	"github.com/lrhtom/aIELTS/internal/store"
 )
 
 // A claim covers exactly one call. Four workers per server, at most one

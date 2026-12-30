@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/store"
 )
 
 // This file is the acceptance test for the admin panel's "system settings / mail / identity and OIDC" cutover to the SPA.

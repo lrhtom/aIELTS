@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/store"
 )
 
 // testSecretKey is the ENCRYPTION_KEY used in tests: base64(32 bytes), unrelated to any real key.

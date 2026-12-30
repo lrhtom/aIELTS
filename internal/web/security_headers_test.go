@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/lrhtom/aIELTS_backend/frontend"
+	"github.com/lrhtom/aIELTS/frontend"
 )
 
 // This file holds the acceptance tests: one fixed set of security headers is mounted on every route, and the CSP has been switched from Report-Only to

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/store"
 )
 
 // This file covers the times the server formats for display: the admin pages show them in the viewing admin's

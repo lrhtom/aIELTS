@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/lrhtom/aIELTS_backend/internal/auth"
-	"github.com/lrhtom/aIELTS_backend/internal/mail"
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/auth"
+	"github.com/lrhtom/aIELTS/internal/mail"
+	"github.com/lrhtom/aIELTS/internal/store"
 )
 
 // This file is the end-to-end evidence for the SPA mail notification preference API (internal/web/mail_prefs_api.go):

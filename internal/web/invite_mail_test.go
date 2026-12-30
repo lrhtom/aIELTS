@@ -11,9 +11,9 @@ import (
 
 	"gorm.io/gorm"
 
-	"github.com/lrhtom/aIELTS_backend/internal/auth"
-	"github.com/lrhtom/aIELTS_backend/internal/mail"
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/auth"
+	"github.com/lrhtom/aIELTS/internal/mail"
+	"github.com/lrhtom/aIELTS/internal/store"
 )
 
 // This file is HTTP-level acceptance: an invite code can be mailed by an admin straight to the invitee's email (type B).

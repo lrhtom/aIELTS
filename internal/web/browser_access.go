@@ -1,14 +1,14 @@
 package web
 
 import (
-	"github.com/lrhtom/aIELTS_backend/internal/media"
+	"github.com/lrhtom/aIELTS/internal/media"
 	"net/http"
 	"strconv"
 	"strings"
 
 	"github.com/gin-gonic/gin"
-	"github.com/lrhtom/aIELTS_backend/internal/auth"
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/auth"
+	"github.com/lrhtom/aIELTS/internal/store"
 )
 
 const (

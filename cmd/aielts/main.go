@@ -17,17 +17,17 @@ import (
 
 	"gorm.io/gorm"
 
-	"github.com/lrhtom/aIELTS_backend/internal/auth"
-	"github.com/lrhtom/aIELTS_backend/internal/compat"
-	"github.com/lrhtom/aIELTS_backend/internal/config"
-	"github.com/lrhtom/aIELTS_backend/internal/geoip"
-	"github.com/lrhtom/aIELTS_backend/internal/jobs"
-	"github.com/lrhtom/aIELTS_backend/internal/mail"
-	"github.com/lrhtom/aIELTS_backend/internal/media"
-	"github.com/lrhtom/aIELTS_backend/internal/retention"
-	"github.com/lrhtom/aIELTS_backend/internal/store"
-	"github.com/lrhtom/aIELTS_backend/internal/web"
-	"github.com/lrhtom/aIELTS_backend/internal/worker"
+	"github.com/lrhtom/aIELTS/internal/auth"
+	"github.com/lrhtom/aIELTS/internal/compat"
+	"github.com/lrhtom/aIELTS/internal/config"
+	"github.com/lrhtom/aIELTS/internal/geoip"
+	"github.com/lrhtom/aIELTS/internal/jobs"
+	"github.com/lrhtom/aIELTS/internal/mail"
+	"github.com/lrhtom/aIELTS/internal/media"
+	"github.com/lrhtom/aIELTS/internal/retention"
+	"github.com/lrhtom/aIELTS/internal/store"
+	"github.com/lrhtom/aIELTS/internal/web"
+	"github.com/lrhtom/aIELTS/internal/worker"
 )
 
 // version is injected at build time: -ldflags "-X main.version=<tag>"; devVersion when nothing was injected.

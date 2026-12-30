@@ -6,8 +6,8 @@ import (
 
 	"gorm.io/gorm"
 
-	"github.com/lrhtom/aIELTS_backend/internal/notetype"
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/notetype"
+	"github.com/lrhtom/aIELTS/internal/store"
 )
 
 // createStockNoteType creates the deck's note type for one aIELTS stock kind and returns it.

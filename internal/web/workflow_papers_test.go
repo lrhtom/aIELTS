@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lrhtom/aIELTS_backend/internal/ielts"
+	"github.com/lrhtom/aIELTS/internal/ielts"
 )
 
 func TestWorkflowPaperRecovery(t *testing.T) {

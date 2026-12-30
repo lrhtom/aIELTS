@@ -8,10 +8,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/lrhtom/aIELTS_backend/internal/config"
-	"github.com/lrhtom/aIELTS_backend/internal/i18n"
-	"github.com/lrhtom/aIELTS_backend/internal/media"
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/config"
+	"github.com/lrhtom/aIELTS/internal/i18n"
+	"github.com/lrhtom/aIELTS/internal/media"
+	"github.com/lrhtom/aIELTS/internal/store"
 )
 
 // Definitions of the editable system settings items.

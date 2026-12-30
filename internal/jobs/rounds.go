@@ -9,8 +9,8 @@ import (
 
 	"gorm.io/gorm/clause"
 
-	"github.com/lrhtom/aIELTS_backend/internal/store"
-	"github.com/lrhtom/aIELTS_backend/internal/worker"
+	"github.com/lrhtom/aIELTS/internal/store"
+	"github.com/lrhtom/aIELTS/internal/worker"
 )
 
 // recordTimeout bounds the history write of one round. The write runs detached from the worker's context, so a

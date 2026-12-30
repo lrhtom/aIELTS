@@ -1,7 +1,7 @@
 package web
 
 import (
-	"github.com/lrhtom/aIELTS_backend/internal/ielts"
+	"github.com/lrhtom/aIELTS/internal/ielts"
 	"testing"
 )
 

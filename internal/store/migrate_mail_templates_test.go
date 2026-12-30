@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lrhtom/aIELTS_backend/internal/mailstyle"
+	"github.com/lrhtom/aIELTS/internal/mailstyle"
 )
 
 // TestConvertMailTemplatesToHTML is the migration case: a stored Markdown template is rewritten to

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"log/slog"
 
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/store"
 )
 
 // Auditor is a thin wrapper around store.AuditStore: business code (web handlers and later API/MCP) depends only on it to write audit entries,

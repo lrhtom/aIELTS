@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/lrhtom/aIELTS_backend/internal/notetype"
+	"github.com/lrhtom/aIELTS/internal/notetype"
 )
 
 // searchFields returns the two fields the search tests vary: front and back.

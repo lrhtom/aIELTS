@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lrhtom/aIELTS_backend/internal/reviewday"
+	"github.com/lrhtom/aIELTS/internal/reviewday"
 )
 
 // Midnight is not the default sentinel: statistics must start a new review day at 00:00, not 04:00.

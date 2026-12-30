@@ -10,8 +10,8 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
-	"github.com/lrhtom/aIELTS_backend/internal/answer"
-	"github.com/lrhtom/aIELTS_backend/internal/notetype"
+	"github.com/lrhtom/aIELTS/internal/answer"
+	"github.com/lrhtom/aIELTS/internal/notetype"
 )
 
 var (

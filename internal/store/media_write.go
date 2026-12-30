@@ -15,7 +15,7 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
-	"github.com/lrhtom/aIELTS_backend/internal/mediatype"
+	"github.com/lrhtom/aIELTS/internal/mediatype"
 )
 
 // Content-addressed media writes. Every entry point that adds media bytes (Web upload in internal/media, deck package

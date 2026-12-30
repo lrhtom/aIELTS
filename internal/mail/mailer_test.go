@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/store"
 )
 
 // recordingOutbox stands in for the outbox: it records what is enqueued and can report SMTP as unconfigured or fail.

@@ -5,7 +5,7 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/lrhtom/aIELTS_backend/internal/notetype"
+	"github.com/lrhtom/aIELTS/internal/notetype"
 
 	"gorm.io/gorm"
 )

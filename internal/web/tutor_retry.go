@@ -10,8 +10,8 @@ import (
 	"time"
 
 	"github.com/go-sql-driver/mysql"
-	"github.com/lrhtom/aIELTS_backend/internal/ielts"
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/ielts"
+	"github.com/lrhtom/aIELTS/internal/store"
 )
 
 const tutorRetryLimit = 10

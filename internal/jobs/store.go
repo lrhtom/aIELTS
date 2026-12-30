@@ -7,7 +7,7 @@ import (
 
 	"gorm.io/gorm"
 
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/store"
 )
 
 // Store wraps the jobs table; the model reuses internal/store.Job to avoid duplicate definitions (AGENTS.md §2.4:

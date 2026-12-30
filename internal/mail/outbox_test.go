@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/store"
 )
 
 // TestEnqueueDoesNotSendInRequestPath is one of the core constraints: Enqueue only writes the queue

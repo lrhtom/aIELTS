@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/store"
 )
 
 // This file is the acceptance test for the admin panel's read-only pages (overview / health / audit) cutover to the SPA, plus their JSON endpoints:

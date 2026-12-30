@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/lrhtom/aIELTS_backend/internal/answer"
-	"github.com/lrhtom/aIELTS_backend/internal/notetype"
+	"github.com/lrhtom/aIELTS/internal/answer"
+	"github.com/lrhtom/aIELTS/internal/notetype"
 )
 
 // TestAIELTSStockConfigs pins the ten aIELTS stock note types: today's kinds, today's field names as field ids, the

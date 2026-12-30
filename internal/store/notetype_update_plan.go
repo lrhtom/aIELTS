@@ -3,7 +3,7 @@ package store
 import (
 	"reflect"
 
-	"github.com/lrhtom/aIELTS_backend/internal/notetype"
+	"github.com/lrhtom/aIELTS/internal/notetype"
 )
 
 // noteTypeDerivedPlan records which note-level derived data a note type update must rebuild.

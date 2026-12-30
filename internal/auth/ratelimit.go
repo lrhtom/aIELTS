@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/store"
 )
 
 // Default parameters for login rate limiting. The delay grows as base × 2^(failure count-1) and is capped at MaxDelay.

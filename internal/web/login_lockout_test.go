@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/lrhtom/aIELTS_backend/internal/api"
-	"github.com/lrhtom/aIELTS_backend/internal/auth"
+	"github.com/lrhtom/aIELTS/internal/api"
+	"github.com/lrhtom/aIELTS/internal/auth"
 )
 
 // assertLockedOut asserts the response is a lockout refusal: 429, the stable code rate_limited, and a positive integer Retry-After.

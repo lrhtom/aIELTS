@@ -8,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/lrhtom/aIELTS_backend/internal/ielts"
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/ielts"
+	"github.com/lrhtom/aIELTS/internal/store"
 )
 
 func TestIELTSOfficialModels(t *testing.T) {

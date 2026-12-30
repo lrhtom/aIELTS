@@ -16,8 +16,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/lrhtom/aIELTS_backend/frontend"
-	"github.com/lrhtom/aIELTS_backend/internal/i18n"
+	"github.com/lrhtom/aIELTS/frontend"
+	"github.com/lrhtom/aIELTS/internal/i18n"
 )
 
 // shellAsset is the metadata of one embedded SPA static asset.

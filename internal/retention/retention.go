@@ -34,7 +34,7 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/lrhtom/aIELTS_backend/internal/worker"
+	"github.com/lrhtom/aIELTS/internal/worker"
 )
 
 const (

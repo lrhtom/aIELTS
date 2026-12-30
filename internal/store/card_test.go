@@ -8,7 +8,7 @@ import (
 
 	"gorm.io/gorm"
 
-	"github.com/lrhtom/aIELTS_backend/internal/notetype"
+	"github.com/lrhtom/aIELTS/internal/notetype"
 )
 
 // TestCardStoreByNoteScopesToNote covers that ByNote returns only the target note's cards, in ascending ordinal order.

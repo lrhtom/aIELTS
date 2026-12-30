@@ -11,8 +11,8 @@ import (
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 
-	"github.com/lrhtom/aIELTS_backend/internal/pgtest"
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/pgtest"
+	"github.com/lrhtom/aIELTS/internal/store"
 )
 
 // All callers are ready before the first read. A serial replay cannot detect

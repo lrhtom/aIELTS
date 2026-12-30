@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/store"
 )
 
 // This file is the acceptance for mail templates at real trigger points: it goes through POST /api/v1/auth/forgot-password

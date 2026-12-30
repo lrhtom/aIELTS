@@ -1,4 +1,4 @@
-module github.com/lrhtom/aIELTS_backend
+module github.com/lrhtom/aIELTS
 
 go 1.27.0
 

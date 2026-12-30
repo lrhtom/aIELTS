@@ -5,8 +5,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/lrhtom/aIELTS_backend/internal/pgtest"
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/pgtest"
+	"github.com/lrhtom/aIELTS/internal/store"
 )
 
 // TestResolveRollsBackTheAccountWhenTheLinkFails asserts that the first-login account and its identity link are one

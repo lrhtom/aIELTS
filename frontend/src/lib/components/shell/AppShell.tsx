@@ -181,7 +181,7 @@ const AppShell = View.component<ViewProps>(function AppShell(__input) {
                       <main className="min-w-0 flex-1">{children.value()}</main>
                       <footer className="py-6 text-center text-xs text-muted-foreground">
                         <a
-                          href="https://github.com/lrhtom/aIELTS_backend"
+                          href="https://github.com/lrhtom/aIELTS"
                           target="_blank"
                           rel="noreferrer noopener"
                           className="font-medium transition-colors hover:text-foreground"

@@ -12,7 +12,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/lrhtom/aIELTS_backend/internal/api"
+	"github.com/lrhtom/aIELTS/internal/api"
 )
 
 // oversizedLoginRequestBody returns a JSON login body that is exactly one byte over the JSON body cap. It is used only

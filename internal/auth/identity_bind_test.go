@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/store"
 )
 
 // TestIdentityLinkServiceBind covers the self-service bind path: attaching an identity to the caller's account, idempotency,

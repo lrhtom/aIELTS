@@ -48,7 +48,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/lrhtom/aIELTS_backend/internal/notetype"
+	"github.com/lrhtom/aIELTS/internal/notetype"
 )
 
 // Control is the interface an answer control implements. RenderFront and

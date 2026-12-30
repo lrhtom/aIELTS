@@ -1,6 +1,6 @@
 package mail
 
-import "github.com/lrhtom/aIELTS_backend/internal/mailstyle"
+import "github.com/lrhtom/aIELTS/internal/mailstyle"
 
 // This file is the mail package's view of the inline styles of a mail body.
 //

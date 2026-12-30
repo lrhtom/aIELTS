@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/store"
 )
 
 // TestAdminAuditFilterAcceptsPublicTargetID asserts that the target_id filter in audit search accepts public ids:

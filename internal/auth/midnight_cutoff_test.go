@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/store"
 )
 
 // Local and OIDC account creation share this preparation path, so midnight (0) must not be swapped for a default value at creation time.

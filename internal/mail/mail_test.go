@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lrhtom/aIELTS_backend/internal/config"
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/config"
+	"github.com/lrhtom/aIELTS/internal/store"
 )
 
 // TestUnconfiguredReturnsErrNotConfigured is the core of the gate: when SMTP is not configured,

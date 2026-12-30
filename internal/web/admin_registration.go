@@ -3,7 +3,7 @@ package web
 import (
 	"time"
 
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/store"
 )
 
 // Support functions for the admin panel's registration and invites.

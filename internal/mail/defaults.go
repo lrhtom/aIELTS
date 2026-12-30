@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/lrhtom/aIELTS_backend/internal/mailstyle"
+	"github.com/lrhtom/aIELTS/internal/mailstyle"
 )
 
 // This file is the single definition of the "built-in body".

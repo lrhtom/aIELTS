@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lrhtom/aIELTS_backend/internal/notetype"
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/notetype"
+	"github.com/lrhtom/aIELTS/internal/store"
 )
 
 // TestCollectGarbage covers the full media reclamation timeline (real DB + real files):

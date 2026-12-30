@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lrhtom/aIELTS_backend/internal/dbtest"
+	"github.com/lrhtom/aIELTS/internal/dbtest"
 )
 
 // TestAuditSearchFilters is acceptance: on the seeded fixture, each filter condition returns

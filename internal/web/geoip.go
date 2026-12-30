@@ -3,7 +3,7 @@ package web
 import (
 	"strings"
 
-	"github.com/lrhtom/aIELTS_backend/internal/geoip"
+	"github.com/lrhtom/aIELTS/internal/geoip"
 )
 
 // GeoLocator resolves an IP address to a display location. It is defined at the consumer so

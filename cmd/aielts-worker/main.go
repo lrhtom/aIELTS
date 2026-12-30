@@ -3,8 +3,8 @@ package main
 
 import (
 	"context"
-	"github.com/lrhtom/aIELTS_backend/internal/ielts"
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/ielts"
+	"github.com/lrhtom/aIELTS/internal/store"
 	"log"
 	"log/slog"
 	"os"

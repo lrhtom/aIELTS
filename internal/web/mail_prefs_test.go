@@ -7,7 +7,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/lrhtom/aIELTS_backend/internal/mail"
+	"github.com/lrhtom/aIELTS/internal/mail"
 )
 
 // TestMailPrefsCatalogKeysExistInBothCatalogs asserts every mail type label key (def.LabelKey) exists in both the Chinese and English sets:

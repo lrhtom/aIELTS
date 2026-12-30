@@ -11,7 +11,7 @@ import (
 
 	"github.com/pquerna/otp/totp"
 
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/store"
 )
 
 // newTOTPFixture builds an environment of real SQLite + the TOTP store + the service; the database is not mocked (AGENTS.md §2.5).

@@ -3,7 +3,7 @@ package answer
 import (
 	"testing"
 
-	"github.com/lrhtom/aIELTS_backend/internal/notetype"
+	"github.com/lrhtom/aIELTS/internal/notetype"
 )
 
 // TestIsMachineGradedAsksTheControl pins the optional interface: the control,

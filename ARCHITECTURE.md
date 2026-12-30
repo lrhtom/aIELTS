@@ -12,7 +12,7 @@ fix this file in the same change that notices the disagreement.
 
 Use **aIELTS** for the product, `aielts` for commands, paths and new storage keys,
 and `AIELTS_` for product-specific environment variables. The Go module path is
-`github.com/lrhtom/aIELTS_backend`. The server command is `./cmd/aielts`.
+`github.com/lrhtom/aIELTS`. The server command is `./cmd/aielts`.
 
 A validated session can move to `aielts_session` without changing its database ID.
 A previous second-factor challenge retains its signed expiration. Browser display

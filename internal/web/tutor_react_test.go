@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/lrhtom/aIELTS_backend/internal/ielts"
+	"github.com/lrhtom/aIELTS/internal/ielts"
 )
 
 func TestIELTSReActLimits(t *testing.T) {

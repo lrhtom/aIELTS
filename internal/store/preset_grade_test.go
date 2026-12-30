@@ -4,7 +4,7 @@ import (
 	"context"
 	"testing"
 
-	"github.com/lrhtom/aIELTS_backend/internal/answer"
+	"github.com/lrhtom/aIELTS/internal/answer"
 )
 
 // TestPresetGradeMappingRoundTrip is the storage acceptance: the score → rating mapping stored in the new preset

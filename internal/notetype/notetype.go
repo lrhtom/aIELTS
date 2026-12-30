@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/lrhtom/aIELTS_backend/internal/compat"
+	"github.com/lrhtom/aIELTS/internal/compat"
 )
 
 // Kind is the note type's card-generation mode. A normal note type generates one

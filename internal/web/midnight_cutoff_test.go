@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/lrhtom/aIELTS_backend/internal/store"
+	"github.com/lrhtom/aIELTS/internal/store"
 )
 
 // Clearing the configuration must store NULL, not 0; 0 is itself a legitimate cutoff (midnight), and the two must not be confused.
