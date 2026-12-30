@@ -35,17 +35,13 @@ func (grant tutorGrant) single(tokens int64) {
 	grant.settle([]int64{tokens})
 }
 
-// Apply an entire acquisition or settlement to the latest account revision.
-// A conflict must recalculate the available budget before any provider call.
+// Keep the read, budget check and write in one transaction. A model call
+// starts only after the transaction commits and never holds the lock.
 func (s *Server) editTutorBudget(ctx context.Context, owner uint64, edit func([]tutorReservation) ([]tutorReservation, error)) error {
-	for range 4 {
-		doc, err := store.LoadStudy(ctx, s.db, s.secrets, owner, "tutor-budget")
-		if err != nil {
-			return errTutorAccounting
-		}
+	err := store.UpdateStudy(ctx, s.db, s.secrets, owner, "tutor-budget", func(data json.RawMessage) (json.RawMessage, error) {
 		var entries []tutorReservation
-		if doc.Revision > 0 && json.Unmarshal(doc.Data, &entries) != nil {
-			return errTutorAccounting
+		if len(data) > 0 && json.Unmarshal(data, &entries) != nil {
+			return nil, errTutorAccounting
 		}
 		now := time.Now().Unix()
 		current := entries[:0]
@@ -56,21 +52,16 @@ func (s *Server) editTutorBudget(ctx context.Context, owner uint64, edit func([]
 		}
 		next, err := edit(current)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		doc.Data, err = json.Marshal(next)
-		if err != nil {
-			return errTutorAccounting
-		}
-		err = store.SaveStudy(ctx, s.db, s.secrets, doc)
-		if err == nil {
-			return nil
-		}
-		if !errors.Is(err, store.ErrVersionConflict) {
-			return errTutorAccounting
-		}
+		return json.Marshal(next)
+	})
+	switch err {
+	case nil, errTutorRequests, errTutorDenied, errTutorRate, errTutorQuota:
+		return err
+	default:
+		return errTutorAccounting
 	}
-	return errTutorAccounting
 }
 
 // Reserve all missing calls in one write. Protect the input allocation first,

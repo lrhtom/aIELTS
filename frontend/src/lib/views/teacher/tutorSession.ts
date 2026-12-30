@@ -37,7 +37,8 @@ export function createTutorSession() {
     chat.title = next.trim();
   }
   const storageError = View.computed(() => data.storageError);
-  const sampleIndex = View.state<number | undefined>(0);
+  // Example text is context only when the learner explicitly opens an example.
+  const sampleIndex = View.state<number>();
   const threadId = View.state('');
   const collapsed = View.state(false);
   const drawer = View.state(false);

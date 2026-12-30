@@ -96,3 +96,28 @@ func SaveStudy(ctx context.Context, db *gorm.DB, codec *SecretCodec, value Study
 	}
 	return nil
 }
+
+// UpdateStudy serializes a short server-side edit even when the document
+// does not exist yet. SQLite uses a single connection. On other drivers the
+// account row provides a stable lock shared by all server instances.
+// The callback must not perform I/O or make external calls.
+func UpdateStudy(ctx context.Context, db *gorm.DB, codec *SecretCodec, owner uint64, name string, edit func(json.RawMessage) (json.RawMessage, error)) error {
+	if owner == 0 || name == "" || codec == nil || edit == nil {
+		return errors.New("invalid study edit")
+	}
+	return db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+		var user User
+		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).Select("id").Where("id = ?", owner).Take(&user).Error; err != nil {
+			return fmt.Errorf("lock study owner: %w", err)
+		}
+		doc, err := LoadStudy(ctx, tx, codec, owner, name)
+		if err != nil {
+			return err
+		}
+		doc.Data, err = edit(doc.Data)
+		if err != nil {
+			return err
+		}
+		return SaveStudy(ctx, tx, codec, doc)
+	})
+}
