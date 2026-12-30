@@ -1,3 +1,4 @@
+import { mapCaptions } from '../../site/mapCaptions';
 import { siteText } from '../../i18n/site';
 import { component, prop } from '../../react/view';
 import listeningMap from '../../site/catalog/listening-map.jpg';
@@ -11,16 +12,32 @@ type Props = {
   onAnswer?: (id: string, value: string) => void;
 };
 
-export function OrientationFeatures({ points }: { points: ListeningSectionData['mapFeatures'] }) {
+export function OrientationFeatures({
+  points,
+  markers,
+}: {
+  points: ListeningSectionData['mapFeatures'];
+  markers: ListeningSectionData['mapLabels'];
+}) {
+  const captions = mapCaptions(points, markers);
   return (
     <>
-      {points?.map(({ label, x, y }, index) => (
+      {captions.map(({ origin, x, y, moved }, index) => moved && (
+        <g key={index}>
+          <line x1={origin.x} y1={origin.y} x2={x} y2={y} stroke="#7897bb" strokeWidth="0.9" />
+          <circle cx={origin.x} cy={origin.y} r="1.7" fill="#436fa3" />
+        </g>
+      ))}
+      {captions.map(({ label, x, y, halfWidth }, index) => (
         <text
           key={index}
-          x={24 + x * 3.12}
-          y={27 + y * 1.92}
-          textAnchor={x < 18 ? 'start' : x > 82 ? 'end' : 'middle'}
+          x={x}
+          y={y + 3}
+          textAnchor="middle"
           fontSize="10"
+          fontFamily="Arial, sans-serif"
+          textLength={halfWidth === 160 ? 308 : undefined}
+          lengthAdjust="spacingAndGlyphs"
           fill="#294d83"
           fontWeight="600"
           stroke="white"
@@ -57,7 +74,7 @@ const ListeningMaterial = component<Props>(function ListeningMaterial(input) {
               style={{ width: '100%', maxWidth: 520, height: 'auto' }}
             >
               <rect x="2" y="2" width="356" height="236" rx="8" fill="#f6f9ff" stroke="#d1e0fb" />
-              <OrientationFeatures points={section.value.mapFeatures} />
+              <OrientationFeatures points={section.value.mapFeatures} markers={mapLabels} />
               {mapLabels?.map((point) => {
                 const x = percent ? 24 + point.x * 3.12 : point.x;
                 const y = percent ? 24 + point.y * 1.92 : point.y;

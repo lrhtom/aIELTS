@@ -422,7 +422,7 @@ const ListeningModule = View.component<ViewProps>(function ListeningModule(__inp
                               </text>
                             </>
                           ) : null}
-                          <OrientationFeatures points={visibleSection.mapFeatures} />
+                          <OrientationFeatures points={visibleSection.mapFeatures} markers={visibleSection.mapLabels} />
                           {View.items(visibleSection.mapLabels).map((pt, __index) => (
                             <View.Fragment key={View.keyFor(__index)}>
                               {(() => {

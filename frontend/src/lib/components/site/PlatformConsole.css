@@ -38,3 +38,44 @@ h2.view-platformconsole {
 .site-list-row.view-platformconsole {
   overflow-wrap: anywhere;
 }
+
+/* Keep account names, balances and every action readable on narrow screens. */
+@media (max-width: 720px) {
+  .top.view-platformconsole:has(input[type='search']) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  .top.view-platformconsole form:has(input[type='search']) { display: contents; }
+  .top.view-platformconsole :is(input[type='search'], select) { min-width: 0; width: 100%; }
+  .user-directory.view-platformconsole { border: none; overflow: visible; }
+  .user-directory .site-table,
+  .user-directory tbody { display: block; }
+  .user-directory thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .user-directory tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 10px 8px;
+    align-items: center;
+    border: 1px solid #e0e7f0;
+    border-radius: 12px;
+    padding: 14px;
+  }
+  .user-directory tr + tr { margin-top: 10px; }
+  .user-directory .site-table td { padding: 0; border: 0; min-width: 0; }
+  .user-directory td:first-child { font-size: 15px; overflow-wrap: anywhere; }
+  .user-directory td:is([colspan], :nth-child(4), :nth-child(5)) { grid-column: 1 / -1; }
+  .user-directory td:nth-child(4) {
+    font-variant-numeric: tabular-nums;
+    color: #475467;
+  }
+  .user-directory td:nth-child(4)::after { content: ' AT'; }
+  .user-directory td:last-child .site-row { gap: 6px; }
+  .user-directory .site-btn { white-space: normal; min-height: 36px; }
+}

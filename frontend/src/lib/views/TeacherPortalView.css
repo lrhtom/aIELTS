@@ -6,3 +6,12 @@
   background: #fff;
   min-width: 0;
 }
+
+.class-create.view-teacherportalview {
+  display: grid;
+  grid-template-columns: minmax(0, 220px) minmax(0, 1fr) auto;
+}
+@media (max-width: 720px) {
+  .class-create.view-teacherportalview { grid-template-columns: minmax(0, 1fr); }
+  .class-create.view-teacherportalview :is(input, button) { width: 100%; min-height: 40px; }
+}

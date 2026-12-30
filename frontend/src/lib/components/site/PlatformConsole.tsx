@@ -523,7 +523,7 @@ const PlatformConsole = View.component<ViewProps>(function PlatformConsole(__inp
                   </button>
                 </form>
               ) : null}
-              <div className={View.classes('site-table-wrap', 'view-platformconsole')}>
+              <div className={View.classes('site-table-wrap user-directory', 'view-platformconsole')}>
                 <table className={View.classes('site-table', 'view-platformconsole')}>
                   <thead className="view-platformconsole">
                     <tr className="view-platformconsole">

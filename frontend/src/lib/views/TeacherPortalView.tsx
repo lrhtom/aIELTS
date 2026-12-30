@@ -533,13 +533,12 @@ const TeacherPortalView = View.component<ViewProps>(function TeacherPortalView(_
                             e.preventDefault();
                             createClass();
                           }}
-                          className={View.classes('site-panel site-row', 'view-teacherportalview')}
+                          className={View.classes('site-panel site-row class-create', 'view-teacherportalview')}
                           style={View.style('margin-bottom:16px;')}
                         >
                           <input
                             placeholder={s.value.className}
                             className={View.classes('inp', 'view-teacherportalview')}
-                            style={View.style('width:220px;')}
                             value={newClassName.value ?? ''}
                             onInput={(__event) => {
                               newClassName.value = View.inputValue(__event.currentTarget, newClassName.value);
@@ -548,7 +547,6 @@ const TeacherPortalView = View.component<ViewProps>(function TeacherPortalView(_
                           <input
                             placeholder={isZh.value ? '班级说明' : 'Description'}
                             className={View.classes('inp', 'view-teacherportalview')}
-                            style={View.style('flex:1;')}
                             value={newClassDesc.value ?? ''}
                             onInput={(__event) => {
                               newClassDesc.value = View.inputValue(__event.currentTarget, newClassDesc.value);

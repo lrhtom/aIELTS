@@ -174,7 +174,7 @@ const StudentClassPage = View.component<ViewProps>(function StudentClassPage(__i
           <input
             placeholder={s.value.inviteCode}
             aria-label={s.value.inviteCode}
-            maxLength={12}
+            maxLength={32}
             className={View.classes('inp', 'view-studentclasspage')}
             style={View.style('width:200px;')}
             value={joinCode.value ?? ''}
@@ -369,9 +369,7 @@ const StudentClassPage = View.component<ViewProps>(function StudentClassPage(__i
           </>
         ) : (
           <div className={View.classes('site-empty', 'view-studentclasspage')}>
-            {localeStore.value.startsWith('zh')
-              ? '暂未加入任何班级，可输入邀请口令加入（演示口令：DEMO7A）。'
-              : 'Not enrolled in any class yet. Join using an invite code (demo: DEMO7A).'}
+            {s.value.classInviteHelp}
           </div>
         )}
       </section>

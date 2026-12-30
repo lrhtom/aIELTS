@@ -240,7 +240,7 @@ const zh = {
   ttsUnavailable: '当前浏览器不支持语音合成播放，可点击“查看原文”核对内容。',
   showTranscript: '查看原文（作答后核对）',
   hideTranscript: '收起原文',
-  mapHint: '根据录音描述在平面图上定位 A/B/C/D 对应建筑。',
+  mapHint: '根据录音中的方位和路线，选择地图上对应地点的字母。',
   flowchartTitle: '流程示意',
 
   // Writing
@@ -451,6 +451,7 @@ const zh = {
   createClass: '创建班级',
   className: '班级名称',
   joinByCode: '口令加入班级',
+  classInviteHelp: '还没有加入班级。请向老师获取班级口令，在上方输入后加入。',
   inviteCode: '邀请口令',
   resetCode: '重置口令',
   archiveClass: '归档班级',
@@ -729,7 +730,7 @@ const en: typeof zh = {
   ttsUnavailable: 'Speech synthesis is unavailable in this browser. Open the transcript to review.',
   showTranscript: 'Show transcript',
   hideTranscript: 'Hide transcript',
-  mapHint: 'Match A/B/C/D locations on the diagram using the spoken directions.',
+  mapHint: 'Use the spoken directions to choose the correct letter for each location on the map.',
   flowchartTitle: 'Process stages',
 
   writingSubtitle: 'Task 1 charts/maps/flowcharts, Task 2 essays, full sets, AI teacher lessons, and drafts.',
@@ -933,6 +934,7 @@ const en: typeof zh = {
   createClass: 'Create class',
   className: 'Class name',
   joinByCode: 'Join via invite code',
+  classInviteHelp: 'Ask your teacher for a class invite code and enter it above to join.',
   inviteCode: 'Invite code',
   resetCode: 'Reset code',
   archiveClass: 'Archive class',
