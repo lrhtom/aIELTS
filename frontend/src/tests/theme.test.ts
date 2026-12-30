@@ -143,29 +143,19 @@ describe('theme module', () => {
   });
 });
 
-describe('display preference migration', () => {
-  it('copies a saved theme once and preserves subsequent choices', () => {
-    storage.setItem('engram-theme', 'dark');
-    expect(storedTheme()).toBe('dark');
-    expect(storage.getItem('aielts-theme')).toBe('dark');
-    expect(storage.getItem('engram-theme')).toBeNull();
-    storage.setItem('engram-theme', 'light');
-    expect(storedTheme()).toBe('dark');
+describe('display preference isolation', () => {
+  it('ignores unrelated namespaces without writing or deleting their values', () => {
+    storage.removeItem('aielts-theme');
+    storage.setItem('other-theme', 'dark');
+    expect(storedTheme()).toBeNull();
+    expect(storage.getItem('other-theme')).toBe('dark');
+    expect(storage.getItem('aielts-theme')).toBeNull();
   });
 
-  it('migrates only valid sidebar choices and respects unavailable writes', () => {
-    storage.setItem('engram-sidebar-collapsed', 'no');
+  it('only accepts valid sidebar choices', () => {
+    storage.setItem('aielts-sidebar-collapsed', 'no');
     expect(readPreference(storage, 'aielts-sidebar-collapsed')).toBeNull();
-    storage.setItem('engram-sidebar-collapsed', '1');
+    storage.setItem('aielts-sidebar-collapsed', '1');
     expect(readPreference(storage, 'aielts-sidebar-collapsed')).toBe('1');
-    expect(storage.getItem('engram-sidebar-collapsed')).toBeNull();
-    storage.setItem('engram-theme', 'light');
-    const write = vi.spyOn(storage, 'setItem').mockImplementation(() => { throw new Error('read only'); });
-    try {
-      expect(storedTheme()).toBe('light');
-      expect(storage.getItem('engram-theme')).toBe('light');
-    } finally {
-      write.mockRestore();
-    }
   });
 });

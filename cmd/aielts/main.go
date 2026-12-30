@@ -18,6 +18,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/lrhtom/aIELTS_backend/internal/auth"
+	"github.com/lrhtom/aIELTS_backend/internal/compat"
 	"github.com/lrhtom/aIELTS_backend/internal/config"
 	"github.com/lrhtom/aIELTS_backend/internal/geoip"
 	"github.com/lrhtom/aIELTS_backend/internal/jobs"
@@ -91,13 +92,27 @@ func configureSQLitePath() error {
 		return nil
 	}
 	current := filepath.Join(dir, "aielts.db")
-	for _, name := range []string{current, filepath.Join(dir, "engram.db")} {
+	candidates := []string{current}
+	if previous := compat.Previous(".db"); previous != "" {
+		candidates = append(candidates, filepath.Join(dir, previous))
+	}
+	for _, name := range candidates {
 		_, err := os.Stat(name)
 		if err == nil {
 			return os.Setenv("DB_DSN", name)
 		}
 		if !errors.Is(err, os.ErrNotExist) {
 			return fmt.Errorf("check SQLite volume: %w", err)
+		}
+	}
+	// A mounted volume with an unrecognized database must never be silently reset.
+	entries, err := os.ReadDir(dir)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("inspect SQLite volume: %w", err)
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() && strings.EqualFold(filepath.Ext(entry.Name()), ".db") {
+			return errors.New("existing database in SQLite volume: set DB_DSN explicitly")
 		}
 	}
 	return os.Setenv("DB_DSN", current)

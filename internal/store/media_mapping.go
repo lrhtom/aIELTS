@@ -23,7 +23,7 @@ func mediaFieldValues(cfg notetype.Config, values map[string]string) map[string]
 		filtered[id] = value
 	}
 	for _, field := range cfg.Fields {
-		if notetype.IsMetadataField(field.Name) {
+		if field.IsMetadata() {
 			delete(filtered, field.ID)
 		}
 	}

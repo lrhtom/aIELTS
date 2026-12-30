@@ -234,8 +234,7 @@ self.addEventListener("activate", function (event) {
       return Promise.all(
         names
           .filter(function (name) {
-            return name.indexOf("engram-static-") === 0 ||
-              (name.indexOf("aielts-static-") === 0 && name !== STATIC_CACHE);
+            return name.indexOf("aielts-static-") === 0 && name !== STATIC_CACHE;
           })
           .map(function (name) {
             return caches.delete(name);

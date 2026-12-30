@@ -10,6 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/lrhtom/aIELTS_backend/internal/auth"
+	"github.com/lrhtom/aIELTS_backend/internal/compat"
 	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
@@ -20,8 +21,7 @@ import (
 
 const (
 	// totpPendingCookieName is the name of the short-lived credential cookie for "password passed, waiting for the second factor".
-	totpPendingCookieName  = "aielts_totp_pending"
-	previousTOTPCookieName = "engram_totp_pending"
+	totpPendingCookieName = "aielts_totp_pending"
 	// totpPendingTTL is the lifetime of the second-step credential: the password is already verified, so the window must be short.
 	totpPendingTTL = 5 * time.Minute
 )
@@ -62,6 +62,10 @@ func (s *Server) clearTOTPPendingCookie(c *gin.Context) {
 }
 
 func (s *Server) clearPreviousTOTPCookie(c *gin.Context) {
+	previousTOTPCookieName := compat.Previous("_totp_pending")
+	if previousTOTPCookieName == "" {
+		return
+	}
 	if _, err := c.Request.Cookie(previousTOTPCookieName); err == nil {
 		s.expireTOTPCookie(c, previousTOTPCookieName)
 	}
@@ -82,7 +86,7 @@ func (s *Server) expireTOTPCookie(c *gin.Context, name string) {
 // pendingTOTPUser validates the second-step credential and returns the user ID; a bad signature, a bad format or expiry all return false.
 func (s *Server) pendingTOTPUser(c *gin.Context) (uint64, bool) {
 	cookie, err := c.Request.Cookie(totpPendingCookieName)
-	if err == http.ErrNoCookie {
+	if previousTOTPCookieName := compat.Previous("_totp_pending"); err == http.ErrNoCookie && previousTOTPCookieName != "" {
 		// Keep the original signed deadline during the short transition window.
 		cookie, err = c.Request.Cookie(previousTOTPCookieName)
 	}

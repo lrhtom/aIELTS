@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/glebarez/sqlite"
@@ -313,12 +314,18 @@ func TestAuthenticate(t *testing.T) {
 }
 
 func TestPreviousSessionCookieMigration(t *testing.T) {
+	const previousSessionCookieName = "legacy_session"
+	t.Setenv("AIELTS_PREVIOUS_NAMESPACE", "")
 	e := newTestEnv(t)
 	u := e.createUser(t, "previouscookie")
 	signed, sess := e.startSession(t, u.ID)
 	previous := func(value string) *httptest.ResponseRecorder {
 		return doOn(e.router, previousSessionCookieName, http.MethodGet, "/me", value, nil)
 	}
+	if previous(signed).Code != http.StatusUnauthorized {
+		t.Fatal("unconfigured namespace authenticated")
+	}
+	t.Setenv("AIELTS_PREVIOUS_NAMESPACE", "legacy")
 	rec := previous(signed)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("session migration: %d", rec.Code)
@@ -351,5 +358,46 @@ func TestPreviousSessionCookieMigration(t *testing.T) {
 	}
 	if previous(signed).Code != http.StatusUnauthorized {
 		t.Fatal("revoked session migrated")
+	}
+}
+
+func TestSessionActivityWriteInterval(t *testing.T) {
+	e := newTestEnv(t)
+	now := time.Now().UTC().Truncate(time.Second)
+	e.manager.now = func() time.Time { return now }
+	cookie, sess := e.startSession(t, e.createUser(t, "active").ID)
+	for _, elapsed := range []int{1, 59, 60, 61, 119, 120} {
+		now = sess.CreatedAt.Add(time.Duration(elapsed) * time.Second)
+		if res := e.do(t, http.MethodGet, "/me", cookie, nil); res.Code != http.StatusOK {
+			t.Fatal(res.Code)
+		}
+		row, err := e.sessions.ByID(t.Context(), sess.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if elapsed < 60 {
+			if row.LastSeenAt != nil {
+				t.Fatal("unnecessary session write")
+			}
+			continue
+		}
+		want := sess.CreatedAt.Add(time.Duration(elapsed/60) * time.Minute)
+		if row.LastSeenAt == nil || !row.LastSeenAt.Equal(want) {
+			t.Fatalf("activity at %ds: got %v want %v", elapsed, row.LastSeenAt, want)
+		}
+	}
+	// A pending request carrying the old row must not move the time backwards.
+	if err := e.sessions.Touch(t.Context(), sess, now.Add(-time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	row, err := e.sessions.ByID(t.Context(), sess.ID)
+	if err != nil || row.LastSeenAt == nil || !row.LastSeenAt.Equal(now) {
+		t.Fatal("stale request changed activity")
+	}
+	if err := e.sessions.Revoke(t.Context(), sess.ID, now); err != nil {
+		t.Fatal(err)
+	}
+	if res := e.do(t, http.MethodGet, "/me", cookie, nil); res.Code != http.StatusUnauthorized {
+		t.Fatal("revoked session accepted during write interval")
 	}
 }

@@ -14,14 +14,14 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/lrhtom/aIELTS_backend/internal/compat"
 	"github.com/lrhtom/aIELTS_backend/internal/store"
 )
 
 // Session defaults: the cookie name skips the __Host- prefix because development can run over http (Secure=false).
 const (
-	DefaultSessionCookieName  = "aielts_session"
-	previousSessionCookieName = "engram_session"
-	DefaultSessionTTL         = 30 * 24 * time.Hour
+	DefaultSessionCookieName = "aielts_session"
+	DefaultSessionTTL        = 30 * 24 * time.Hour
 )
 
 // SessionConfig is the explicit configuration of the session middleware; construction fails when the secret is missing, and a predictable default secret is never used.
@@ -259,6 +259,10 @@ func (m *Manager) readCookie(c *gin.Context) (*http.Cookie, bool) {
 	if m.cookieName != DefaultSessionCookieName {
 		return current, false
 	}
+	previousSessionCookieName := compat.Previous("_session")
+	if previousSessionCookieName == "" {
+		return current, false
+	}
 	previous, err := c.Request.Cookie(previousSessionCookieName)
 	if err != nil {
 		return current, false
@@ -315,7 +319,7 @@ func (m *Manager) Middleware() gin.HandlerFunc {
 			}
 		}
 		// Last-seen time is display only; a failure does not interrupt the request.
-		_ = m.sessions.Touch(ctx, sess.ID, m.now())
+		_ = m.sessions.Touch(ctx, sess, m.now())
 		c.Next()
 	}
 }

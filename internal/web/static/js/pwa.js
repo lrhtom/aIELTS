@@ -10,7 +10,7 @@
   // ── dark mode management ───────────────────────────────────────
   function savedTheme() {
     try {
-      return localStorage.getItem("aielts-theme") ?? localStorage.getItem("engram-theme");
+      return localStorage.getItem("aielts-theme");
     } catch {
       return null;
     }

@@ -159,9 +159,20 @@ func (s *SessionStore) Renew(ctx context.Context, sess *Session, now time.Time, 
 	return true
 }
 
-// Touch updates the session's last-active time; best effort, a failure should not interrupt the request.
-func (s *SessionStore) Touch(ctx context.Context, id string, at time.Time) error {
-	return s.db.WithContext(ctx).Model(&Session{}).Where("id = ?", id).
+// Touch limits display-only activity updates. Each request still reads and
+// verifies the current session. The SQL condition handles overlapping reads.
+func (s *SessionStore) Touch(ctx context.Context, sess *Session, at time.Time) error {
+	const interval = time.Minute
+	last := sess.CreatedAt
+	if sess.LastSeenAt != nil {
+		last = *sess.LastSeenAt
+	}
+	if at.Sub(last) < interval {
+		return nil
+	}
+	return s.db.WithContext(ctx).Model(&Session{}).
+		Where("id = ? AND revoked_at IS NULL AND expires_at > ?", sess.ID, at).
+		Where("(last_seen_at IS NULL OR last_seen_at <= ?)", at.Add(-interval)).
 		Update("last_seen_at", at).Error
 }
 

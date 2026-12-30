@@ -87,7 +87,7 @@ func noteTypeMetadataFieldIDsChanged(oldCfg, newCfg notetype.Config) bool {
 func metadataFieldIDs(cfg notetype.Config) map[string]struct{} {
 	ids := make(map[string]struct{})
 	for _, field := range cfg.Fields {
-		if notetype.IsMetadataField(field.Name) {
+		if field.IsMetadata() {
 			ids[field.ID] = struct{}{}
 		}
 	}

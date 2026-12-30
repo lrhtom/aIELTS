@@ -6,6 +6,8 @@ package notetype
 import (
 	"fmt"
 	"strings"
+
+	"github.com/lrhtom/aIELTS_backend/internal/compat"
 )
 
 // Kind is the note type's card-generation mode. A normal note type generates one
@@ -16,12 +18,16 @@ type Kind string
 // MetadataFieldName is the one field reserved for per-note capability data.
 const MetadataFieldName = "aielts_meta"
 
-// Existing rows store values by immutable field ID. Recognize the previous name
-// on read without changing IDs, exposing private JSON, or adding a second field.
-const previousMetadataFieldName = "engram_meta"
-
+// A deployment may use a previous namespace on imported fields.
 func IsMetadataField(name string) bool {
-	return name == MetadataFieldName || name == previousMetadataFieldName
+	return name == MetadataFieldName || (name != "" && name == compat.Previous("_meta"))
+}
+
+// Preserve private imported metadata even after the migration setting is removed.
+// A suffix alone does not make an ordinary field private.
+func (field Field) IsMetadata() bool {
+	return IsMetadataField(field.Name) || (strings.HasSuffix(field.Name, "_meta") &&
+		field.PlainText && field.Collapsed && field.ExcludeFromSearch && field.PreventDeletion)
 }
 
 const (
@@ -169,6 +175,7 @@ func (c Config) Validate() error {
 
 	fieldIDs := make(map[string]struct{}, len(c.Fields))
 	fieldNames := make(map[string]struct{}, len(c.Fields))
+	privateNames := make(map[string]bool)
 	for i, field := range c.Fields {
 		if field.ID == "" {
 			return validationError(RuleEmptyFieldID, "field %d has an empty id", i+1)
@@ -182,7 +189,8 @@ func (c Config) Validate() error {
 			return validationError(RuleEmptyFieldName, "field %d has an empty name", i+1)
 		}
 		key := field.Name
-		if IsMetadataField(key) {
+		if field.IsMetadata() {
+			privateNames[key] = true
 			key = MetadataFieldName
 		}
 		if _, exists := fieldNames[key]; exists {
@@ -227,7 +235,7 @@ func (c Config) Validate() error {
 				case tokenOpenConditional, tokenOpenNegated, tokenCloseConditional:
 					name = strings.TrimSpace(token.body)
 				}
-				if IsMetadataField(name) {
+				if privateNames[name] || IsMetadataField(name) {
 					return validationError(RuleMetadataTemplate, "template %q references metadata field", template.Name)
 				}
 			}

@@ -66,7 +66,7 @@ func (nt *NoteType) SetConfig(name string, cfg notetype.Config) error {
 	// cloze_blanks rule: a type may carry the field without using that control (an imported or
 	// manually added type), and its values must stay out of note search either way.
 	for i := range cfg.Fields {
-		if notetype.IsMetadataField(cfg.Fields[i].Name) {
+		if cfg.Fields[i].IsMetadata() {
 			cfg.Fields[i].ExcludeFromSearch = true
 		}
 	}
@@ -94,17 +94,17 @@ func (nt *NoteType) SetConfig(name string, cfg notetype.Config) error {
 // template it belongs to and a rejection must let the caller find the offending template.
 func validateAnswerSpecs(cfg notetype.Config) error {
 	fieldIDs := make([]string, 0, len(cfg.Fields))
-	fieldNameByID := make(map[string]string, len(cfg.Fields))
+	privateByID := make(map[string]bool, len(cfg.Fields))
 	for _, field := range cfg.Fields {
 		fieldIDs = append(fieldIDs, field.ID)
-		fieldNameByID[field.ID] = field.Name
+		privateByID[field.ID] = field.IsMetadata()
 	}
 	for _, template := range cfg.Templates {
 		if template.Answer == nil {
 			continue
 		}
 		for role, id := range template.Answer.Bindings {
-			if notetype.IsMetadataField(fieldNameByID[id]) {
+			if privateByID[id] {
 				// The metadata field carries capability data, not card content: a control that
 				// read it would grade against a value the field is excluded from rendering.
 				return &notetype.ValidationError{Rule: notetype.RuleAnswerSpec, Detail: fmt.Sprintf("template %q: role %q is bound to the reserved metadata field %q", template.Name, role, notetype.MetadataFieldName)}

@@ -182,7 +182,8 @@ func TestSQLiteVolumeNames(t *testing.T) {
 	t.Setenv("DB_DRIVER", "sqlite")
 	t.Setenv("DB_DSN", "")
 	current := filepath.Join(dir, "aielts.db")
-	previous := filepath.Join(dir, "engram.db")
+	t.Setenv("AIELTS_PREVIOUS_NAMESPACE", "")
+	previous := filepath.Join(dir, "legacy.db")
 	check := func(explicit, want string) {
 		t.Helper()
 		t.Setenv("DB_DSN", explicit)
@@ -197,6 +198,11 @@ func TestSQLiteVolumeNames(t *testing.T) {
 	if err := os.WriteFile(previous, nil, 0600); err != nil {
 		t.Fatal(err)
 	}
+	t.Setenv("DB_DSN", "")
+	if err := configureSQLitePath(); err == nil || os.Getenv("DB_DSN") != "" {
+		t.Fatal("unrecognized database must require explicit selection")
+	}
+	t.Setenv("AIELTS_PREVIOUS_NAMESPACE", "legacy")
 	check("", previous)
 	check("custom.db", "custom.db")
 	if err := os.WriteFile(current, nil, 0600); err != nil {

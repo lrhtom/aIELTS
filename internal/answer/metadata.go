@@ -12,7 +12,7 @@ import (
 // or repaired, so invalid content stays unchanged and disables alternatives.
 func MetadataFieldValue(cfg notetype.Config, values map[string]string) string {
 	for _, field := range cfg.Fields {
-		if notetype.IsMetadataField(field.Name) {
+		if field.IsMetadata() {
 			return values[field.ID]
 		}
 	}

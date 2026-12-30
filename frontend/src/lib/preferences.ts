@@ -1,24 +1,8 @@
-// Migrate only known display preferences. An explicit current value always wins.
-const previousKeys = {
-  'aielts-theme': 'engram-theme',
-  'aielts-sidebar-collapsed': 'engram-sidebar-collapsed',
-} as const;
+type PreferenceKey = 'aielts-theme' | 'aielts-sidebar-collapsed';
 
-export function readPreference(storage: Storage, key: keyof typeof previousKeys): string | null {
-  const current = storage.getItem(key);
-  if (current !== null) return current;
-  const previous = previousKeys[key];
-  const saved = storage.getItem(previous);
-  if (saved === null) return null;
-  const valid = key === 'aielts-theme'
-    ? saved === 'light' || saved === 'dark'
-    : saved === '0' || saved === '1';
-  if (!valid) return null;
-  try {
-    storage.setItem(key, saved);
-    storage.removeItem(previous);
-  } catch {
-    // Read-only storage still provides a usable value for the current page.
-  }
-  return saved;
+// The origin can host other applications. Only read this application's own keys.
+export function readPreference(storage: Storage, key: PreferenceKey): string | null {
+  const value = storage.getItem(key);
+  if (key === 'aielts-theme') return value === 'light' || value === 'dark' ? value : null;
+  return value === '0' || value === '1' ? value : null;
 }

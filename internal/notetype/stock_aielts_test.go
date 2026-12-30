@@ -294,21 +294,25 @@ func TestAIELTSMigrationStockByKind(t *testing.T) {
 }
 
 func TestPreviousMetadataUsesStableIDs(t *testing.T) {
+	t.Setenv("AIELTS_PREVIOUS_NAMESPACE", "")
+	if (notetype.Field{Name: "lesson_meta"}).IsMetadata() {
+		t.Fatal("ordinary user field hidden")
+	}
 	for _, stock := range notetype.AIELTSStockConfigs() {
 		cfg := stock.Config
 		for i, field := range cfg.Fields {
 			if field.Name != notetype.MetadataFieldName {
 				continue
 			}
-			cfg.Fields[i].Name = "engram_meta"
-			cfg.Fields[i].ID = "engram_meta"
-			values := map[string]string{"engram_meta": "saved-value"}
+			cfg.Fields[i].Name = "legacy_meta"
+			cfg.Fields[i].ID = "legacy_meta"
+			values := map[string]string{"legacy_meta": "saved-value"}
 			if got := answer.MetadataFieldValue(cfg, values); got != "saved-value" {
 				t.Fatal("existing metadata unreadable")
 			}
 			count := len(cfg.Fields)
 			notetype.EnsureMetadataField(&cfg)
-			if len(cfg.Fields) != count || cfg.Fields[i].ID != "engram_meta" || !cfg.Fields[i].ExcludeFromSearch {
+			if len(cfg.Fields) != count || cfg.Fields[i].ID != "legacy_meta" || !cfg.Fields[i].ExcludeFromSearch {
 				t.Fatal("existing private metadata changed identity")
 			}
 			if kind := notetype.AIELTSStockKindFor(cfg); kind != stock.Kind {

@@ -60,7 +60,7 @@ func EnsureMetadataField(cfg *Config) bool {
 	found := false
 	for i := range cfg.Fields {
 		field := &cfg.Fields[i]
-		if !IsMetadataField(field.Name) {
+		if !field.IsMetadata() {
 			continue
 		}
 		found = true

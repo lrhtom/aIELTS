@@ -48,7 +48,7 @@ func noteSearchText(cfg notetype.Config, values map[string]string) string {
 	parts := make([]string, 0, len(cfg.Fields))
 	for _, field := range cfg.Fields {
 		// Imported metadata may lack the flag; its machine data is never searchable.
-		if field.ExcludeFromSearch || notetype.IsMetadataField(field.Name) {
+		if field.ExcludeFromSearch || field.IsMetadata() {
 			continue
 		}
 		text := notetype.PlainText(values[field.ID])

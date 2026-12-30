@@ -162,8 +162,7 @@ func sameStockShape(a, b Config) bool {
 	}
 	for i, field := range a.Fields {
 		other := b.Fields[i]
-		if IsMetadataField(field.Name) && IsMetadataField(other.Name) &&
-			IsMetadataField(field.ID) && IsMetadataField(other.ID) {
+		if field.IsMetadata() && other.IsMetadata() && field.ID == field.Name && other.ID == other.Name {
 			continue
 		}
 		if field.ID != other.ID {
