@@ -56,10 +56,9 @@ Decision rule: code, comments, logs and commit messages → English; end user �
   credential, private IP address or other private value is exempt, and every other real domain
   stays out of the repository (see `.gitignore`). Run `git status` before every commit and
   check nothing unintended is staged.
-- **This rule has no automated check any more** (the check scripts were removed on
-  2026-10-06, and the source-text test guards on 2026-10-08): review it by eye on every
-  commit and re-read the staged diff before merging. A subagent's "the checks pass" is not
-  evidence on its own — nothing automated covers this rule.
+- Run `python -B tools/aielts/public_check.py` after staging. It checks the full index for
+  local-only files, home paths and common credentials. Review the diff as well. The check
+  cannot identify every private value or inspect earlier commits.
 - A test fixture needs a placeholder domain too: emails in fixtures must use `example.com`,
   `example.org`, `example.net`, or `localhost`.
 

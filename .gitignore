@@ -78,3 +78,18 @@ __pycache__/
 /frontend/playwright-report/
 /frontend/test-results/
 /.recycle/
+
+# Local credentials, database sidecars and browser test evidence
+*.dpapi
+*.pfx
+*.kdbx
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
+*.db-journal
+/.qa-local/
+/playwright-report/
+/test-results/
+/blob-report/
+/frontend/blob-report/

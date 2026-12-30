@@ -63,7 +63,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   `not_found`, no deck row and no `deck.create` audit row, and asserts the caller's own preset still
   creates the deck; it then calls the same service method the MCP tool uses with the foreign numeric key
   and expects the same refusal. Raw output of
-  `/home/nite/.hermes/cache/scratch/pgtest ./internal/api/ -run TestCreateDeckRefusesAnotherAccountsPreset -count=1 -v`:
+  `go test ./internal/api/ -run TestCreateDeckRefusesAnotherAccountsPreset -count=1 -v`:
   ```
   --- PASS: TestCreateDeckRefusesAnotherAccountsPreset (0.33s)
       --- PASS: TestCreateDeckRefusesAnotherAccountsPreset/sqlite (0.01s)
@@ -104,7 +104,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   co-editor's note type reference it in its question template with no note referencing it, and shows
   the co-editor cannot read the sha. The co-editor's export is refused with that code; the uploader's
   export succeeds and the archive carries `cover.png` with the same bytes. Raw output of
-  `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -run TestExportAnkiPackageRefusesUnreadableTemplateMedia -count=1 -v`:
+  `go test ./internal/store/ -run TestExportAnkiPackageRefusesUnreadableTemplateMedia -count=1 -v`:
   ```
   === RUN   TestExportAnkiPackageRefusesUnreadableTemplateMedia
   === RUN   TestExportAnkiPackageRefusesUnreadableTemplateMedia/sqlite
@@ -166,7 +166,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   (`internal/store/migrate_test.go`) opens a second PostgreSQL connection to the same schema, seeds a
   note whose field map carries `source_url`/`extra` and a stored version of 1, and runs the next step,
   which moves those fields into columns exactly as `0012` does, on both connections at once. Raw output
-  of `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -run TestConcurrentMigrationKeepsNoteMetadata -count=1 -v`:
+  of `go test ./internal/store/ -run TestConcurrentMigrationKeepsNoteMetadata -count=1 -v`:
   ```
   === RUN   TestConcurrentMigrationKeepsNoteMetadata
   --- PASS: TestConcurrentMigrationKeepsNoteMetadata (0.52s)
@@ -178,7 +178,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   `source_url after concurrent migration = <nil>, want "https://example.com/source"`,
   `extra_json after concurrent migration = <nil>, want "{\"licence\":\"example\"}"` and
   `note types after concurrent migration = 2 created (3 total), want 1 created (2 total)`.
-  `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -count=1` passes in `92.932s`.
+  `go test ./internal/store/ -count=1` passes in `92.932s`.
 
 - [x] **M19-5 A cancelled import deletes a media file another import committed** — *Blocker.*
   `cleanupMediaWrites` treats "the lookup failed" as "no metadata row"
@@ -200,7 +200,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   import B commit the row for the same sha, cancels A's context, asserts the cleanup's lookup really fails
   on that context, then asserts the file survives, the warning was logged, and a later
   `SaveBytesTracked` reuses the row and the file. Raw output of
-  `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -run TestCancelledImportKeepsMediaCommittedByAnother -count=1 -v`:
+  `go test ./internal/store/ -run TestCancelledImportKeepsMediaCommittedByAnother -count=1 -v`:
   ```
   === RUN   TestCancelledImportKeepsMediaCommittedByAnother
   === RUN   TestCancelledImportKeepsMediaCommittedByAnother/sqlite
@@ -239,7 +239,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   only: a `BEFORE DELETE` trigger parks the delete after its count returned zero, a second connection writes
   a note in that window, and the test asserts the two did not both succeed and that no note survives its
   type. Raw output of
-  `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -run TestConcurrentNoteTypeDeleteAndNoteCreate -count=1 -v`:
+  `go test ./internal/store/ -run TestConcurrentNoteTypeDeleteAndNoteCreate -count=1 -v`:
   ```
   === RUN   TestConcurrentNoteTypeDeleteAndNoteCreate
   --- PASS: TestConcurrentNoteTypeDeleteAndNoteCreate (1.78s)
@@ -248,7 +248,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   ```
   The same test with only the two lock calls removed failed with
   `delete and note create both succeeded: notes=1 note_types=0, want the two ordered`, which is the reported
-  orphan. `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -run 'TestNoteType|TestNote' -count=1`
+  orphan. `go test ./internal/store/ -run 'TestNoteType|TestNote' -count=1`
   passes on both drivers.
 
 
@@ -275,7 +275,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   password-hash test: it reads a snapshot, then writes the password hash, role, status, email
   verification and quota through their setters, then saves the stale profile and asserts the profile
   change landed while all five security columns survived. Raw output of
-  `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -run TestUserStoreProfileUpdateKeepsSecurityColumns -count=1 -v`:
+  `go test ./internal/store/ -run TestUserStoreProfileUpdateKeepsSecurityColumns -count=1 -v`:
   ```
   === RUN   TestUserStoreProfileUpdateKeepsSecurityColumns
   === RUN   TestUserStoreProfileUpdateKeepsSecurityColumns/postgres
@@ -292,7 +292,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   `status after stale whole-row save = "active", want "disabled"`,
   `email_verified_at after stale whole-row save = <nil>` and
   `media_quota_bytes after stale whole-row save = <nil>` on both drivers. The reminder and digest
-  test helpers now call `SetReminderHour`. `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -count=1`
+  test helpers now call `SetReminderHour`. `go test ./internal/store/ -count=1`
   passes in `93.098s`, `go test ./internal/web/ -count=1` in `12.728s`, and
   `go test ./internal/auth/ ./internal/reminder/ ./internal/digest/ -count=1` passes.
 
@@ -319,7 +319,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   Markdown notes, runs the full `Sync` so 0012 renders them and 0017 rewrites the result, and asserts the
   three reported cases: the reading is escaped once, a code span stays literal, and the cloze keeps its
   nesting. Raw output of
-  `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -run TestMigrationConvertsRubyInHtmlContext -count=1 -v`:
+  `go test ./internal/store/ -run TestMigrationConvertsRubyInHtmlContext -count=1 -v`:
   ```
   === RUN   TestMigrationConvertsRubyInHtmlContext
   === RUN   TestMigrationConvertsRubyInHtmlContext/sqlite
@@ -334,7 +334,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   `reading is escaped once: field = "<p><ruby>B<rt>a&amp;amp;b</rt></ruby></p>\n", want "<p><ruby>B<rt>a&amp;b</rt></ruby></p>\n"`,
   `code span is skipped: field = "<p><code><ruby>B<rt>R</rt></ruby></code></p>\n", want "<p><code>{{ruby:B|R}}</code></p>\n"`
   and `cloze in the base keeps its nesting: field = "<p>{{ruby:{{c1::漢字}}|かんじ}}</p>\n", want "<p><ruby>{{c1::漢字}}<rt>かんじ</rt></ruby></p>\n"`.
-  `go vet ./internal/store/` and `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -run
+  `go vet ./internal/store/` and `go test ./internal/store/ -run
   'TestMigration|TestConvertNoteRuby|TestCheckNotesMigration|TestSync|TestApply' -count=1` pass.
   A database already at schema version 17 keeps what the old step wrote; repairing that content is a
   data migration over user notes, so it is not part of this fix and needs the maintainer's decision.
@@ -375,7 +375,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   `extra_json after import = <nil>, want the stored value kept`,
   `source_url = <nil>, want the top-level value written` and
   `extra_json = <nil>, want the top-level value written`.
-  `/home/nite/.hermes/cache/scratch/pgtest ./internal/api/ -run 'TestImport|TestBulk|TestNote' -count=1`
+  `go test ./internal/api/ -run 'TestImport|TestBulk|TestNote' -count=1`
   passes on both drivers, and `go test ./internal/mcp/ -count=1` passes.
 
 
@@ -401,7 +401,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   10-minute learning grade and a 20-minute relearning grade, imports that package, and exports
   it again; each archive must carry `ivl`/`lastIvl` `-600`/`0` and `-1200`/`-600` with revlog
   types 0 and 2. Raw output of
-  `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -run TestExportAnkiPackageSubDayIntervals -count=1 -v`:
+  `go test ./internal/store/ -run TestExportAnkiPackageSubDayIntervals -count=1 -v`:
   ```
   === RUN   TestExportAnkiPackageSubDayIntervals
   === RUN   TestExportAnkiPackageSubDayIntervals/sqlite
@@ -415,7 +415,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   Before the change the same test failed on both drivers with
   `source export: revlog row 0 = {0 0 0}, want {-600 0 0}` and
   `source export: revlog row 1 = {0 0 2}, want {-1200 -600 2}`, and the same pair for
-  `import to export`. `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -run
+  `import to export`. `go test ./internal/store/ -run
   'TestExportAnkiPackage|TestAnkiExport|TestImportPackage|TestPackageImport' -count=1` passes on
   both drivers.
 
@@ -440,7 +440,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   whose type carries Anki `f0`/`f1`/`t0` ids and an `anki_origin`, and a stock-shaped type with custom
   CSS, then asserts the clone's type is a new row in the cloned deck with the source CSS, ids and
   origin, renders the cloned note's front, and renders it again after the source deck is deleted. Raw
-  output of `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -run TestCloneCopiesSourceNoteType -count=1 -v`:
+  output of `go test ./internal/store/ -run TestCloneCopiesSourceNoteType -count=1 -v`:
   ```
   --- PASS: TestCloneCopiesSourceNoteType (0.37s)
       --- PASS: TestCloneCopiesSourceNoteType/sqlite (0.02s)
@@ -455,7 +455,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   With `clone.go` and `note.go` reverted, the same run failed on both drivers with
   `Clone() error = clone note 1: its note type is not an aIELTS stock type, want nil` and
   `cloned CSS = ".card { ... color: black; ... }", want the source CSS ".card { color: rgb(7, 8, 9); } ..." kept`.
-  `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -run 'TestClone|TestDeckCopyName|TestCloneKeepsClonedMediaReadable' -count=1` passes on both drivers and `go build ./...` passes.
+  `go test ./internal/store/ -run 'TestClone|TestDeckCopyName|TestCloneKeepsClonedMediaReadable' -count=1` passes on both drivers and `go build ./...` passes.
 
 - [x] **M19-12 A cloze→cloze change reports card removals that do not happen** — *should-fix.* Cloze
   produces an empty template plan, so every card is first listed as stale and soft-deleted, then the
@@ -477,7 +477,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   note with two cloze numbers, seeds progress on both cards, runs a dry run and then the change without
   confirmation, and asserts 2 moved / 0 added / 0 removed, the same card ids, the same live cards and both
   progress rows. Raw output of
-  `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -run TestChangeNoteTypeClozeKeepsCards -count=1 -v`:
+  `go test ./internal/store/ -run TestChangeNoteTypeClozeKeepsCards -count=1 -v`:
   ```
   === RUN   TestChangeNoteTypeClozeKeepsCards
   === RUN   TestChangeNoteTypeClozeKeepsCards/sqlite
@@ -492,7 +492,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   `dry-run impact = {NotesMoved:1 CardsMoved:0 CardsAdded:2 CardsRemoved:2 ReviewsOnRemovedCards:2}, want 2
   moved, 0 added, 0 removed` and `ChangeNoteType() error = note type update would remove cards without
   confirmation: 2 card(s) would be removed, want success without confirmation`.
-  `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -run 'TestChangeNoteType|TestCleanupEmptyCards|TestNoteType' -count=1`
+  `go test ./internal/store/ -run 'TestChangeNoteType|TestCleanupEmptyCards|TestNoteType' -count=1`
   passes and `go test ./internal/api/ -run TestNoteType -count=1` passes.
 
 - [x] **M19-13 Editing a note type leaves the search index stale** — *should-fix.* The update rebuilds
@@ -513,7 +513,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   `TestNoteTypeUpdateRewritesSearchText` (`internal/store/notetype_search_test.go`) creates a two-field
   type holding `alpha`/`beta`, then searches after each of the three edits: exclude the front (front 0
   rows, back 1), re-include it (front 1), and delete the back field (back 0, front 1). Raw output of
-  `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -run TestNoteTypeUpdateRewritesSearchText -count=1 -v`:
+  `go test ./internal/store/ -run TestNoteTypeUpdateRewritesSearchText -count=1 -v`:
   ```
   === RUN   TestNoteTypeUpdateRewritesSearchText
   === RUN   TestNoteTypeUpdateRewritesSearchText/sqlite
@@ -526,7 +526,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   ```
   Before the change the same test failed on both drivers with
   `search for an excluded field = 1 rows, want 0` and `search for a deleted field = 1 rows, want 0`.
-  `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -run 'TestNoteType|TestNoteSearch|TestNoteList|TestNoteWrite|TestBackfillNoteSearchText' -count=1`
+  `go test ./internal/store/ -run 'TestNoteType|TestNoteSearch|TestNoteList|TestNoteWrite|TestBackfillNoteSearchText' -count=1`
   passes on both drivers, and `go test ./internal/api/ -run TestNoteType -count=1` and
   `go test ./internal/web/ -run TestNoteType -count=1` pass.
 
@@ -550,7 +550,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   `TestWhereNoteTagsAny` (`internal/store/note_tags_test.go:13`) gained one note per case and three
   cases: a tag stored as `Été` is found by `été` and by `ÉTÉ`, and `Привет` is found by `ПРИВЕТ`; the
   existing ASCII, JSON-escaping and wildcard cases still run on both drivers. Raw output of
-  `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -run 'TestWhereNoteTagsAny/(sqlite|postgres)/(accented_tag|non-ASCII)' -count=1 -v`:
+  `go test ./internal/store/ -run 'TestWhereNoteTagsAny/(sqlite|postgres)/(accented_tag|non-ASCII)' -count=1 -v`:
   ```
   === RUN   TestWhereNoteTagsAny
   === RUN   TestWhereNoteTagsAny/sqlite
@@ -576,12 +576,12 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   With only `internal/store/note.go` reverted, the same cases failed on SQLite with
   `WhereNoteTagsAny(["été"]) matched [], want [accent]`, `WhereNoteTagsAny(["ÉTÉ"]) matched [], want
   [accent]` and `WhereNoteTagsAny(["ПРИВЕТ"]) matched [], want [cyrillic]`, while PostgreSQL still
-  passed. `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -run
+  passed. `go test ./internal/store/ -run
   'TestWhereNoteTagsAny|TestDeckTag|TestNoteList|TestNoteTag|TestConcurrentAddTags|TestConcurrentRemoveTags'
   -count=1` passes on both drivers in `2.696s`, and so do
-  `/home/nite/.hermes/cache/scratch/pgtest ./internal/schedule/ -run
+  `go test ./internal/schedule/ -run
   'TestBuildFiltersByTags|TestTagQueueSharesDeckBudget' -count=1` and
-  `/home/nite/.hermes/cache/scratch/pgtest ./internal/api/ -run
+  `go test ./internal/api/ -run
   'TestDueCardsFiltersByTagREST|TestDueCardsTagScopeNegatives|TestReviewTags|TestListDeckTagsREST'
   -count=1`.
 
@@ -603,7 +603,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   deck a note type whose CSS references `_font.woff2`, registers that name and a 1000-byte upload, deletes the
   deck, and asserts every residue count is zero, the mark selects exactly the released sha, the expiry deletes
   it, and the uploader's usage returns to zero. Raw output of
-  `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -run TestDeckDeleteReleasesNoteTypeMedia -count=1 -v`:
+  `go test ./internal/store/ -run TestDeckDeleteReleasesNoteTypeMedia -count=1 -v`:
   ```
   === RUN   TestDeckDeleteReleasesNoteTypeMedia
   === RUN   TestDeckDeleteReleasesNoteTypeMedia/sqlite
@@ -617,7 +617,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   With only `internal/store/deck.go` reverted, the same test failed on both drivers with
   `residue *store.NoteType = 1 rows after deck delete, want 0`, the same line for `*store.MediaName` and
   `*store.MediaNoteType`, and `MarkOrphanedMedia() marked 0 rows, want 1: the template asset is now
-  unreferenced`. `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -run
+  unreferenced`. `go test ./internal/store/ -run
   'TestDeck|TestUserDelete|TestMediaGC|TestUserMediaUsage|TestNoteType' -count=1` passes.
 
 - [x] **M19-16 The collector keeps an orphan alive because another deck uses the same file name** —
@@ -639,7 +639,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   a `_font.woff2` name pointing at different shas, puts the name on deck B's note type, and leaves deck A
   with no reference; it asserts exactly one row is marked, that row is deck A's sha, deletion past the
   grace period removes only it, and deck B's media row survives. Raw output of
-  `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -run TestMediaGCSameNameInAnotherDeckDoesNotKeepOrphan -count=1 -v`:
+  `go test ./internal/store/ -run TestMediaGCSameNameInAnotherDeckDoesNotKeepOrphan -count=1 -v`:
   ```
   === RUN   TestMediaGCSameNameInAnotherDeckDoesNotKeepOrphan
   === RUN   TestMediaGCSameNameInAnotherDeckDoesNotKeepOrphan/postgres
@@ -652,7 +652,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   ```
   With only `internal/store/media_gc.go` reverted, the same run failed on both drivers with
   `MarkOrphanedMedia() marked 0 rows, want 1: another deck's same-name reference kept deck A's file alive`.
-  `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -run
+  `go test ./internal/store/ -run
   'TestMediaGC|TestMediaNote|TestMediaName|TestClearOrphaned|TestBackfillNoteTypeMedia|TestExportAnkiPackageRefusesUnreadableTemplateMedia|TestMediaReadable' -count=1`
   passes on both drivers, and `go test ./internal/media/ -count=1` passes.
 
@@ -683,7 +683,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   (`internal/web/media_quota_test.go:107`, replacing `TestMediaQuotaFreesAfterDeleteReference`) proves the
   same through the upload handler: after the soft delete and a collect pass past the grace period, usage is
   1500 and the next 1000-byte upload is refused with `media_quota_exceeded` 413. Raw output of
-  `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -run TestUserMediaUsageChargesMediaRetainedForSoftDeletedNotes -count=1 -v`:
+  `go test ./internal/store/ -run TestUserMediaUsageChargesMediaRetainedForSoftDeletedNotes -count=1 -v`:
   ```
   === RUN   TestUserMediaUsageChargesMediaRetainedForSoftDeletedNotes
   === RUN   TestUserMediaUsageChargesMediaRetainedForSoftDeletedNotes/sqlite
@@ -704,7 +704,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   PASS
   ok  	./internal/web	0.048s
   ```
-  `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -count=1` passes on both drivers,
+  `go test ./internal/store/ -count=1` passes on both drivers,
   `go test ./internal/web/ -run 'Media|Quota' -count=1` and `go test ./internal/api/ -run 'Quota|Package' -count=1`
   pass. Follow-up not taken here: the localized `media.quota.exceeded` copy still advises "remove some media
   you no longer use", which deleting a note no longer satisfies; whether that copy changes is a separate
@@ -747,7 +747,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   `media_names rows = 1 ([{DeckID:1 Name:placeholder.png Sha256:52e7287e...}]), want 2: one name per
   package's bytes`, that sha being the second package's: the entry's defect, reproduced through the
   whole store import rather than the rename/register calls alone.
-  `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -run 'TestAnkiImport|TestPackage|TestImportPackage|TestExportAnkiPackage|TestAnkiExport|TestMedia' -count=1`
+  `go test ./internal/store/ -run 'TestAnkiImport|TestPackage|TestImportPackage|TestExportAnkiPackage|TestAnkiExport|TestMedia' -count=1`
   passes on both drivers in `14.235s`.
 
 - [x] **M19-19 A media-name clash rewrite corrupts HTML attribute names instead of the reference** —
@@ -816,7 +816,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   snapshot, resets the weights, saves the stale scheduling snapshot and asserts `weights_json` stays
   NULL; it then takes a stale optimiser snapshot, saves a new retention through the settings writer,
   writes the stale weights and asserts the new retention and the new weights both survive. Raw output of
-  `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -run TestPresetScopedUpdatesDoNotOverwriteEachOther -count=1 -v`:
+  `go test ./internal/store/ -run TestPresetScopedUpdatesDoNotOverwriteEachOther -count=1 -v`:
   ```
   === RUN   TestPresetScopedUpdatesDoNotOverwriteEachOther
   === RUN   TestPresetScopedUpdatesDoNotOverwriteEachOther/sqlite
@@ -830,7 +830,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   With both scoped methods temporarily routed through the whole-row write, the same test failed on both
   drivers with `weights_json after a settings save = "[0.4,0.6,2.4]", want nil: the reset must survive
   it` and `desired_retention after a stale optimiser write = 0.9, want 0.85: the settings save must
-  survive it`. `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -run 'TestPreset|TestOptimise|TestOptimize' -count=1`
+  survive it`. `go test ./internal/store/ -run 'TestPreset|TestOptimise|TestOptimize' -count=1`
   passes in `3.543s`, `go test ./internal/web/ -run 'TestPreset|TestOptim|TestReview' -count=1` and
   `go test ./internal/jobs/ -run 'TestOptim' -count=1` pass.
 
@@ -856,7 +856,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   per driver, check both errors, and assert the union kept both tags and the difference removed both. The
   SQLite database is capped at one connection, as `Open` does, so the test exercises the production
   serialisation. Raw output of
-  `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -run 'TestConcurrentAddTagsKeepsBothAdditions|TestConcurrentRemoveTagsKeepsBothRemovals' -count=1 -v`:
+  `go test ./internal/store/ -run 'TestConcurrentAddTagsKeepsBothAdditions|TestConcurrentRemoveTagsKeepsBothRemovals' -count=1 -v`:
   ```
   --- PASS: TestConcurrentAddTagsKeepsBothAdditions (0.51s)
       --- PASS: TestConcurrentAddTagsKeepsBothAdditions/sqlite (0.03s)
@@ -910,7 +910,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   With only `internal/store/anki_export.go` reverted, the same run failed in both subtests, the first
   with `export anki package: list cards: SQL logic error: too many SQL variables (1)` and the second
   with `export anki package: list progress: SQL logic error: too many SQL variables (1)`.
-  `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -run 'TestExportAnkiPackage|TestAnkiExport|TestImportPackage|TestPackageImport|TestMedia' -count=1`
+  `go test ./internal/store/ -run 'TestExportAnkiPackage|TestAnkiExport|TestImportPackage|TestPackageImport|TestMedia' -count=1`
   passes on both drivers.
 
 - [x] **M19-23 The due forecast uses a fixed 24 hours in place of the local day boundary** — *should-fix.*
@@ -941,7 +941,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   (`internal/reviewday/reviewday_test.go`) gained the skipped-hour, repeated-hour and moment-inside-the-
   repeated-hour cases. `TestStatsDueForecastMatchesHandSQL` now uses the same half-open predicates and
   the corrected 7- and 30-day edges. Raw output of
-  `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -run 'TestStatsDueForecastUsesTheLocalDayBoundary|TestStatsDueForecastMatchesHandSQL|TestStatsDueForecastCountsBuriedNewCardOnce|TestPausedDeckLeavesForecastAndRetroCheck' -count=1 -v`:
+  `go test ./internal/store/ -run 'TestStatsDueForecastUsesTheLocalDayBoundary|TestStatsDueForecastMatchesHandSQL|TestStatsDueForecastCountsBuriedNewCardOnce|TestPausedDeckLeavesForecastAndRetroCheck' -count=1 -v`:
   ```
   --- PASS: TestPausedDeckLeavesForecastAndRetroCheck (0.36s)
       --- PASS: TestPausedDeckLeavesForecastAndRetroCheck/sqlite (0.02s)
@@ -973,7 +973,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   cases failed with `Start() = 2026-03-08 06:00:00 +0000 UTC, want 2026-03-08 07:00:00 +0000 UTC` and
   `NextStart() = 2026-03-09 05:00:00 +0000 UTC, want 2026-03-09 06:00:00 +0000 UTC`.
   `go test ./internal/reviewday/ ./internal/schedule/ ./internal/reminder/ ./internal/digest/ -count=1`
-  and `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -run 'TestStats|TestPausedDeck|TestRetroCheck|TestDueForecast|TestQueue|TestBury|TestDigest|TestReminder' -count=1`
+  and `go test ./internal/store/ -run 'TestStats|TestPausedDeck|TestRetroCheck|TestDueForecast|TestQueue|TestBury|TestDigest|TestReminder' -count=1`
   pass on both drivers.
 
 - [x] **M19-24 The upgrade preflight cannot inspect an early database and calls unconvertible data
@@ -998,7 +998,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   (`internal/store/migrate_notes_test.go`) build the schema without `notes.public_id` (deck public id
   present) and with a corrupt `fields_json` row, and assert a report that names the numeric note id and
   blocks respectively. Raw output of
-  `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -run 'TestCheckNotesMigrationWithoutNotePublicID|TestCheckNotesMigrationReportsUnreadableFields' -count=1 -v`:
+  `go test ./internal/store/ -run 'TestCheckNotesMigrationWithoutNotePublicID|TestCheckNotesMigrationReportsUnreadableFields' -count=1 -v`:
   ```
   === RUN   TestCheckNotesMigrationWithoutNotePublicID
   === RUN   TestCheckNotesMigrationWithoutNotePublicID/sqlite
@@ -1019,7 +1019,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   `CheckNotesMigration() error = check notes migration: scan notes: SQL logic error: no such column: public_id (1), want a report`
   and `CheckNotesMigration() error = check notes migration: scan notes: ERROR: column "public_id" does not exist (SQLSTATE 42703), want a report`,
   plus `report.Blocked() = false, want the corrupt row to block`.
-  `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -run 'TestCheckNotesMigration|TestMigration' -count=1`
+  `go test ./internal/store/ -run 'TestCheckNotesMigration|TestMigration' -count=1`
   passes on both drivers.
 
 - [x] **M19-25 The unique-constraint test still passes with the business constraints dropped** —
@@ -1039,7 +1039,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   the result, and each requires `uniqueViolationOn` (`:171`) to match `idx_notes_deck_external_ref` /
   `idx_cards_note_template`; PostgreSQL names the index and SQLite names the columns, so both spellings
   identify the same constraint. Raw output of
-  `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -run TestUniqueConstraints -count=1 -v`:
+  `go test ./internal/store/ -run TestUniqueConstraints -count=1 -v`:
   ```
   --- PASS: TestUniqueConstraints (0.28s)
       --- PASS: TestUniqueConstraints/sqlite (0.02s)
@@ -1091,7 +1091,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   over-cap, invalid and legal step rows), so no rule was left test-only. No compatibility promise exists
   to check: all four symbols live in `internal/store`, which Go's `internal/` rule makes unimportable
   from outside this module. `go build ./...` and `go vet ./internal/store/` are clean. Raw output of
-  `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -run
+  `go test ./internal/store/ -run
   'TestRepairPresetSchedulerLimits|TestPresetEnableFuzzPointerSemantics' -count=1 -v`:
   ```
   === RUN   TestRepairPresetSchedulerLimits
@@ -1161,7 +1161,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   `preset_steps_invalid`; it and the other preset cases pass:
   `go test ./internal/web/ -run TestPresetWriteRejectsInvalidInput -count=1 -v` ends
   `--- PASS: TestPresetWriteRejectsInvalidInput (0.33s)` / `ok ./internal/web 0.333s`.
-  `/home/nite/.hermes/cache/scratch/pgtest ./internal/schedule/ -count=1` passes in 9.819s, and
+  `go test ./internal/schedule/ -count=1` passes in 9.819s, and
   `./internal/store/ -run 'TestPreset|TestRepairPresetSchedulerLimits|TestMigratePreset|TestCreateAnkiPreset'`
   and `./internal/jobs/` pass on both drivers.
 
@@ -1189,7 +1189,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   `TestSubmitRefusesDueDateBeforeNow` and `TestLegitimateLongStepStillWritesReview`
   (`internal/schedule/step_range_test.go`) cover the parser, both drivers through `Submit`, and the
   due-before-now branch with a scheduler built past validation so it really overflows. Raw output of
-  `/home/nite/.hermes/cache/scratch/pgtest ./internal/schedule/ -run
+  `go test ./internal/schedule/ -run
   'TestStepsOutsideSchedulerRangeAreRefused|TestSubmitRefusesDueDateBeforeNow|TestLegitimateLongStepStillWritesReview' -count=1 -v`:
   ```
   === RUN   TestStepsOutsideSchedulerRangeAreRefused
@@ -1272,7 +1272,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
       --- PASS: TestBackfillReviewScheduledDays/sqlite (0.02s)
       --- PASS: TestBackfillReviewScheduledDays/postgres (0.29s)
   ```
-  `go test ./internal/schedule/ -count=1` and `/home/nite/.hermes/cache/scratch/pgtest ./internal/schedule/
+  `go test ./internal/schedule/ -count=1` and `go test ./internal/schedule/
   -count=1` pass. One reading note: the entry's `200000d` reproduction is no longer reachable, because
   M19-28 (`4a4f573`) now refuses any step above 36 500 days (`NewScheduler() error = schedule: parse learning
   steps: step "200000d" exceeds the supported range`); the `1.5d` case reproduced unchanged.
@@ -1307,7 +1307,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   ok  	./internal/schedule	0.024s
   ```
   `go test ./internal/schedule/ -count=1` and
-  `/home/nite/.hermes/cache/scratch/pgtest ./internal/schedule/ -count=1` pass, and
+  `go test ./internal/schedule/ -count=1` pass, and
   `go test ./internal/api/ -run TestDueCards -count=1` passes.
 
 - [x] **M19-31 A `choice_single`/`choice_multi` back face panics on a large numeric field value** —
@@ -1817,7 +1817,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   With only the four handlers reverted, the same run failed with
   `site.name after the rejected submission = "After", want the previous "Before": the valid key must not be written`
   and `site.name = "Rolled Back" after the rolled-back submission, want it not stored`.
-  `/home/nite/.hermes/cache/scratch/pgtest ./internal/web/ -run 'TestAdmin|TestOIDC|TestSMTP|TestRegistration' -count=1`
+  `go test ./internal/web/ -run 'TestAdmin|TestOIDC|TestSMTP|TestRegistration' -count=1`
   and the same run without the PostgreSQL DSN pass.
 
 - [x] **M19-43 OIDC first login creates the account and the identity in two writes, so a failed link leaves
@@ -1848,7 +1848,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   `TestResolveConcurrentFirstLoginsBothSucceed` (PostgreSQL-only: two connections, a trigger that delays the
   user insert) runs two `Resolve` calls for one identity and asserts both return the same account with one
   user and one identity row. Raw output of
-  `/home/nite/.hermes/cache/scratch/pgtest ./internal/auth/ -run 'TestResolveRollsBackTheAccountWhenTheLinkFails|TestResolveAdoptsAnAccountWhoseLinkFailed|TestResolveConcurrentFirstLoginsBothSucceed' -count=1 -v`:
+  `go test ./internal/auth/ -run 'TestResolveRollsBackTheAccountWhenTheLinkFails|TestResolveAdoptsAnAccountWhoseLinkFailed|TestResolveConcurrentFirstLoginsBothSucceed' -count=1 -v`:
   ```
   === RUN   TestResolveRollsBackTheAccountWhenTheLinkFails
   --- PASS: TestResolveRollsBackTheAccountWhenTheLinkFails (0.01s)
@@ -1865,7 +1865,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   create user: constraint failed: UNIQUE constraint failed: users.username (2067), want the existing account
   adopted` and `concurrent Resolve() #1 error = ... duplicate key value violates unique constraint "idx_users_email"
   (SQLSTATE 23505), want nil`. `go test ./internal/auth/ -count=1` and
-  `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -run 'TestUser|TestIdentity' -count=1` pass.
+  `go test ./internal/store/ -run 'TestUser|TestIdentity' -count=1` pass.
 
 - [x] **M19-44 Anyone can fill the global OIDC pending table and stop every OIDC login for ten minutes** —
   *should-fix.* `maxPendingAuth` caps the map at 1000 (`internal/auth/oidc.go:62-68`) and `PutPending` refuses
@@ -2133,7 +2133,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   whose only media entry is a 0-byte `empty.txt` and asserts the report does not list it as missing, the
   deck name resolves to the sha256 of the empty string, the media row is 0 bytes and the file exists at its
   content address with 0 bytes. Raw output of
-  `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -run TestAnkiImportKeepsZeroByteMedia -count=1 -v`:
+  `go test ./internal/store/ -run TestAnkiImportKeepsZeroByteMedia -count=1 -v`:
   ```
   --- PASS: TestAnkiImportKeepsZeroByteMedia (0.33s)
       --- PASS: TestAnkiImportKeepsZeroByteMedia/sqlite (0.01s)
@@ -2155,7 +2155,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   ok  	./internal/web	0.089s
   ```
   Before the change those uploads answered 422 `media_magic_mismatch`. `go test ./internal/media/ -count=1`
-  passes, and `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -run
+  passes, and `go test ./internal/store/ -run
   'TestAnki|TestMedia|TestPackage|TestExportAnki|TestLocalAnki' -count=1` passes on both drivers
   (`41.315s`).
 
@@ -2332,8 +2332,8 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   ```
   With the old loop restored, the same run failed with
   `sweep removed 0, want 2: the rest of the batch must still be reclaimed`.
-  `/home/nite/.hermes/cache/scratch/pgtest ./internal/media/ -count=1` and
-  `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -run 'TestMediaGC|TestMediaNote|TestMediaName|TestClearOrphaned|TestMediaUploaders|TestUserMediaUsage|TestDeckDeleteReleasesNoteTypeMedia|TestPackage' -count=1`
+  `go test ./internal/media/ -count=1` and
+  `go test ./internal/store/ -run 'TestMediaGC|TestMediaNote|TestMediaName|TestClearOrphaned|TestMediaUploaders|TestUserMediaUsage|TestDeckDeleteReleasesNoteTypeMedia|TestPackage' -count=1`
   pass. The re-upload check between `bySha256` and `os.Remove` is unchanged, so that window remains.
 
 - [x] **M19-55 The review page's global key handler swallows Space and Enter on its own controls** — *should-fix.*
@@ -2842,12 +2842,12 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   `ByID` read with a GORM query callback after the queued row was scanned, cancels while it is held, then
   asserts the command builder never ran, the status is `failed`, the error is `CancelReason`, and
   `started_at` is NULL. Raw output of
-  `/home/nite/.hermes/cache/scratch/pgtest ./internal/jobs/ -run TestCancelQueuedJobAtPickupNeverRunsCommand -count=1 -v`:
+  `go test ./internal/jobs/ -run TestCancelQueuedJobAtPickupNeverRunsCommand -count=1 -v`:
   ```
   === RUN   TestCancelQueuedJobAtPickupNeverRunsCommand
   2026/11/02 03:23:12 INFO job left the queue before it started job_id=1
-  2026/11/02 03:23:12 /home/nite/dev/aielts/internal/jobs/cancel_test.go:158
-  [warn] removing callback `test:queued_pickup` from /home/nite/dev/aielts/internal/jobs/cancel_test.go:158
+  2026/11/02 03:23:12 internal/jobs/cancel_test.go:158
+  [warn] removing callback `test:queued_pickup` from internal/jobs/cancel_test.go:158
   --- PASS: TestCancelQueuedJobAtPickupNeverRunsCommand (0.31s)
   PASS
   ok  	./internal/jobs	0.322s
@@ -2855,7 +2855,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   Before the change the same test failed with `the subprocess ran after the job was cancelled while queued`,
   `status after cancelling the queued job = "succeeded", want "failed"`, and
   `cancelled job error = <nil>, want "cancelled by admin"`. `go vet ./internal/jobs/` and
-  `/home/nite/.hermes/cache/scratch/pgtest ./internal/jobs/ -count=1` pass.
+  `go test ./internal/jobs/ -count=1` pass.
 
 - [x] **M19-72 A child that leaves the process group keeps the timeout from ending the job** — *should-fix.*
   `runProcess` hands the child a `tailBuffer` for stdout and stderr (`internal/jobs/jobs.go:560-562`), so
@@ -2891,7 +2891,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   ```
   With only the `cmd.WaitDelay` assignment removed, the same run failed with
   `job 1 did not reach "failed" within 6s (last status "running")`. `go test ./internal/jobs/ -count=1` passes
-  in `4.002s` and `/home/nite/.hermes/cache/scratch/pgtest ./internal/jobs/ -count=1` in `4.092s`.
+  in `4.002s` and `go test ./internal/jobs/ -count=1` in `4.092s`.
 
 - [x] **M19-73 The preset write-back and the job's terminal write are two writes, so a failing finish either
   leaves the job running or reports failure after the weights were applied** — *should-fix.* `FinishOptimize`
@@ -2920,7 +2920,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   update, and asserts in each case that the job ends `failed` with `finished_at` set and `result_json` empty, that
   the preset still carries its old weights, and that `Store.Active` finds nothing. `TestOptimizeFinishFailureNamesTheStep`
   pins the `finish job succeeded:` text the operator sees. Raw output of
-  `/home/nite/.hermes/cache/scratch/pgtest ./internal/jobs/ -run 'TestOptimizeFinish' -count=1 -v`:
+  `go test ./internal/jobs/ -run 'TestOptimizeFinish' -count=1 -v`:
   ```
   === RUN   TestOptimizeFinishIsAtomic
   === RUN   TestOptimizeFinishIsAtomic/a_failing_terminal_write_rolls_the_preset_back
@@ -2936,7 +2936,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   `preset weights = "[0.4,0.6]", want the old "[\"old\"]": a rolled-back finish must not apply them`,
   `job status = "running", want "failed" (the failed write must not leave the job non-terminal)`,
   `Active() = job 1 "running", want none: the row must be terminal` and
-  `status/error = "running"/<nil>, want failed with the failing step named`. `/home/nite/.hermes/cache/scratch/pgtest
+  `status/error = "running"/<nil>, want failed with the failing step named`. `go test
   ./internal/jobs/ -count=1` and `go test ./internal/web/ -run 'TestPreset|TestOptimize|TestJob' -count=1` pass.
 
 - [x] **M19-74 A stalled SMTP relay blocks the send forever; the configured timeout only covers the dial** —
@@ -3017,7 +3017,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   `boundary = "aielts-mail-boundary", want a per-message value rather than the old constant`,
   `text body contains the chosen boundary`, `third part error = <nil>, want io.EOF (exactly two parts)` and
   `two builds chose the same boundary`. The store test gained the CRLF name and a nothing-written count in
-  `TestPresetValidationRejectsZeroValues`; `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -run
+  `TestPresetValidationRejectsZeroValues`; `go test ./internal/store/ -run
   'TestPresetValidationRejectsZeroValues|TestPreset' -count=1` ends
   `ok  	./internal/store	3.300s` on both drivers. With the validation block removed, the
   same run failed with `Create(name with CRLF) error = <nil>, want ErrPresetNameControlCharacter` and
@@ -3581,8 +3581,8 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   `PATCH note = 400 {"error":{"code":"invalid_request","message":"The request is invalid. — update note 1: constraint failed: probe_internal_marker (1811) (1811)"}}, want 500`,
   which is the reported defect. `go test ./internal/api/ -count=1` passes in `5.354s`, `go test ./internal/mcp/ -count=1`
   in `3.354s`, `go test ./internal/notetype/ -count=1` passes, and
-  `/home/nite/.hermes/cache/scratch/pgtest ./internal/api/ -run 'TestNote|TestKey|TestStoreFailure' -count=1`
-  and `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -run 'TestNoteType|TestNote|TestMediaName' -count=1`
+  `go test ./internal/api/ -run 'TestNote|TestKey|TestStoreFailure' -count=1`
+  and `go test ./internal/store/ -run 'TestNoteType|TestNote|TestMediaName' -count=1`
   pass on both drivers.
 
 - [x] **M19-102 A failed bulk-import row puts the driver's text into the 200 report** — *should-fix.*
@@ -3614,7 +3614,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   `row error reason = "create note: constraint failed: probe_internal_marker (1811)", want the stable "internal_error"`
   and the two no-driver-text assertions for `probe_internal_marker` and `constraint failed`.
   `go vet ./internal/api/` and `go test ./internal/api/ -count=1` pass (`4.629s`), and
-  `/home/nite/.hermes/cache/scratch/pgtest ./internal/api/ -run 'TestBulkImport|TestRESTBulkImport|TestImport' -count=1`
+  `go test ./internal/api/ -run 'TestBulkImport|TestRESTBulkImport|TestImport' -count=1`
   passes on both drivers (`1.151s`).
 
 - [x] **M19-103 The `get_due_cards` tool returns one card when `limit` is omitted** — *should-fix.*
@@ -3671,7 +3671,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   Before the change the same test failed with
   `MCP ticket allow_others_progress = true, REST = false: the session kept the handshake role`.
   `go vet ./internal/mcp/ ./internal/api/`, `go test ./internal/mcp/ -count=1`,
-  `/home/nite/.hermes/cache/scratch/pgtest ./internal/api/ -count=1` and
+  `go test ./internal/api/ -count=1` and
   `go test ./internal/web/ -run 'TestMcp|TestMCP' -count=1` pass.
 
 - [x] **M19-105 `GET /notes/{id}` answers 403 although its contract promises 404** — *should-fix.*
@@ -3794,7 +3794,7 @@ contract violations instead of intrusion steps. Every entry says whether it was 
   `go vet ./internal/api/ ./internal/mcp/ ./internal/store/`,
   `go test ./internal/api/ -run 'TestImport|TestPackage|TestCreateImportUpload|TestAnki|TestExport' -count=1`,
   `go test ./internal/mcp/ -run 'TestImport|TestPackage|TestCreateImportUpload|TestExport|TestAnki' -count=1`
-  and `/home/nite/.hermes/cache/scratch/pgtest ./internal/store/ -run 'TestPackage|TestAnkiImport|TestImportPackage' -count=1` pass.
+  and `go test ./internal/store/ -run 'TestPackage|TestAnkiImport|TestImportPackage' -count=1` pass.
 
 - [x] **M19-108 The key-revocation handler has no test of its own scoping** — *nit.* `internal/api/keys.go:80-109`
   resolves any key by public id and then revokes it scoped to the caller; the ownership refusal exists only at the

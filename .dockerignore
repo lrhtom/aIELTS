@@ -46,3 +46,16 @@ __pycache__/
 .questions-local/
 .worktrees/
 .recycle/
+
+*.pfx
+*.kdbx
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
+*.db-journal
+.qa-local/
+playwright-report/
+test-results/
+blob-report/
+frontend/blob-report/

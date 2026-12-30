@@ -35,6 +35,11 @@ jobs:
       - name: Check out
         uses: actions/checkout@v4
 
+      - name: Check staged files for local paths and credentials
+        run: |
+          python3 -B tools/aielts/test_public_check.py
+          python3 -B tools/aielts/public_check.py
+
       # The version comes from the value declared in go.mod (currently 1.27): that is this repository's compatibility floor, and it saves manual syncing.
       - name: Set up Go
         uses: actions/setup-go@v5
